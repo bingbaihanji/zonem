@@ -22,7 +22,7 @@ class WireframePass {
             shader.setMat4("model", obj.transform.getMatrix().toFloatArray())
             shader.setMat4("view", viewMatrix.toFloatArray())
             shader.setMat4("projection", projMatrix.toFloatArray())
-            for ((gpuBuf, _) in obj.entries) {
+            for (entry in obj.entries) { val gpuBuf = entry.buffer
                 gpuBuf.draw()
             }
         }

@@ -70,7 +70,7 @@ class ShadowMap(private val width: Int = 2048, private val height: Int = 2048) :
         for (obj in objects) {
             if (!obj.visible) continue
             shader.setMat4("model", obj.transform.getMatrix().toFloatArray())
-            for ((gpuBuf, _) in obj.entries) {
+            for (entry in obj.entries) { val gpuBuf = entry.buffer
                 gpuBuf.draw()
             }
         }

@@ -42,7 +42,7 @@ class GeometryPass {
                 cfg.baseColor.red.toFloat(), cfg.baseColor.green.toFloat(), cfg.baseColor.blue.toFloat()
             )
 
-            for ((gpuBuf, texture) in obj.entries) {
+            for (entry in obj.entries) { val gpuBuf = entry.buffer; val texture = entry.diffuseTexture
                 if (cfg.showTexture && texture != null) {
                     shader.setInt("useTexture", 1)
                     texture.bind(0)

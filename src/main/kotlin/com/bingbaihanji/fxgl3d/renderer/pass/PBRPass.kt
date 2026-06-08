@@ -162,7 +162,7 @@ class PBRPass(
 
             val mat = obj.model.materials.firstOrNull()
 
-            for ((gpuBuf, texture) in obj.entries) {
+            for (entry in obj.entries) { val gpuBuf = entry.buffer; val texture = entry.diffuseTexture
                 if (cfg.showTexture && texture != null) {
                     shader.setInt("useTexture", 1)
                     texture.bind(0)

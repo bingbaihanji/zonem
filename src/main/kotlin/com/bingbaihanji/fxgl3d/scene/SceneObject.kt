@@ -15,6 +15,16 @@ import org.slf4j.LoggerFactory
 
 private val logger = LoggerFactory.getLogger(SceneObject::class.java)
 
+/** 一个网格的 GPU 渲染条目：缓冲区 + 最多 5 种纹理 */
+data class MeshEntry(
+    val buffer: GPUBuffer,
+    val diffuseTexture: Texture?,
+    val normalTexture: Texture?,
+    val metallicRoughnessTexture: Texture?,
+    val aoTexture: Texture?,
+    val emissiveTexture: Texture?,
+)
+
 /** 场景对象：将模型与变换封装在一起，管理 GPU 资源上传与释放 */
 class SceneObject(
     val model: Model,
@@ -23,20 +33,15 @@ class SceneObject(
     var visible = true
     var isTransparent: Boolean = false
     var parent: SceneObject? = null
-    /** Bounding box center in model-local space */
     var modelCenter = Vector3f()
-    /** Half-diagonal of the bounding box */
     var boundingRadius: Float = 1f
     val children: MutableList<SceneObject> = mutableListOf()
     var name: String = model.name
-    /** Skeletal animation skinning data (null if not a skinned mesh) */
     var skinningData: com.bingbaihanji.fxgl3d.animation.SkinningData? = null
-    /** All animation clips loaded with this object (empty if none) */
     var animations: List<AnimationClip> = emptyList()
 
-    /** (gpuBuffer, texture) pairs — one per mesh */
-    private val meshEntries = mutableListOf<Pair<GPUBuffer, Texture?>>()
-    val entries: List<Pair<GPUBuffer, Texture?>> get() = meshEntries
+    private val meshEntries = mutableListOf<MeshEntry>()
+    val entries: List<MeshEntry> get() = meshEntries
 
     var boundingBoxVao: Int = 0
         private set
@@ -51,6 +56,10 @@ class SceneObject(
         val vertexCount: Int,
         val indexCount: Int,
         val texturePath: String?,
+        val normalTexturePath: String?,
+        val metallicRoughnessTexturePath: String?,
+        val aoTexturePath: String?,
+        val emissiveTexturePath: String?,
     )
 
     private val pendingMeshes = mutableListOf<PendingMesh>()
@@ -60,7 +69,7 @@ class SceneObject(
         pendingMeshes.clear()
         for (mesh in model.meshes) {
             if (mesh.vertices.isEmpty()) continue
-            val vertexSize = 3 + 3 + 2 + 4
+            val vertexSize = 3 + 3 + 2 + 4 + 4  // pos+norm+uv+color+tangent = 16
             val vertData = BufferUtils.createFloatBuffer(mesh.vertices.size * vertexSize)
             for (v in mesh.vertices) {
                 vertData.put(v.position.x).put(v.position.y).put(v.position.z)
@@ -68,6 +77,7 @@ class SceneObject(
                 vertData.put(v.texCoords[0]).put(v.texCoords[1])
                 val c = v.color ?: floatArrayOf(1f, 1f, 1f, 1f)
                 vertData.put(c[0]).put(c[1]).put(c[2]).put(c[3])
+                vertData.put(v.tangent[0]).put(v.tangent[1]).put(v.tangent[2]).put(v.tangent[3])
             }
             vertData.flip()
 
@@ -81,19 +91,15 @@ class SceneObject(
                 else -> GL_TRIANGLES
             }
 
-            // Store texture path for later loading on GL thread
-            val texPath = if (mesh.materialIndex in model.materials.indices) {
-                model.materials[mesh.materialIndex].diffuseTexturePath
-            } else null
-
+            val mat = if (mesh.materialIndex in model.materials.indices) model.materials[mesh.materialIndex] else null
             pendingMeshes.add(
                 PendingMesh(
-                    vertData,
-                    idxData,
-                    renderMode,
-                    mesh.vertices.size,
-                    mesh.indices.size,
-                    texPath
+                    vertData, idxData, renderMode, mesh.vertices.size, mesh.indices.size,
+                    texturePath = mat?.diffuseTexturePath,
+                    normalTexturePath = mat?.normalTexturePath,
+                    metallicRoughnessTexturePath = mat?.metallicRoughnessTexturePath,
+                    aoTexturePath = mat?.aoTexturePath,
+                    emissiveTexturePath = mat?.emissiveTexturePath,
                 )
             )
         }
@@ -103,25 +109,40 @@ class SceneObject(
     /** 将待处理的网格数据上传至 OpenGL GPU 缓冲区并加载纹理 */
     fun uploadToGPU() {
         if (!needsGpuUpload) return
-        meshEntries.forEach { it.first.dispose(); it.second?.dispose() }
+        meshEntries.forEach { e ->
+            e.buffer.dispose()
+            e.diffuseTexture?.dispose(); e.normalTexture?.dispose()
+            e.metallicRoughnessTexture?.dispose(); e.aoTexture?.dispose(); e.emissiveTexture?.dispose()
+        }
         meshEntries.clear()
 
         for (pm in pendingMeshes) {
             val buf = GPUBuffer(pm.vertexCount, pm.indexCount, pm.renderMode)
-            val layout = VertexLayout().withStride(12)
-                .addAttribute(0, 3).addAttribute(1, 3).addAttribute(2, 2).addAttribute(3, 4)
+            val layout = VertexLayout().withStride(16)  // 16 floats per vertex
+                .addAttribute(0, 3)  // position
+                .addAttribute(1, 3)  // normal
+                .addAttribute(2, 2)  // texCoord
+                .addAttribute(3, 4)  // color
+                .addAttribute(4, 4)  // tangent (new)
             buf.uploadVertexData(pm.vertData, layout)
             buf.uploadIndexData(pm.idxData)
 
-            var tex: Texture? = null
-            if (!pm.texturePath.isNullOrBlank()) {
-                try {
-                    tex = Texture.loadFromFile(pm.texturePath!!)
-                } catch (e: Exception) {
-                    logger.warn("Failed to load texture: {} - {}", pm.texturePath, e.message)
+            fun loadTex(path: String?): Texture? = if (!path.isNullOrBlank()) {
+                try { Texture.loadFromFile(path) } catch (e: Exception) {
+                    logger.warn("Failed to load texture: {} - {}", path, e.message); null
                 }
-            }
-            meshEntries.add(buf to tex)
+            } else null
+
+            meshEntries.add(
+                MeshEntry(
+                    buffer = buf,
+                    diffuseTexture = loadTex(pm.texturePath),
+                    normalTexture = loadTex(pm.normalTexturePath),
+                    metallicRoughnessTexture = loadTex(pm.metallicRoughnessTexturePath),
+                    aoTexture = loadTex(pm.aoTexturePath),
+                    emissiveTexture = loadTex(pm.emissiveTexturePath),
+                )
+            )
         }
 
         pendingMeshes.clear()
@@ -132,11 +153,11 @@ class SceneObject(
     /** Update GPU vertex buffer with skinned positions/normals */
     fun skinAndUpdateGPU(boneMatrices: Array<org.joml.Matrix4f>, skinData: com.bingbaihanji.fxgl3d.animation.SkinningData) {
         val (skinnedPos, skinnedNrm) = skinData.skin(boneMatrices)
-        var vertOffset = 0 // cumulative vertex count across meshes
+        var vertOffset = 0
         var meshIdx = 0
-        for ((gpuBuf, _) in meshEntries) {
-            val vCount = gpuBuf.vertexCount
-            val newVertData = org.lwjgl.BufferUtils.createFloatBuffer(vCount * 12)
+        for (entry in meshEntries) {
+            val vCount = entry.buffer.vertexCount
+            val newVertData = org.lwjgl.BufferUtils.createFloatBuffer(vCount * 16)  // 12 → 16
             val meshVerts = model.meshes.getOrNull(meshIdx)?.vertices ?: emptyList()
             for (i in 0 until vCount) {
                 val posOff = (vertOffset + i) * 3
@@ -146,9 +167,11 @@ class SceneObject(
                 newVertData.put(origV?.texCoords?.get(0) ?: 0f).put(origV?.texCoords?.get(1) ?: 0f)
                 val c = origV?.color ?: floatArrayOf(1f, 1f, 1f, 1f)
                 newVertData.put(c[0]).put(c[1]).put(c[2]).put(c[3])
+                val t = origV?.tangent ?: floatArrayOf(1f, 0f, 0f, 1f)
+                newVertData.put(t[0]).put(t[1]).put(t[2]).put(t[3])
             }
             newVertData.flip()
-            glBindBuffer(GL_ARRAY_BUFFER, gpuBuf.vbo)
+            glBindBuffer(GL_ARRAY_BUFFER, entry.buffer.vbo)
             glBufferSubData(GL_ARRAY_BUFFER, 0, newVertData)
             glBindBuffer(GL_ARRAY_BUFFER, 0)
             vertOffset += vCount
@@ -184,7 +207,11 @@ class SceneObject(
     }
 
     override fun dispose() {
-        meshEntries.forEach { it.first.dispose(); it.second?.dispose() }
+        meshEntries.forEach { e ->
+            e.buffer.dispose()
+            e.diffuseTexture?.dispose(); e.normalTexture?.dispose()
+            e.metallicRoughnessTexture?.dispose(); e.aoTexture?.dispose(); e.emissiveTexture?.dispose()
+        }
         meshEntries.clear()
         if (boundingBoxVao != 0) glDeleteVertexArrays(boundingBoxVao)
     }
