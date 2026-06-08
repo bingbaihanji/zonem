@@ -57,10 +57,10 @@ class Renderer(
         postPipeline.init()
         trackball.init()
 
-        // postPipeline.addEffect(SSAOEffect().apply { init() })
-        // postPipeline.addEffect(BloomEffect().apply { init() })
-        // postPipeline.addEffect(FXAAEffect().apply { init() })
-        // postPipeline.addEffect(ACESToneMapEffect().apply { init() })
+        postPipeline.addEffect(SSAOEffect().apply { init() })
+        postPipeline.addEffect(BloomEffect().apply { init() })
+        postPipeline.addEffect(FXAAEffect().apply { init() })
+        postPipeline.addEffect(ACESToneMapEffect().apply { init() })
     }
 
     /** 每帧执行全部渲染通道：阴影预pass、几何/PBR、轮廓、线框、法线、叠加、Trackball 及后处理。 */
@@ -84,7 +84,7 @@ class Renderer(
         envMap.processPendingLoad()
         postPipeline.resize(viewportW, viewportH)
         if (Config.render.postProcessing) {
-            glBindFramebuffer(GL_FRAMEBUFFER, postPipeline.sceneFBO)
+            glBindFramebuffer(GL_FRAMEBUFFER, postPipeline.msaaFBO)
         }
         // Clear AFTER binding the correct target (FBO or default framebuffer)
         glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
@@ -194,6 +194,11 @@ class Renderer(
 
         if (selectedObject != null) {
             // translation gizmo removed
+        }
+
+        // Resolve MSAA → sceneFBO before post-processing reads the texture
+        if (Config.render.postProcessing && Config.render.msaaSamples > 0) {
+            postPipeline.resolveToSceneFbo(viewportW, viewportH)
         }
 
         // Post-processing

@@ -22,7 +22,7 @@ data class RenderConfig(
     var autoRotateSpeed: Float = 0.005f,
     var pointSize: Float = 3.0f,
     var usePBR: Boolean = false,
-    var postProcessing: Boolean = false,
+    var postProcessing: Boolean = true,
     // SSAO
     var ssaoEnabled: Boolean = true,
     var ssaoSamples: Int = 16,
