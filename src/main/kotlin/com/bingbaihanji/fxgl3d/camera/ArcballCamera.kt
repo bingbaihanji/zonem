@@ -25,6 +25,7 @@ class ArcballCamera(
         private set
     var nearPlane: Float = 0.1f
     var farPlane: Float = 100f
+    var clipPlanesLocked: Boolean = false   // 用户手动设置后锁定，ModelImporter 不再覆盖
     var minDistance: Float = 0.5f
     var maxDistance: Float = 50f
     var orthographic: Boolean = false

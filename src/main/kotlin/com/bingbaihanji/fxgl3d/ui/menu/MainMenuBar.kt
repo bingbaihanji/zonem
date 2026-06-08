@@ -255,16 +255,22 @@ class MainMenuBar(
                     editor.text = "%.1f".format(cam.farPlane)
                 }
 
+                // Lock checkbox
+                val lockCb = CheckBox("锁定裁剪面（加载模型时不自动覆盖）").apply {
+                    isSelected = cam.clipPlanesLocked
+                }
+
                 val grid = javafx.scene.layout.GridPane().apply {
                     hgap = 10.0; vgap = 8.0
                     padding = javafx.geometry.Insets(12.0)
                     add(Label("近裁剪面:"), 0, 0); add(nearSpinner, 1, 0)
                     add(Label("远裁剪面:"), 0, 1); add(farSpinner,  1, 1)
-                    val hint = Label("自动计算值基于模型包围盒 (ModelImporter.kt:49-50)\n小模型建议: near=0.001, far=1000\n大场景建议: near=0.1, far=100000\n初始化默认: near=0.1, far=100 (ArcballCamera.kt:26-27)").apply {
+                    add(lockCb, 0, 2, 2, 1)
+                    val hint = Label("自动计算: near = size×0.5, far = size×100 (ModelImporter.kt:49-50)\n初始默认: near=0.1, far=100 (ArcballCamera.kt:26-27)").apply {
                         style = "-fx-text-fill: gray; -fx-font-size: 11;"
                         isWrapText = true
                     }
-                    add(hint, 0, 2, 2, 1)
+                    add(hint, 0, 3, 2, 1)
                 }
 
                 val dialog = Dialog<ButtonType>()
@@ -279,6 +285,7 @@ class MainMenuBar(
                     if (near > 0f && far > near) {
                         cam.nearPlane = near
                         cam.farPlane  = far
+                        cam.clipPlanesLocked = lockCb.isSelected
                         cam.updateProjection()
                     }
                 }
