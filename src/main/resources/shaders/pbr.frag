@@ -129,8 +129,8 @@ void main() {
     float mat_roughness = roughness;
     if (hasMetallicRoughnessMap != 0) {
         vec2 mr = texture(metallicRoughnessMap, TexCoord).gb;
-        mat_roughness = clamp(mr.x, 0.04, 1.0);
-        mat_metallic  = clamp(mr.y, 0.0,  1.0);
+        mat_roughness = clamp(mr.x, 0.001, 1.0);
+        mat_metallic  = clamp(mr.y, 0.0,   1.0);
     }
 
     // ---- AO ----

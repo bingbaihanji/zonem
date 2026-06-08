@@ -226,6 +226,7 @@ class MainMenuBar(
 
     private fun createSettingsMenu(): Menu {
         val settings = Menu("设置")
+
         val cameraItem = MenuItem("相机设置...").apply {
             setOnAction {
                 val cam = sceneManager.camera
@@ -237,7 +238,7 @@ class MainMenuBar(
                     padding = javafx.geometry.Insets(12.0)
                     add(Label("近裁剪面:"), 0, 0); add(nearField, 1, 0)
                     add(Label("远裁剪面:"), 0, 1); add(farField,  1, 1)
-                    val hint = Label("小模型建议 近=0.001, 远=1000\n大场景建议 近=0.1, 远=100000").apply {
+                    val hint = Label("小模型建议 近=0.001, 远=1000\n大场景建议 近=0.1, 远=100000\n\n默认值: near=0.1, far=100 (ArcballCamera.kt:26-27)").apply {
                         style = "-fx-text-fill: gray; -fx-font-size: 11;"
                         isWrapText = true
                     }
@@ -261,7 +262,65 @@ class MainMenuBar(
                 }
             }
         }
-        settings.items.add(cameraItem)
+
+        val msaaItem = MenuItem("抗锯齿 (MSAA)...").apply {
+            setOnAction {
+                val cb = ComboBox<String>().apply {
+                    items.addAll("关闭", "2x", "4x", "8x")
+                    selectionModel.select(when (Config.render.msaaSamples) {
+                        2 -> 1; 4 -> 2; 8 -> 3; else -> 0
+                    })
+                }
+                val label = Label("更改需重启程序生效")
+                label.style = "-fx-text-fill: gray; -fx-font-size: 11;"
+                val box = javafx.scene.layout.VBox(8.0, cb, label).apply { padding = javafx.geometry.Insets(12.0) }
+
+                val dialog = Dialog<ButtonType>()
+                dialog.title = "MSAA 抗锯齿"
+                dialog.dialogPane.content = box
+                dialog.dialogPane.buttonTypes.addAll(ButtonType.OK, ButtonType.CANCEL)
+                dialog.showAndWait().ifPresent { result ->
+                    if (result != ButtonType.OK) return@ifPresent
+                    Config.render.msaaSamples = when (cb.selectionModel.selectedIndex) {
+                        1 -> 2; 2 -> 4; 3 -> 8; else -> 0
+                    }
+                }
+            }
+        }
+
+        val pbrItem = CheckMenuItem("PBR 渲染").apply {
+            isSelected = Config.render.usePBR
+            setOnAction { Config.render.usePBR = isSelected }
+        }
+        val ssaoItem = CheckMenuItem("SSAO 环境光遮蔽").apply {
+            isSelected = Config.render.ssaoEnabled
+            setOnAction { Config.render.ssaoEnabled = isSelected }
+        }
+        val bloomItem = CheckMenuItem("Bloom 泛光").apply {
+            isSelected = Config.render.bloomEnabled
+            setOnAction { Config.render.bloomEnabled = isSelected }
+        }
+        val fxaaItem = CheckMenuItem("FXAA 抗锯齿").apply {
+            isSelected = Config.render.fxaaEnabled
+            setOnAction { Config.render.fxaaEnabled = isSelected }
+        }
+        val tonemapItem = CheckMenuItem("ACES 色调映射").apply {
+            isSelected = Config.render.tonemapEnabled
+            setOnAction { Config.render.tonemapEnabled = isSelected }
+        }
+        val postItem = CheckMenuItem("后处理管线").apply {
+            isSelected = Config.render.postProcessing
+            setOnAction { Config.render.postProcessing = isSelected }
+        }
+        val skyboxItem = CheckMenuItem("天空盒").apply {
+            isSelected = Config.render.showSkybox
+            setOnAction { Config.render.showSkybox = isSelected }
+        }
+
+        settings.items.addAll(
+            cameraItem, SeparatorMenuItem(), msaaItem, SeparatorMenuItem(),
+            pbrItem, ssaoItem, bloomItem, fxaaItem, tonemapItem, postItem, skyboxItem
+        )
         return settings
     }
 
