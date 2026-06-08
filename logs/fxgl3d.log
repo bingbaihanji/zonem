@@ -1,0 +1,4 @@
+2026-06-08 11:19:06.135 [Thread-3] INFO  c.b.fxgl3d.graphics.EnvironmentMap - EnvMap: loading HDR on GL thread: D:\3D模型\天空盒\twilight_sunset_4k.exr
+2026-06-08 11:19:07.347 [Thread-3] INFO  c.b.fxgl3d.graphics.EnvironmentMap - EnvMap: EXR uploaded 4096x2048
+2026-06-08 11:19:07.348 [Thread-3] INFO  c.b.fxgl3d.graphics.EnvironmentMap - EnvMap: generating IBL pipeline...
+2026-06-08 11:19:07.382 [Thread-3] INFO  c.b.fxgl3d.graphics.EnvironmentMap - EnvMap: IBL pipeline complete

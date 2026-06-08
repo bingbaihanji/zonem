@@ -1,0 +1,189 @@
+package com.bingbaihanji.fxgl3d.renderer.post
+
+import com.bingbaihanji.fxgl3d.graphics.ScreenQuad
+import com.bingbaihanji.fxgl3d.renderer.ShaderManager
+import com.bingbaihanji.fxgl3d.util.Config
+import com.bingbaihanji.fxgl3d.util.Disposable
+import org.lwjgl.opengl.GL30.*
+import org.slf4j.LoggerFactory
+
+private val logger = LoggerFactory.getLogger(PostProcessPipeline::class.java)
+
+/** 后处理管线，管理双帧缓冲器乒乓切换与特效链的按序执行。 */
+class PostProcessPipeline(private var width: Int, private var height: Int) : Disposable {
+    private var fboA = 0
+    private var texA = 0
+    private var fboB = 0
+    private var texB = 0
+    private var depthTexA = 0
+    private var depthTexB = 0
+    private val effects = mutableListOf<PostProcessEffect>()
+    var enabled: Boolean = true
+    var projectionMatrix: FloatArray = FloatArray(16) // identity by default
+
+    val sceneFBO: Int get() = fboA
+    val sceneTexture: Int get() = texA
+    val sceneDepth: Int get() = depthTexA
+
+    /** 初始化屏幕四边形及双 FBO 资源。 */
+    fun init() {
+        ScreenQuad.init()
+        createResources()
+    }
+
+    /** 向后处理链末尾添加一个特效。 */
+    fun addEffect(effect: PostProcessEffect) {
+        effects.add(effect)
+    }
+
+    /** 调整所有帧缓冲器尺寸以匹配视口变化。 */
+    fun resize(w: Int, h: Int) {
+        if (w == width && h == height) return
+        width = w; height = h
+        disposeResources()
+        createResources()
+    }
+
+    /** 依次应用所有已注册的后处理特效，使用双 FBO 乒乓传递纹理。 */
+    fun apply() {
+        if (!enabled || effects.isEmpty()) return
+        var srcTex = texA
+        var dstFBO = fboB
+        var effectCount = 0
+        for (effect in effects) {
+            // Check config flags
+            val skip = when (effect) {
+                is SSAOEffect -> !Config.render.ssaoEnabled
+                is BloomEffect -> !Config.render.bloomEnabled
+                is FXAAEffect -> !Config.render.fxaaEnabled
+                is ACESToneMapEffect -> !Config.render.tonemapEnabled
+                else -> false
+            }
+            if (skip) continue
+
+            if (effect is SSAOEffect) {
+                effect.apply(srcTex, depthTexA, projectionMatrix, dstFBO, width, height)
+            } else {
+                effect.apply(srcTex, dstFBO, width, height)
+            }
+            effectCount++
+            // Ping-pong: result is in dstFBO, make it the source for next effect
+            srcTex = if (dstFBO == fboB) texB else texA
+            dstFBO = if (dstFBO == fboB) fboA else fboB
+        }
+        // After odd number of effects, result is in fboB — swap so fboA always has final result
+        if (effectCount % 2 == 1) {
+            val tmpF = fboA; fboA = fboB; fboB = tmpF
+            val tmpT = texA; texA = texB; texB = tmpT
+        }
+    }
+
+    private val blitShader by lazy { ShaderManager.get("blit") }
+
+    /** 将最终渲染结果从 texA 着色器绘制到目标帧缓冲。 */
+    fun blitToScreen(targetFBO: Int) {
+        glBindFramebuffer(GL_FRAMEBUFFER, targetFBO)
+        glViewport(0, 0, width, height)
+        glDisable(GL_DEPTH_TEST)
+        glDisable(GL_CULL_FACE)
+        // Use NEAREST to avoid bilinear blur on 1:1 copy
+        glBindTexture(GL_TEXTURE_2D, texA)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
+        blitShader.use()
+        blitShader.setInt("source", 0)
+        glActiveTexture(GL_TEXTURE0)
+        ScreenQuad.draw()
+        glBindTexture(GL_TEXTURE_2D, 0)
+        glEnable(GL_DEPTH_TEST)
+        if (Config.render.cullFace) glEnable(GL_CULL_FACE)
+    }
+
+    /** 绑定屏幕四边形用于全屏纹理绘制。 */
+    fun bindQuad() {
+        ScreenQuad.draw()
+    }
+
+    private fun createResources() {
+        fboA = glGenFramebuffers()
+        texA = createColorTexture()
+        glBindFramebuffer(GL_FRAMEBUFFER, fboA)
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texA, 0)
+
+        fboB = glGenFramebuffers()
+        texB = createColorTexture()
+        glBindFramebuffer(GL_FRAMEBUFFER, fboB)
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texB, 0)
+
+        depthTexA = createDepthTexture()
+        glBindFramebuffer(GL_FRAMEBUFFER, fboA)
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthTexA, 0)
+
+        depthTexB = createDepthTexture()
+        glBindFramebuffer(GL_FRAMEBUFFER, fboB)
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthTexB, 0)
+
+        // Verify FBO completeness
+        glBindFramebuffer(GL_FRAMEBUFFER, fboA)
+        val statusA = glCheckFramebufferStatus(GL_FRAMEBUFFER)
+        if (statusA != GL_FRAMEBUFFER_COMPLETE) {
+            logger.error("PostProcessPipeline: fboA incomplete, status=0x{}", statusA.toString(16))
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, fboB)
+        val statusB = glCheckFramebufferStatus(GL_FRAMEBUFFER)
+        if (statusB != GL_FRAMEBUFFER_COMPLETE) {
+            logger.error("PostProcessPipeline: fboB incomplete, status=0x{}", statusB.toString(16))
+        }
+
+        glBindFramebuffer(GL_FRAMEBUFFER, 0)
+    }
+
+    private fun createDepthTexture(): Int {
+        val tex = glGenTextures()
+        glBindTexture(GL_TEXTURE_2D, tex)
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, width, height, 0, GL_DEPTH_COMPONENT, GL_FLOAT, null as java.nio.FloatBuffer?)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+        return tex
+    }
+
+    private fun createColorTexture(): Int {
+        val tex = glGenTextures()
+        glBindTexture(GL_TEXTURE_2D, tex)
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F, width, height, 0, GL_RGB, GL_FLOAT, null as java.nio.FloatBuffer?)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+        return tex
+    }
+
+    private fun disposeResources() {
+        if (fboA != 0) {
+            glDeleteFramebuffers(fboA); fboA = 0
+        }
+        if (texA != 0) {
+            glDeleteTextures(texA); texA = 0
+        }
+        if (fboB != 0) {
+            glDeleteFramebuffers(fboB); fboB = 0
+        }
+        if (texB != 0) {
+            glDeleteTextures(texB); texB = 0
+        }
+        if (depthTexA != 0) {
+            glDeleteTextures(depthTexA); depthTexA = 0
+        }
+        if (depthTexB != 0) {
+            glDeleteTextures(depthTexB); depthTexB = 0
+        }
+    }
+
+    /** 释放所有特效及帧缓冲器资源。 */
+    override fun dispose() {
+        effects.forEach { it.dispose() }; effects.clear()
+        disposeResources()
+    }
+}

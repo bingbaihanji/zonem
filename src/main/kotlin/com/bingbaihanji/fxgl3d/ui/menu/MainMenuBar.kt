@@ -1,0 +1,243 @@
+package com.bingbaihanji.fxgl3d.ui.menu
+
+import com.bingbaihanji.fxgl3d.scene.SceneManager
+import com.bingbaihanji.fxgl3d.util.Config
+import com.bingbaihanji.fxgl3d.util.EventBus
+import com.bingbaihanji.fxgl3d.util.FileDialog
+import com.bingbaihanji.fxgl3d.util.ScreenshotRequestEvent
+import javafx.scene.control.*
+import javafx.stage.Stage
+
+/** 主菜单栏，包含文件、视图、渲染等菜单项。 */
+class MainMenuBar(
+    private val stage: Stage,
+    private val sceneManager: SceneManager,
+) : MenuBar() {
+    init {
+        menus.addAll(createFileMenu(), createViewMenu(), createRenderMenu(), createTextureMenu(), createEmissiveMenu())
+    }
+
+    private fun createFileMenu(): Menu {
+        val file = Menu("文件")
+        val openItem = MenuItem("打开...").apply {
+            setOnAction {
+                FileDialog.openModel(stage)?.let { sceneManager.loadModel(it) }
+            }
+        }
+        val loadHdrItem = MenuItem("加载环境贴图(HDR)...").apply {
+            setOnAction {
+                println("HDR: opening file chooser...")
+                val chooser = javafx.stage.FileChooser().apply {
+                    title = "加载 HDR 环境贴图"
+                    extensionFilters.add(javafx.stage.FileChooser.ExtensionFilter("HDR/EXR 环境贴图", "*.hdr", "*.exr"))
+                    extensionFilters.add(javafx.stage.FileChooser.ExtensionFilter("所有文件", "*.*"))
+                }
+                val file = chooser.showOpenDialog(stage) ?: return@setOnAction
+                println("HDR: selected ${file.absolutePath}")
+                sceneManager.renderer.envMap.requestLoadHDR(file.absolutePath)
+                Config.render.skyboxMode = 1
+                Config.render.showSkybox = true
+            }
+        }
+        val exitItem = MenuItem("退出").apply { setOnAction { stage.close() } }
+        val screenshotItem = MenuItem("导出截图...").apply {
+            setOnAction {
+                val chooser = javafx.stage.FileChooser().apply {
+                    title = "导出截图"
+                    extensionFilters.add(javafx.stage.FileChooser.ExtensionFilter("PNG 图片", "*.png"))
+                    initialFileName = "screenshot.png"
+                }
+                val file = chooser.showSaveDialog(stage) ?: return@setOnAction
+                EventBus.publish(ScreenshotRequestEvent(file.absolutePath))
+            }
+        }
+        val clearItem = MenuItem("清空场景").apply {
+            setOnAction {
+                if (sceneManager.sceneGraph.allObjects.isEmpty()) return@setOnAction
+                val alert =
+                    Alert(Alert.AlertType.CONFIRMATION, "确定要清空所有已加载的模型吗？", ButtonType.YES, ButtonType.NO)
+                alert.title = "清空场景"
+                alert.showAndWait().ifPresent { result ->
+                    if (result == ButtonType.YES) sceneManager.clearAll()
+                }
+            }
+        }
+        val saveProjectItem = MenuItem("保存项目...").apply {
+            setOnAction {
+                val chooser = javafx.stage.FileChooser().apply {
+                    title = "保存项目"
+                    extensionFilters.add(javafx.stage.FileChooser.ExtensionFilter("FX3D 项目", "*.fx3d"))
+                    initialFileName = "project.fx3d"
+                }
+                val file = chooser.showSaveDialog(stage) ?: return@setOnAction
+                sceneManager.saveProject(file.absolutePath)
+            }
+        }
+        val loadProjectItem = MenuItem("打开项目...").apply {
+            setOnAction {
+                val chooser = javafx.stage.FileChooser().apply {
+                    title = "打开项目"
+                    extensionFilters.add(javafx.stage.FileChooser.ExtensionFilter("FX3D 项目", "*.fx3d"))
+                }
+                val file = chooser.showOpenDialog(stage) ?: return@setOnAction
+                sceneManager.loadProject(file.absolutePath)
+            }
+        }
+        val exportItem = Menu("导出为...").apply {
+            items.addAll(
+                MenuItem("OBJ...").apply {
+                    setOnAction {
+                        val obj = sceneManager.selectedObject ?: return@setOnAction
+                        val chooser = javafx.stage.FileChooser().apply {
+                            title = "导出 OBJ"
+                            extensionFilters.add(javafx.stage.FileChooser.ExtensionFilter("OBJ 文件", "*.obj"))
+                            initialFileName = "${obj.name}.obj"
+                        }
+                        val file = chooser.showSaveDialog(stage) ?: return@setOnAction
+                        com.bingbaihanji.fxgl3d.loader.ObjWriter().write(obj.model, obj.transform, file.absolutePath)
+                    }
+                },
+                MenuItem("STL (二进制)...").apply {
+                    setOnAction {
+                        val obj = sceneManager.selectedObject ?: return@setOnAction
+                        val chooser = javafx.stage.FileChooser().apply {
+                            title = "导出 STL"
+                            extensionFilters.add(javafx.stage.FileChooser.ExtensionFilter("STL 文件", "*.stl"))
+                            initialFileName = "${obj.name}.stl"
+                        }
+                        val file = chooser.showSaveDialog(stage) ?: return@setOnAction
+                        com.bingbaihanji.fxgl3d.loader.StlWriter(binary = true).write(obj.model, obj.transform, file.absolutePath)
+                    }
+                },
+            )
+        }
+        file.items.addAll(
+            openItem,
+            loadHdrItem,
+            screenshotItem,
+            saveProjectItem,
+            loadProjectItem,
+            exportItem,
+            clearItem,
+            SeparatorMenuItem(),
+            exitItem
+        )
+        return file
+    }
+
+    private fun createViewMenu(): Menu {
+        val view = Menu("视图")
+        val resetItem = MenuItem("重置视角").apply { setOnAction { sceneManager.resetCamera() } }
+        var orthoItem: CheckMenuItem? = null
+        var perspItem: CheckMenuItem? = null
+        orthoItem = CheckMenuItem("正交投影").apply {
+            setOnAction {
+                perspItem?.isSelected = !isSelected
+                sceneManager.camera.orthographic = isSelected
+                sceneManager.camera.updateProjection()
+            }
+        }
+        perspItem = CheckMenuItem("透视投影").apply {
+            isSelected = true
+            setOnAction {
+                orthoItem?.isSelected = !isSelected
+                sceneManager.camera.orthographic = !isSelected
+                sceneManager.camera.updateProjection()
+            }
+        }
+        val bgColorItem = MenuItem("背景颜色...").apply {
+            setOnAction {
+                val picker = ColorPicker(Config.render.backgroundColor)
+                picker.setOnAction { Config.render.backgroundColor = picker.value }
+                val dialog = Dialog<Unit>()
+                dialog.dialogPane.content = picker
+                dialog.dialogPane.buttonTypes.add(ButtonType.OK)
+                dialog.showAndWait()
+            }
+        }
+        view.items.addAll(resetItem, SeparatorMenuItem(), orthoItem!!, perspItem!!, SeparatorMenuItem(), bgColorItem)
+        return view
+    }
+
+    private fun createRenderMenu(): Menu {
+        val render = Menu("渲染")
+        val wireframeItem = CheckMenuItem("线框").apply {
+            setOnAction { Config.render.showWireframe = isSelected }
+        }
+        val normalsItem = CheckMenuItem("法线").apply {
+            setOnAction { Config.render.showNormals = isSelected }
+        }
+        val bboxItem = CheckMenuItem("包围盒").apply {
+            setOnAction { Config.render.showBoundingBox = isSelected }
+        }
+        val gridItem = CheckMenuItem("参考网格").apply {
+            isSelected = true
+            setOnAction { Config.render.showGrid = isSelected }
+        }
+        val cullItem = CheckMenuItem("背面剔除").apply {
+            isSelected = true
+            setOnAction { Config.render.cullFace = isSelected }
+        }
+        val pointSizeItem = MenuItem("点云大小...").apply {
+            setOnAction {
+                val slider = Slider(0.5, 10.0, Config.render.pointSize.toDouble())
+                slider.isShowTickLabels = true; slider.isShowTickMarks = true
+                slider.valueProperty().addListener { _, _, v -> Config.render.pointSize = v.toFloat() }
+                val dialog = Dialog<Unit>()
+                dialog.dialogPane.content = slider
+                dialog.dialogPane.buttonTypes.add(ButtonType.OK)
+                dialog.showAndWait()
+            }
+        }
+        render.items.addAll(wireframeItem, normalsItem, bboxItem, gridItem, cullItem, pointSizeItem)
+        return render
+    }
+
+    private fun createTextureMenu(): Menu {
+        val tex = Menu("纹理")
+        val showTexItem = CheckMenuItem("显示纹理").apply {
+            isSelected = true
+            setOnAction { Config.render.showTexture = isSelected }
+        }
+        val baseColorItem = MenuItem("基础颜色...").apply {
+            setOnAction {
+                val picker = ColorPicker(Config.render.baseColor)
+                picker.setOnAction { Config.render.baseColor = picker.value }
+                val dialog = Dialog<Unit>()
+                dialog.dialogPane.content = picker
+                dialog.dialogPane.buttonTypes.add(ButtonType.OK)
+                dialog.showAndWait()
+            }
+        }
+        val ambientItem = MenuItem("环境光强度...").apply {
+            setOnAction {
+                val slider = Slider(0.0, 1.5, Config.render.ambientStrength.toDouble())
+                slider.isShowTickLabels = true; slider.isShowTickMarks = true
+                slider.valueProperty().addListener { _, _, v -> Config.render.ambientStrength = v.toFloat() }
+                val dialog = Dialog<Unit>()
+                dialog.dialogPane.content = slider
+                dialog.dialogPane.buttonTypes.add(ButtonType.OK)
+                dialog.showAndWait()
+            }
+        }
+        tex.items.addAll(showTexItem, baseColorItem, ambientItem)
+        return tex
+    }
+
+    private fun createEmissiveMenu(): Menu {
+        val emissive = Menu("模型光照")
+        val intensityItem = MenuItem("纹理发光强度...").apply {
+            setOnAction {
+                val slider = Slider(0.0, 3.0, Config.render.emissiveIntensity.toDouble())
+                slider.isShowTickLabels = true; slider.isShowTickMarks = true
+                slider.valueProperty().addListener { _, _, v -> Config.render.emissiveIntensity = v.toFloat() }
+                val dialog = Dialog<Unit>()
+                dialog.dialogPane.content = slider
+                dialog.dialogPane.buttonTypes.add(ButtonType.OK)
+                dialog.showAndWait()
+            }
+        }
+        emissive.items.addAll(intensityItem)
+        return emissive
+    }
+}

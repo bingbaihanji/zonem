@@ -1,0 +1,187 @@
+package com.bingbaihanji.fxgl3d.renderer.pass
+
+import com.bingbaihanji.fxgl3d.graphics.EnvironmentMap
+import com.bingbaihanji.fxgl3d.renderer.LightManager
+import com.bingbaihanji.fxgl3d.renderer.ShaderManager
+import com.bingbaihanji.fxgl3d.renderer.ShadowMap
+import com.bingbaihanji.fxgl3d.scene.SceneObject
+import com.bingbaihanji.fxgl3d.util.Config
+import com.bingbaihanji.fxgl3d.util.toFloatArray
+import org.joml.Matrix4f
+import org.joml.Vector3f
+import org.lwjgl.opengl.GL11.glPointSize
+import org.lwjgl.opengl.GL30.*
+
+/** 基于物理的渲染（PBR）通道，支持 IBL、阴影与多光源。 */
+class PBRPass(
+    private val lightManager: LightManager,
+    private val shadowMap: ShadowMap?,
+    private val envMap: EnvironmentMap?,
+) {
+    private val shader by lazy { ShaderManager.get("pbr") }
+    private var dummyCubemap = 0
+    private var dummyTex2D = 0
+    private var dummiesCreated = false
+
+    private fun ensureDummyTextures() {
+        if (dummiesCreated) return
+        // 1x1 black cubemap (must use sized internal format for core profile)
+        dummyCubemap = glGenTextures()
+        glBindTexture(GL_TEXTURE_CUBE_MAP, dummyCubemap)
+        for (i in 0 until 6) {
+            glTexImage2D(
+                GL_TEXTURE_CUBE_MAP_POSITIVE_X + i,
+                0,
+                GL_RGB16F,  // sized HDR format
+                1, 1, 0,
+                GL_RGB, GL_FLOAT,
+                floatArrayOf(0f, 0f, 0f)
+            )
+        }
+        glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+        glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+        // 1x1 black 2D
+        dummyTex2D = glGenTextures()
+        glBindTexture(GL_TEXTURE_2D, dummyTex2D)
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F, 1, 1, 0, GL_RGB, GL_FLOAT, floatArrayOf(0f, 0f, 0f))
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+        dummiesCreated = true
+    }
+
+    /** 使用 PBR 着色器渲染场景，设置相机、光照、阴影与 IBL 参数。 */
+    fun render(
+        objects: List<SceneObject>,
+        viewMatrix: Matrix4f,
+        projMatrix: Matrix4f,
+        cameraPos: Vector3f,
+    ) {
+        val visible = objects.filter { it.visible }
+        if (visible.isEmpty()) return
+
+        shader.use()
+        val cfg = Config.render
+        shader.setFloat("uPointSize", cfg.pointSize)
+
+        // Camera
+        shader.setVec3("camPos", cameraPos.x, cameraPos.y, cameraPos.z)
+
+        // Fog
+        shader.setInt("fogMode", cfg.fogMode)
+        shader.setFloat("fogDensity", cfg.fogDensity)
+        shader.setFloat("fogHeightFalloff", cfg.fogHeightFalloff)
+        shader.setVec3("fogColor",
+            cfg.fogColor.red.toFloat(), cfg.fogColor.green.toFloat(), cfg.fogColor.blue.toFloat())
+
+        // Ambient
+        shader.setVec3(
+            "ambientColor",
+            lightManager.ambientColor.x,
+            lightManager.ambientColor.y,
+            lightManager.ambientColor.z
+        )
+        shader.setFloat("ambientIntensity", cfg.ambientStrength)
+        shader.setFloat("emissiveIntensity", cfg.emissiveIntensity)
+
+        // Directional lights
+        val dirLights = lightManager.directionalLights
+        val dirDirs = FloatArray(16)
+        val dirCols = FloatArray(16)
+        for (i in dirLights.indices) {
+            val d = dirLights[i].direction.normalize(Vector3f())
+            dirDirs[i * 4] = d.x; dirDirs[i * 4 + 1] = d.y; dirDirs[i * 4 + 2] = d.z
+            dirCols[i * 4] = dirLights[i].color.x
+            dirCols[i * 4 + 1] = dirLights[i].color.y
+            dirCols[i * 4 + 2] = dirLights[i].color.z
+            dirCols[i * 4 + 3] = dirLights[i].intensity
+        }
+        shader.setVec4Array("dirDirections", dirDirs)
+        shader.setVec4Array("dirColors", dirCols)
+        shader.setInt("numDirLights", dirLights.size)
+
+        // Point lights
+        val ptLights = lightManager.pointLights
+        val ptPos = FloatArray(32)
+        val ptCols = FloatArray(32)
+        for (i in ptLights.indices) {
+            ptPos[i * 4] = ptLights[i].position.x
+            ptPos[i * 4 + 1] = ptLights[i].position.y
+            ptPos[i * 4 + 2] = ptLights[i].position.z
+            ptCols[i * 4] = ptLights[i].color.x
+            ptCols[i * 4 + 1] = ptLights[i].color.y
+            ptCols[i * 4 + 2] = ptLights[i].color.z
+            ptCols[i * 4 + 3] = ptLights[i].intensity
+        }
+        shader.setVec4Array("pointPositions", ptPos)
+        shader.setVec4Array("pointColors", ptCols)
+        shader.setInt("numPointLights", ptLights.size)
+
+        ensureDummyTextures()
+
+        // Shadow (always bind — use dummy if not available)
+        shader.setMat4("lightSpaceMatrix", shadowMap?.lightSpaceMatrix?.toFloatArray() ?: FloatArray(16))
+        glActiveTexture(GL_TEXTURE2)
+        if (shadowMap != null) shadowMap.bind(2) else glBindTexture(GL_TEXTURE_2D, dummyTex2D)
+        shader.setInt("shadowMap", 2)
+
+        // IBL (always bind samplers — use dummy if not loaded)
+        val hasIBL = envMap?.isLoaded == true
+        shader.setInt("useIBL", if (hasIBL) 1 else 0)
+        glActiveTexture(GL_TEXTURE3)
+        glBindTexture(GL_TEXTURE_CUBE_MAP, if (hasIBL) envMap!!.irradianceMap else dummyCubemap)
+        shader.setInt("irradianceMap", 3)
+        glActiveTexture(GL_TEXTURE4)
+        glBindTexture(GL_TEXTURE_CUBE_MAP, if (hasIBL) envMap.prefilterMap else dummyCubemap)
+        shader.setInt("prefilterMap", 4)
+        glActiveTexture(GL_TEXTURE5)
+        glBindTexture(GL_TEXTURE_2D, if (hasIBL) envMap.brdfLUT else dummyTex2D)
+        shader.setInt("brdfLUT", 5)
+
+        // Shadow-casting flags for directional lights
+        val shadowFlags = IntArray(4) { i ->
+            if (i < dirLights.size && dirLights[i].castsShadows) 1 else 0
+        }
+        val shadowFlagVec4 = FloatArray(16)
+        for (i in shadowFlags.indices) shadowFlagVec4[i * 4] = shadowFlags[i].toFloat()
+        shader.setVec4Array("dirCastsShadows", shadowFlagVec4)
+
+        shader.setMat4("view", viewMatrix.toFloatArray())
+        shader.setMat4("projection", projMatrix.toFloatArray())
+
+        for (obj in visible) {
+            shader.setMat4("model", obj.transform.getMatrix().toFloatArray())
+            shader.setVec3(
+                "baseColor",
+                cfg.baseColor.red.toFloat(),
+                cfg.baseColor.green.toFloat(),
+                cfg.baseColor.blue.toFloat()
+            )
+            shader.setFloat("metallic", 0.0f)
+            shader.setFloat("roughness", 0.5f)
+            shader.setFloat("ao", 1.0f)
+
+            val mat = obj.model.materials.firstOrNull()
+
+            for ((gpuBuf, texture) in obj.entries) {
+                if (cfg.showTexture && texture != null) {
+                    shader.setInt("useTexture", 1)
+                    texture.bind(0)
+                    shader.setInt("diffuseTexture", 0)
+                } else {
+                    shader.setInt("useTexture", 0)
+                }
+
+                shader.setFloat("metallic", mat?.metallic ?: 0.0f)
+                shader.setFloat("roughness", mat?.roughness ?: 0.5f)
+                shader.setFloat("ao", mat?.ao ?: 1.0f)
+
+                if (gpuBuf.renderMode == GL_POINTS) {
+                    glPointSize(cfg.pointSize)
+                }
+                gpuBuf.draw()
+            }
+        }
+
+        glActiveTexture(GL_TEXTURE0)
+    }
+}

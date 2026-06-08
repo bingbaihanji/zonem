@@ -1,0 +1,120 @@
+package com.bingbaihanji.fxgl3d.ui.viewport
+
+import com.bingbaihanji.fxgl3d.camera.ArcballCamera
+import com.bingbaihanji.fxgl3d.scene.SceneManager
+import com.bingbaihanji.fxgl3d.util.Config
+import com.bingbaihanji.fxgl3d.util.EventBus
+import com.bingbaihanji.fxgl3d.util.ScreenshotRequestEvent
+import com.huskerdev.grapl.gl.GLProfile
+import com.huskerdev.openglfx.canvas.GLCanvas
+import com.huskerdev.openglfx.internal.GLInteropType
+import com.huskerdev.openglfx.lwjgl.LWJGLExecutor
+import javafx.geometry.Pos
+import javafx.scene.layout.BorderPane
+import javafx.scene.layout.StackPane
+
+/**
+ * 视口面板：封装 OpenGL GLCanvas，组装渲染回调、输入处理和方向指示器。
+ * 委托 InputHandler 处理鼠标/键盘输入，委托 ViewingAxes 绘制右上角方向指示器。
+ */
+class ViewportPanel(
+    private val sceneManager: SceneManager,
+    private val camera: ArcballCamera,
+) : BorderPane() {
+    val canvas: GLCanvas
+    private val inputHandler = InputHandler(sceneManager, camera)
+    private var lastFrameTime = System.nanoTime()
+    val viewingAxes = ViewingAxes(100.0)
+
+    init {
+        canvas = GLCanvas(
+            LWJGLExecutor.LWJGL_MODULE,
+            false,              // flipY
+            -1,                 // msaa (disabled, FXAA replaces it)
+            -1.0,               // fps
+            2,                  // swapBuffers
+            GLInteropType.Blit,
+            GLProfile.CORE,
+            true,               // debug
+            null,
+            -1,
+            -1,
+            false
+        )
+        val statsOverlay = StatsOverlay()
+        val stack = javafx.scene.layout.StackPane(canvas, viewingAxes.canvas, statsOverlay)
+        StackPane.setAlignment(viewingAxes.canvas, Pos.TOP_RIGHT)
+        center = stack
+
+        canvas.addOnInitEvent {
+            sceneManager.init()
+        }
+
+        canvas.addOnReshapeEvent { event ->
+            camera.setViewport(event.width, event.height)
+        }
+
+        canvas.addOnRenderEvent {
+            val now = System.nanoTime()
+            val dt = ((now - lastFrameTime) / 1_000_000_000f).coerceAtMost(0.1f)
+            lastFrameTime = now
+            sceneManager.updateAnimation(dt)
+            sceneManager.processPendingUploads()
+            camera.updateInertia()
+            if (Config.render.autoRotate) {
+                camera.rotateAroundTargetY(-Config.render.autoRotateSpeed)
+            }
+            sceneManager.renderer.render(
+                camera.getViewMatrix(),
+                camera.getProjectionMatrix(),
+                camera.getPosition(),
+                camera.getTarget(),
+                camera.getRotationViewMatrix(),
+                camera.getViewportW(),
+                camera.getViewportH(),
+                sceneManager.selectedObject
+            )
+            // Collect rendering stats
+            var totalTris = 0
+            var totalDraws = 0
+            for (obj in sceneManager.sceneGraph.getVisibleObjects()) {
+                for ((gpuBuf, _) in obj.entries) {
+                    totalTris += gpuBuf.indexCount / 3
+                    totalDraws++
+                }
+            }
+            statsOverlay.update(totalTris, totalDraws)
+
+            // Update 2D viewing axes overlay
+            javafx.application.Platform.runLater {
+                viewingAxes.update(camera.getRotationQuat())
+            }
+
+            // Execute pending screenshot (must run on GL thread)
+            val ss = inputHandler.getPendingScreenshot()
+            if (ss != null) {
+                com.bingbaihanji.fxgl3d.util.Screenshot.capture(
+                    canvas.width.toInt(),
+                    canvas.height.toInt(),
+                    ss
+                )
+                inputHandler.clearPendingScreenshot()
+            }
+        }
+
+        canvas.addOnDisposeEvent {
+            sceneManager.dispose()
+        }
+
+        inputHandler.attachTo(canvas, this)
+
+        // Return keyboard focus to canvas after loading a model
+        EventBus.subscribe<com.bingbaihanji.fxgl3d.scene.ModelLoadedEvent> {
+            canvas.requestFocus()
+        }
+
+        EventBus.subscribe<ScreenshotRequestEvent> { event ->
+            inputHandler.setPendingScreenshot(event.path)
+        }
+    }
+}

@@ -1,0 +1,114 @@
+package com.bingbaihanji.fxgl3d.ui.viewport
+
+import com.bingbaihanji.fxgl3d.camera.ArcballCamera
+import com.bingbaihanji.fxgl3d.renderer.ShaderManager
+import com.bingbaihanji.fxgl3d.scene.SceneManager
+import com.bingbaihanji.fxgl3d.util.Config
+import com.huskerdev.openglfx.canvas.GLCanvas
+import javafx.scene.input.KeyCode
+import org.slf4j.LoggerFactory
+import javafx.scene.input.MouseButton
+import javafx.stage.FileChooser
+import javafx.stage.Stage
+
+private val logger = LoggerFactory.getLogger(InputHandler::class.java)
+
+/**
+ * 视口输入处理器。
+ * 管理所有鼠标和键盘事件：左键拖拽旋转、中键/Shift+左键平移、滚轮缩放、
+ * Ctrl+左键/右键射线拾取、键盘快捷键。
+ */
+class InputHandler(
+    private val sceneManager: SceneManager,
+    private val camera: ArcballCamera,
+) {
+    private var pendingScreenshot: String? = null
+
+    fun attachTo(canvas: GLCanvas, parent: ViewportPanel) {
+        canvas.setOnMousePressed { e -> handlePress(e, canvas) }
+        canvas.setOnMouseDragged { e -> camera.mouseDragged(e.x, e.y) }
+        canvas.setOnMouseReleased { camera.mouseReleased() }
+        canvas.setOnScroll { e -> camera.mouseScrolled(e.deltaY) }
+        canvas.setOnKeyPressed { e -> handleKey(e, canvas) }
+        canvas.isFocusTraversable = true
+    }
+
+    private fun handlePress(e: javafx.scene.input.MouseEvent, canvas: GLCanvas) {
+        canvas.requestFocus()
+
+        // Right-click always shows context menu
+        if (e.button == MouseButton.SECONDARY) {
+            ViewportContextMenu.show(canvas, e.screenX, e.screenY, sceneManager)
+            return
+        }
+
+        // Ctrl+Left click: pick model
+        if (e.isControlDown && e.button == MouseButton.PRIMARY) {
+            val vw = camera.getViewportW()
+            val vh = camera.getViewportH()
+            val sx = (e.x * vw / canvas.width).toFloat()
+            val sy = (e.y * vh / canvas.height).toFloat()
+            val picked = sceneManager.pick(sx, sy, vw, vh)
+            if (picked != null && picked == sceneManager.selectedObject) {
+                sceneManager.selectObject(null)
+            } else {
+                sceneManager.selectObject(picked)
+            }
+            return
+        }
+
+        val primary = e.button == MouseButton.PRIMARY
+        val middle = e.button == MouseButton.MIDDLE
+        val shiftPrimary = e.button == MouseButton.PRIMARY && e.isShiftDown
+        camera.mousePressed(e.x, e.y, primary && !e.isShiftDown, middle || shiftPrimary)
+    }
+
+    private fun handleKey(e: javafx.scene.input.KeyEvent, canvas: GLCanvas) {
+        when (e.code) {
+            KeyCode.R -> sceneManager.resetCamera()
+            KeyCode.W -> Config.render.showWireframe = !Config.render.showWireframe
+            KeyCode.N -> Config.render.showNormals = !Config.render.showNormals
+            KeyCode.B -> Config.render.showBoundingBox = !Config.render.showBoundingBox
+            KeyCode.G -> Config.render.showGrid = !Config.render.showGrid
+            KeyCode.F5 -> {
+                ShaderManager.reloadAll()
+                logger.info("Shaders reloaded")
+            }
+
+            KeyCode.SPACE -> {
+                Config.render.autoRotate = !Config.render.autoRotate
+            }
+
+            KeyCode.F2 -> {
+                val chooser = FileChooser().apply {
+                    title = "导出截图"
+                    extensionFilters.add(FileChooser.ExtensionFilter("PNG 图片", "*.png"))
+                    initialFileName = "screenshot.png"
+                }
+                val scene = canvas.scene ?: return
+                val stage = scene.window as? Stage ?: return
+                val file = chooser.showSaveDialog(stage) ?: return
+                pendingScreenshot = file.absolutePath
+            }
+
+            KeyCode.ESCAPE -> {
+                sceneManager.selectObject(null)
+            }
+
+            else -> {}
+        }
+    }
+
+    @Synchronized
+    fun getPendingScreenshot(): String? = pendingScreenshot
+
+    @Synchronized
+    fun setPendingScreenshot(path: String) {
+        pendingScreenshot = path
+    }
+
+    @Synchronized
+    fun clearPendingScreenshot() {
+        pendingScreenshot = null
+    }
+}

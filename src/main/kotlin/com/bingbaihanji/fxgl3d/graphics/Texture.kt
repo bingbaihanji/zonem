@@ -1,0 +1,132 @@
+package com.bingbaihanji.fxgl3d.graphics
+
+import com.bingbaihanji.fxgl3d.util.Disposable
+import org.lwjgl.opengl.GL30.*
+import org.lwjgl.stb.STBImage.*
+import org.lwjgl.system.MemoryStack
+import java.nio.ByteBuffer
+
+/** CPU 端纹理数据，用于异步解码后上传至 GPU */
+data class TextureData(
+    val buffer: java.nio.ByteBuffer,
+    val width: Int,
+    val height: Int,
+)
+
+/** OpenGL 2D 纹理：封装纹理 ID 和尺寸，支持从文件或内存加载 */
+class Texture(val id: Int, val width: Int, val height: Int) : Disposable {
+
+    /** 将纹理绑定到指定纹理单元（默认单元 0） */
+    fun bind(unit: Int = 0) {
+        glActiveTexture(GL_TEXTURE0 + unit)
+        glBindTexture(GL_TEXTURE_2D, id)
+    }
+
+    /** 解绑当前 2D 纹理 */
+    fun unbind() {
+        glBindTexture(GL_TEXTURE_2D, 0)
+    }
+
+    override fun dispose() {
+        glDeleteTextures(id)
+    }
+
+    companion object {
+        /** 从文件路径加载纹理图片并生成 OpenGL 纹理对象 */
+        fun loadFromFile(path: String): Texture {
+            val stack = MemoryStack.stackPush()
+            return try {
+                val widthBuf = stack.mallocInt(1)
+                val heightBuf = stack.mallocInt(1)
+                val channelsBuf = stack.mallocInt(1)
+
+                stbi_set_flip_vertically_on_load(true)
+                val imageData = stbi_load(path, widthBuf, heightBuf, channelsBuf, 4)
+                    ?: throw RuntimeException("Failed to load texture: $path - ${stbi_failure_reason()}")
+
+                val w = widthBuf[0]
+                val h = heightBuf[0]
+                val texture = createTexture(imageData, w, h)
+                stbi_image_free(imageData)
+                texture
+            } finally {
+                stack.close()
+            }
+        }
+
+        /** 从内存 ByteBuffer 加载纹理图片并生成 OpenGL 纹理对象 */
+        fun loadFromMemory(data: ByteBuffer): Texture {
+            val stack = MemoryStack.stackPush()
+            return try {
+                val widthBuf = stack.mallocInt(1)
+                val heightBuf = stack.mallocInt(1)
+                val channelsBuf = stack.mallocInt(1)
+
+                stbi_set_flip_vertically_on_load(true)
+                val imageData = stbi_load_from_memory(data, widthBuf, heightBuf, channelsBuf, 4)
+                    ?: throw RuntimeException("Failed to load texture from memory: ${stbi_failure_reason()}")
+
+                val w = widthBuf[0]
+                val h = heightBuf[0]
+                val texture = createTexture(imageData, w, h)
+                stbi_image_free(imageData)
+                texture
+            } finally {
+                stack.close()
+            }
+        }
+
+        /** 仅在 CPU 端解码纹理文件，返回原始数据（不创建 GL 纹理） */
+        fun decodeFromFile(path: String): TextureData {
+            val stack = MemoryStack.stackPush()
+            return try {
+                val widthBuf = stack.mallocInt(1)
+                val heightBuf = stack.mallocInt(1)
+                val channelsBuf = stack.mallocInt(1)
+
+                stbi_set_flip_vertically_on_load(true)
+                val imageData = stbi_load(path, widthBuf, heightBuf, channelsBuf, 4)
+                    ?: throw RuntimeException("Failed to load texture: $path - ${stbi_failure_reason()}")
+
+                val w = widthBuf[0]
+                val h = heightBuf[0]
+
+                val copy = java.nio.ByteBuffer.allocateDirect(w * h * 4)
+                copy.put(imageData)
+                copy.flip()
+
+                stbi_image_free(imageData)
+                TextureData(copy, w, h)
+            } finally {
+                stack.close()
+            }
+        }
+
+        /** 从 CPU 端数据创建 GL 纹理（必须在 GL 线程调用） */
+        fun createFromData(data: TextureData): Texture {
+            val textureId = glGenTextures()
+            glBindTexture(GL_TEXTURE_2D, textureId)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8_ALPHA8, data.width, data.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data.buffer)
+            glGenerateMipmap(GL_TEXTURE_2D)
+            glBindTexture(GL_TEXTURE_2D, 0)
+            return Texture(textureId, data.width, data.height)
+        }
+
+        private fun createTexture(imageData: ByteBuffer, width: Int, height: Int): Texture {
+            val textureId = glGenTextures()
+            glBindTexture(GL_TEXTURE_2D, textureId)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8_ALPHA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, imageData)
+            glGenerateMipmap(GL_TEXTURE_2D)
+            glBindTexture(GL_TEXTURE_2D, 0)
+            return Texture(textureId, width, height)
+        }
+    }
+}
