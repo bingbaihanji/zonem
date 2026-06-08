@@ -30,4 +30,10 @@ class VertexTest {
         v.addBoneData(5, 0.5f)
         assertEquals(4, v.boneIds[3])
     }
+
+    @Test
+    fun `vertex has default tangent (1,0,0,1)`() {
+        val v = Vertex(Vector3f(1f, 2f, 3f))
+        assertContentEquals(floatArrayOf(1f, 0f, 0f, 1f), v.tangent)
+    }
 }
