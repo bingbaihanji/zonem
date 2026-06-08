@@ -162,15 +162,49 @@ class PBRPass(
 
             val mat = obj.model.materials.firstOrNull()
 
-            for (entry in obj.entries) { val gpuBuf = entry.buffer; val texture = entry.diffuseTexture
-                if (cfg.showTexture && texture != null) {
+            for (entry in obj.entries) {
+                val gpuBuf = entry.buffer
+
+                // Diffuse (unit 0)
+                if (cfg.showTexture && entry.diffuseTexture != null) {
                     shader.setInt("useTexture", 1)
-                    texture.bind(0)
+                    entry.diffuseTexture.bind(0)
                     shader.setInt("diffuseTexture", 0)
                 } else {
                     shader.setInt("useTexture", 0)
+                    glActiveTexture(GL_TEXTURE0)
+                    glBindTexture(GL_TEXTURE_2D, dummyTex2D)
                 }
 
+                // Normal map (unit 6)
+                shader.setInt("hasNormalMap", if (entry.normalTexture != null) 1 else 0)
+                glActiveTexture(GL_TEXTURE6)
+                glBindTexture(GL_TEXTURE_2D, entry.normalTexture?.id ?: dummyTex2D)
+                shader.setInt("normalMap", 6)
+
+                // MetallicRoughness (unit 7)
+                shader.setInt("hasMetallicRoughnessMap", if (entry.metallicRoughnessTexture != null) 1 else 0)
+                glActiveTexture(GL_TEXTURE7)
+                glBindTexture(GL_TEXTURE_2D, entry.metallicRoughnessTexture?.id ?: dummyTex2D)
+                shader.setInt("metallicRoughnessMap", 7)
+
+                // AO (unit 8)
+                shader.setInt("hasAoMap", if (entry.aoTexture != null) 1 else 0)
+                glActiveTexture(GL_TEXTURE8)
+                glBindTexture(GL_TEXTURE_2D, entry.aoTexture?.id ?: dummyTex2D)
+                shader.setInt("aoMap", 8)
+
+                // Emissive (unit 9)
+                shader.setInt("hasEmissiveMap", if (entry.emissiveTexture != null) 1 else 0)
+                glActiveTexture(GL_TEXTURE9)
+                glBindTexture(GL_TEXTURE_2D, entry.emissiveTexture?.id ?: dummyTex2D)
+                shader.setInt("emissiveMap", 9)
+
+                // Emissive factor from material
+                val ef = mat?.emissiveFactor ?: org.joml.Vector3f(1f, 1f, 1f)
+                shader.setVec3("emissiveFactor", ef.x, ef.y, ef.z)
+
+                // PBR scalar params (fallback when no texture)
                 shader.setFloat("metallic", mat?.metallic ?: 0.0f)
                 shader.setFloat("roughness", mat?.roughness ?: 0.5f)
                 shader.setFloat("ao", mat?.ao ?: 1.0f)
