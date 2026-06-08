@@ -20,7 +20,11 @@ void main() {
     mat3 normalMatrix = mat3(transpose(inverse(model)));
     vec3 N = normalize(normalMatrix * aNormal);
     vec3 T = normalize(normalMatrix * aTangent.xyz);
-    T = normalize(T - dot(T, N) * N);
+    vec3 t_orth = T - dot(T, N) * N;
+    if (dot(t_orth, t_orth) < 1e-5) {
+        t_orth = abs(N.y) < 0.9 ? cross(N, vec3(0.0, 1.0, 0.0)) : cross(N, vec3(0.0, 0.0, 1.0));
+    }
+    T = normalize(t_orth);
     vec3 B = cross(N, T) * sign(aTangent.w);
     TBN = mat3(T, B, N);
     Normal = N;
