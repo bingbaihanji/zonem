@@ -15,4 +15,7 @@ data class Material(
     val ao: Float = 1.0f,
     val metallicRoughnessTexturePath: String? = null,
     val normalTexturePath: String? = null,
+    val aoTexturePath: String? = null,
+    val emissiveTexturePath: String? = null,
+    val emissiveFactor: Vector3f = Vector3f(1f, 1f, 1f),
 )
