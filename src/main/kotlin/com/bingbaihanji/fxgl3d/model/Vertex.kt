@@ -16,7 +16,11 @@ data class Vertex(
 ) {
     fun addBoneData(boneId: Int, weight: Float) {
         for (i in boneIds.indices) {
-            if (boneIds[i] < 0) { boneIds[i] = boneId; boneWeights[i] = weight; return }
+            if (boneIds[i] < 0) {
+                boneIds[i] = boneId
+                boneWeights[i] = weight
+                return
+            }
         }
     }
 
