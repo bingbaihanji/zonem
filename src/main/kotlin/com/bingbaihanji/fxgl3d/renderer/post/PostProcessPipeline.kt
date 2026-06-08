@@ -63,7 +63,8 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
         for (effect in effects) {
             // Check config flags
             val skip = when (effect) {
-                is SSAOEffect -> !Config.render.ssaoEnabled
+                // SSAO needs depthTexA populated; with MSAA active only color is resolved, depth is not
+                is SSAOEffect -> !Config.render.ssaoEnabled || _msaaFBO != 0
                 is BloomEffect -> !Config.render.bloomEnabled
                 is FXAAEffect -> !Config.render.fxaaEnabled
                 is ACESToneMapEffect -> !Config.render.tonemapEnabled
@@ -126,21 +127,24 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
 
         msaaDepthRBO = glGenRenderbuffers()
         glBindRenderbuffer(GL_RENDERBUFFER, msaaDepthRBO)
-        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_DEPTH24_STENCIL8, w, h)
-        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, msaaDepthRBO)
+        // Use GL_DEPTH_COMPONENT24 to match fboA's depth texture format — required for glBlitFramebuffer
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_DEPTH_COMPONENT24, w, h)
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, msaaDepthRBO)
 
         val status = glCheckFramebufferStatus(GL_FRAMEBUFFER)
-        if (status != GL_FRAMEBUFFER_COMPLETE) {
-            logger.error("MSAA FBO incomplete: 0x{}", status.toString(16))
-        }
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
+        if (status != GL_FRAMEBUFFER_COMPLETE) {
+            logger.warn("MSAA FBO incomplete (0x{}), falling back to no MSAA", status.toString(16))
+            disposeMsaaResources()  // _msaaFBO → 0, msaaFBO getter falls back to fboA
+        }
     }
 
     fun resolveToSceneFbo(w: Int, h: Int) {
+        if (_msaaFBO == 0) return  // MSAA not active; scene already in fboA, nothing to resolve
         glBindFramebuffer(GL_READ_FRAMEBUFFER, _msaaFBO)
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fboA)  // fboA == sceneFBO
-        glBlitFramebuffer(0, 0, w, h, 0, 0, w, h,
-            GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT, GL_NEAREST)
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fboA)
+        // Color-only blit: OpenGL spec §4.3.2 prohibits depth blit from multisampled → non-multisampled FBO
+        glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST)
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
     }
 
