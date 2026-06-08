@@ -133,13 +133,19 @@ class SceneObject(
                 }
             } else null
 
+            fun loadTexLinear(path: String?): Texture? = if (!path.isNullOrBlank()) {
+                try { Texture.loadFromFileLinear(path) } catch (e: Exception) {
+                    logger.warn("Failed to load linear texture: {} - {}", path, e.message); null
+                }
+            } else null
+
             meshEntries.add(
                 MeshEntry(
                     buffer = buf,
                     diffuseTexture = loadTex(pm.texturePath),
-                    normalTexture = loadTex(pm.normalTexturePath),
-                    metallicRoughnessTexture = loadTex(pm.metallicRoughnessTexturePath),
-                    aoTexture = loadTex(pm.aoTexturePath),
+                    normalTexture = loadTexLinear(pm.normalTexturePath),
+                    metallicRoughnessTexture = loadTexLinear(pm.metallicRoughnessTexturePath),
+                    aoTexture = loadTexLinear(pm.aoTexturePath),
                     emissiveTexture = loadTex(pm.emissiveTexturePath),
                 )
             )

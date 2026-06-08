@@ -32,7 +32,7 @@ class Texture(val id: Int, val width: Int, val height: Int) : Disposable {
     }
 
     companion object {
-        /** 从文件路径加载纹理图片并生成 OpenGL 纹理对象 */
+        /** 从文件路径加载纹理图片并生成 OpenGL 纹理对象（sRGB 色彩空间，用于颜色贴图） */
         fun loadFromFile(path: String): Texture {
             val stack = MemoryStack.stackPush()
             return try {
@@ -46,7 +46,29 @@ class Texture(val id: Int, val width: Int, val height: Int) : Disposable {
 
                 val w = widthBuf[0]
                 val h = heightBuf[0]
-                val texture = createTexture(imageData, w, h)
+                val texture = createTexture(imageData, w, h, GL_SRGB8_ALPHA8)
+                stbi_image_free(imageData)
+                texture
+            } finally {
+                stack.close()
+            }
+        }
+
+        /** 从文件路径加载线性数据纹理（用于法线、粗糙度、AO 等非颜色贴图） */
+        fun loadFromFileLinear(path: String): Texture {
+            val stack = MemoryStack.stackPush()
+            return try {
+                val widthBuf = stack.mallocInt(1)
+                val heightBuf = stack.mallocInt(1)
+                val channelsBuf = stack.mallocInt(1)
+
+                stbi_set_flip_vertically_on_load(true)
+                val imageData = stbi_load(path, widthBuf, heightBuf, channelsBuf, 4)
+                    ?: throw RuntimeException("Failed to load texture: $path - ${stbi_failure_reason()}")
+
+                val w = widthBuf[0]
+                val h = heightBuf[0]
+                val texture = createTexture(imageData, w, h, GL_RGBA8)
                 stbi_image_free(imageData)
                 texture
             } finally {
@@ -68,7 +90,7 @@ class Texture(val id: Int, val width: Int, val height: Int) : Disposable {
 
                 val w = widthBuf[0]
                 val h = heightBuf[0]
-                val texture = createTexture(imageData, w, h)
+                val texture = createTexture(imageData, w, h, GL_SRGB8_ALPHA8)
                 stbi_image_free(imageData)
                 texture
             } finally {
@@ -116,14 +138,14 @@ class Texture(val id: Int, val width: Int, val height: Int) : Disposable {
             return Texture(textureId, data.width, data.height)
         }
 
-        private fun createTexture(imageData: ByteBuffer, width: Int, height: Int): Texture {
+        private fun createTexture(imageData: ByteBuffer, width: Int, height: Int, internalFormat: Int): Texture {
             val textureId = glGenTextures()
             glBindTexture(GL_TEXTURE_2D, textureId)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8_ALPHA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, imageData)
+            glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, imageData)
             glGenerateMipmap(GL_TEXTURE_2D)
             glBindTexture(GL_TEXTURE_2D, 0)
             return Texture(textureId, width, height)

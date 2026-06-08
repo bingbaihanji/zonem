@@ -230,15 +230,37 @@ class MainMenuBar(
         val cameraItem = MenuItem("相机设置...").apply {
             setOnAction {
                 val cam = sceneManager.camera
-                val nearField = TextField("%.5f".format(cam.nearPlane)).apply { prefWidth = 130.0 }
-                val farField  = TextField("%.1f".format(cam.farPlane)).apply { prefWidth = 130.0 }
+
+                // Near clip plane spinner
+                val nearFactory = SpinnerValueFactory.DoubleSpinnerValueFactory(0.0001, 10000.0, cam.nearPlane.toDouble(), 0.0)
+                nearFactory.converter = object : javafx.util.StringConverter<Double>() {
+                    override fun toString(value: Double?) = if (value != null) "%.6f".format(value) else ""
+                    override fun fromString(string: String?) = string?.toDoubleOrNull() ?: 0.0
+                }
+                val nearSpinner = Spinner<Double>().apply {
+                    valueFactory = nearFactory
+                    isEditable = true; prefWidth = 140.0
+                    editor.text = "%.6f".format(cam.nearPlane)
+                }
+
+                // Far clip plane spinner
+                val farFactory = SpinnerValueFactory.DoubleSpinnerValueFactory(0.01, 1000000.0, cam.farPlane.toDouble(), 1.0)
+                farFactory.converter = object : javafx.util.StringConverter<Double>() {
+                    override fun toString(value: Double?) = if (value != null) "%.1f".format(value) else ""
+                    override fun fromString(string: String?) = string?.toDoubleOrNull() ?: 0.0
+                }
+                val farSpinner = Spinner<Double>().apply {
+                    valueFactory = farFactory
+                    isEditable = true; prefWidth = 140.0
+                    editor.text = "%.1f".format(cam.farPlane)
+                }
 
                 val grid = javafx.scene.layout.GridPane().apply {
                     hgap = 10.0; vgap = 8.0
                     padding = javafx.geometry.Insets(12.0)
-                    add(Label("近裁剪面:"), 0, 0); add(nearField, 1, 0)
-                    add(Label("远裁剪面:"), 0, 1); add(farField,  1, 1)
-                    val hint = Label("小模型建议 近=0.001, 远=1000\n大场景建议 近=0.1, 远=100000\n\n默认值: near=0.1, far=100 (ArcballCamera.kt:26-27)").apply {
+                    add(Label("近裁剪面:"), 0, 0); add(nearSpinner, 1, 0)
+                    add(Label("远裁剪面:"), 0, 1); add(farSpinner,  1, 1)
+                    val hint = Label("自动计算值基于模型包围盒 (ModelImporter.kt:49-50)\n小模型建议: near=0.001, far=1000\n大场景建议: near=0.1, far=100000\n初始化默认: near=0.1, far=100 (ArcballCamera.kt:26-27)").apply {
                         style = "-fx-text-fill: gray; -fx-font-size: 11;"
                         isWrapText = true
                     }
@@ -252,8 +274,8 @@ class MainMenuBar(
 
                 dialog.showAndWait().ifPresent { result ->
                     if (result != ButtonType.OK) return@ifPresent
-                    val near = nearField.text.toFloatOrNull() ?: return@ifPresent
-                    val far  = farField.text.toFloatOrNull()  ?: return@ifPresent
+                    val near = nearSpinner.value.toFloat()
+                    val far  = farSpinner.value.toFloat()
                     if (near > 0f && far > near) {
                         cam.nearPlane = near
                         cam.farPlane  = far
