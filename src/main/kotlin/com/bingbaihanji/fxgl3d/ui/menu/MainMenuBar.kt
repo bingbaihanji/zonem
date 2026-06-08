@@ -14,7 +14,7 @@ class MainMenuBar(
     private val sceneManager: SceneManager,
 ) : MenuBar() {
     init {
-        menus.addAll(createFileMenu(), createViewMenu(), createRenderMenu(), createTextureMenu(), createEmissiveMenu())
+        menus.addAll(createFileMenu(), createViewMenu(), createRenderMenu(), createTextureMenu(), createEmissiveMenu(), createSettingsMenu())
     }
 
     private fun createFileMenu(): Menu {
@@ -222,6 +222,47 @@ class MainMenuBar(
         }
         tex.items.addAll(showTexItem, baseColorItem, ambientItem)
         return tex
+    }
+
+    private fun createSettingsMenu(): Menu {
+        val settings = Menu("设置")
+        val cameraItem = MenuItem("相机设置...").apply {
+            setOnAction {
+                val cam = sceneManager.camera
+                val nearField = TextField("%.5f".format(cam.nearPlane)).apply { prefWidth = 130.0 }
+                val farField  = TextField("%.1f".format(cam.farPlane)).apply { prefWidth = 130.0 }
+
+                val grid = javafx.scene.layout.GridPane().apply {
+                    hgap = 10.0; vgap = 8.0
+                    padding = javafx.geometry.Insets(12.0)
+                    add(Label("近裁剪面:"), 0, 0); add(nearField, 1, 0)
+                    add(Label("远裁剪面:"), 0, 1); add(farField,  1, 1)
+                    val hint = Label("小模型建议 近=0.001, 远=1000\n大场景建议 近=0.1, 远=100000").apply {
+                        style = "-fx-text-fill: gray; -fx-font-size: 11;"
+                        isWrapText = true
+                    }
+                    add(hint, 0, 2, 2, 1)
+                }
+
+                val dialog = Dialog<ButtonType>()
+                dialog.title = "相机设置"
+                dialog.dialogPane.content = grid
+                dialog.dialogPane.buttonTypes.addAll(ButtonType.OK, ButtonType.CANCEL)
+
+                dialog.showAndWait().ifPresent { result ->
+                    if (result != ButtonType.OK) return@ifPresent
+                    val near = nearField.text.toFloatOrNull() ?: return@ifPresent
+                    val far  = farField.text.toFloatOrNull()  ?: return@ifPresent
+                    if (near > 0f && far > near) {
+                        cam.nearPlane = near
+                        cam.farPlane  = far
+                        cam.updateProjection()
+                    }
+                }
+            }
+        }
+        settings.items.add(cameraItem)
+        return settings
     }
 
     private fun createEmissiveMenu(): Menu {
