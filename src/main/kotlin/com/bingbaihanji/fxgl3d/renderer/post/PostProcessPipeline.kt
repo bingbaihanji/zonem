@@ -21,6 +21,12 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
     var enabled: Boolean = true
     var projectionMatrix: FloatArray = FloatArray(16) // identity by default
 
+    private var _msaaFBO = 0
+    private var msaaColorRBO = 0
+    private var msaaDepthRBO = 0
+    /** When msaaSamples > 0, returns MSAA FBO for scene rendering; otherwise returns sceneFBO */
+    val msaaFBO: Int get() = if (_msaaFBO != 0) _msaaFBO else fboA
+
     val sceneFBO: Int get() = fboA
     val sceneTexture: Int get() = texA
     val sceneDepth: Int get() = depthTexA
@@ -29,6 +35,8 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
     fun init() {
         ScreenQuad.init()
         createResources()
+        val samples = Config.render.msaaSamples
+        if (samples > 0) buildMsaaFbo(width, height, samples)
     }
 
     /** 向后处理链末尾添加一个特效。 */
@@ -42,6 +50,8 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
         width = w; height = h
         disposeResources()
         createResources()
+        val samples = Config.render.msaaSamples
+        if (samples > 0) buildMsaaFbo(w, h, samples)
     }
 
     /** 依次应用所有已注册的后处理特效，使用双 FBO 乒乓传递纹理。 */
@@ -102,6 +112,42 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
     /** 绑定屏幕四边形用于全屏纹理绘制。 */
     fun bindQuad() {
         ScreenQuad.draw()
+    }
+
+    private fun buildMsaaFbo(w: Int, h: Int, samples: Int) {
+        disposeMsaaResources()
+        _msaaFBO = glGenFramebuffers()
+        glBindFramebuffer(GL_FRAMEBUFFER, _msaaFBO)
+
+        msaaColorRBO = glGenRenderbuffers()
+        glBindRenderbuffer(GL_RENDERBUFFER, msaaColorRBO)
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_RGBA16F, w, h)
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, msaaColorRBO)
+
+        msaaDepthRBO = glGenRenderbuffers()
+        glBindRenderbuffer(GL_RENDERBUFFER, msaaDepthRBO)
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_DEPTH24_STENCIL8, w, h)
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, msaaDepthRBO)
+
+        val status = glCheckFramebufferStatus(GL_FRAMEBUFFER)
+        if (status != GL_FRAMEBUFFER_COMPLETE) {
+            logger.error("MSAA FBO incomplete: 0x{}", status.toString(16))
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0)
+    }
+
+    fun resolveToSceneFbo(w: Int, h: Int) {
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, _msaaFBO)
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fboA)  // fboA == sceneFBO
+        glBlitFramebuffer(0, 0, w, h, 0, 0, w, h,
+            GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT, GL_NEAREST)
+        glBindFramebuffer(GL_FRAMEBUFFER, 0)
+    }
+
+    private fun disposeMsaaResources() {
+        if (_msaaFBO != 0) { glDeleteFramebuffers(_msaaFBO); _msaaFBO = 0 }
+        if (msaaColorRBO != 0) { glDeleteRenderbuffers(msaaColorRBO); msaaColorRBO = 0 }
+        if (msaaDepthRBO != 0) { glDeleteRenderbuffers(msaaDepthRBO); msaaDepthRBO = 0 }
     }
 
     private fun createResources() {
@@ -184,6 +230,7 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
     /** 释放所有特效及帧缓冲器资源。 */
     override fun dispose() {
         effects.forEach { it.dispose() }; effects.clear()
+        disposeMsaaResources()
         disposeResources()
     }
 }

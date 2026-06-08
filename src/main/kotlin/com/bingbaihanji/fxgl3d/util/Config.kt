@@ -41,6 +41,7 @@ data class RenderConfig(
     var fxaaEnabled: Boolean = true,
     var tonemapEnabled: Boolean = true,
     var showTrackball: Boolean = true,
+    var msaaSamples: Int = 4,
 )
 
 /** 全局配置单例，持有当前渲染设置 */
