@@ -5,21 +5,35 @@ import com.bingbaihanji.fxgl3d.scene.SelectionChangedEvent
 import com.bingbaihanji.fxgl3d.util.EventBus
 import javafx.scene.control.Label
 import javafx.scene.layout.VBox
+import javafx.scene.shape.Rectangle
 import org.joml.Vector3f
 
 /** 属性面板，显示选中模型的顶点数、三角面数、包围盒等信息。 */
 class PropertyPanel : VBox(8.0) {
-    private val nameLabel = Label("名称: -")
-    private val vertsLabel = Label("顶点: -")
-    private val facesLabel = Label("三角面: -")
-    private val bboxLabel = Label("包围盒: -")
-    private val normalLabel = Label("法线: -")
-    private val texLabel = Label("纹理: -")
+    private val labels = listOf(
+        Label("名称: -"), Label("顶点: -"), Label("三角面: -"),
+        Label("包围盒: -"), Label("法线: -"), Label("纹理: -"),
+    )
+    private val nameLabel = labels[0]
+    private val vertsLabel = labels[1]
+    private val facesLabel = labels[2]
+    private val bboxLabel = labels[3]
+    private val normalLabel = labels[4]
+    private val texLabel = labels[5]
 
     init {
-        prefWidth = 220.0
+        for (lbl in labels) {
+            lbl.wrapTextProperty().set(true)
+            lbl.maxWidthProperty().bind(widthProperty())
+        }
+        // 裁剪超出边界的子组件，防止溢出到视口
+        val clipRect = Rectangle()
+        clipRect.widthProperty().bind(widthProperty())
+        clipRect.heightProperty().bind(heightProperty())
+        clip = clipRect
+
         style = "-fx-padding: 8; -fx-background-color: #f0f0f0;"
-        children.addAll(nameLabel, vertsLabel, facesLabel, bboxLabel, normalLabel, texLabel)
+        children.addAll(labels)
 
         EventBus.subscribe<SelectionChangedEvent> { event ->
             val obj = event.sceneObject

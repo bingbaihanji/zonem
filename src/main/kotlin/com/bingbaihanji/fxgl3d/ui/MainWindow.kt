@@ -10,9 +10,11 @@ import com.bingbaihanji.fxgl3d.ui.toolbar.MainToolBar
 import com.bingbaihanji.fxgl3d.ui.viewport.ViewportPanel
 import com.bingbaihanji.fxgl3d.util.EventBus
 import javafx.scene.control.Alert
+import javafx.scene.control.SplitPane
 import javafx.scene.input.TransferMode
 import javafx.scene.layout.BorderPane
 import javafx.scene.layout.VBox
+import javafx.scene.shape.Rectangle
 import javafx.stage.Stage
 import org.slf4j.LoggerFactory
 
@@ -34,16 +36,26 @@ class MainWindow(
         )
 
         val viewportPanel = ViewportPanel(sceneManager, camera)
-        root.center = viewportPanel
 
-        root.left = SceneTreePanel(sceneManager)
-        root.right = VBox(
+        val leftPanel = SceneTreePanel(sceneManager)
+
+        val rightPanel = VBox(
             PropertyPanel(),
             AnimationPanel(sceneManager),
             TransformPanel(sceneManager),
         ).apply {
-            prefWidth = 220.0; minWidth = 220.0; maxWidth = 220.0
+            prefWidth = 220.0; minWidth = 120.0; maxWidth = 400.0
+            val clipRect = Rectangle()
+            clipRect.widthProperty().bind(widthProperty())
+            clipRect.heightProperty().bind(heightProperty())
+            clip = clipRect
         }
+
+        // SplitPane 像素级同步分割，消除 BorderPane 的布局滞后
+        val splitPane = SplitPane(leftPanel, viewportPanel, rightPanel).apply {
+            setDividerPositions(0.17, 0.83)  // 左17% 视口66% 右17%，resize 时同步更新
+        }
+        root.center = splitPane
 
         val statusBar = StatusBar(sceneManager)
         root.bottom = statusBar
