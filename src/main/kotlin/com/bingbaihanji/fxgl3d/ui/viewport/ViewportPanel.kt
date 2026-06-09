@@ -78,7 +78,8 @@ class ViewportPanel(
             var totalTris = 0
             var totalDraws = 0
             for (obj in sceneManager.sceneGraph.getVisibleObjects()) {
-                for ((gpuBuf, _) in obj.entries) {
+                for (entry in obj.entries) {
+                    val gpuBuf = entry.buffer
                     totalTris += gpuBuf.indexCount / 3
                     totalDraws++
                 }

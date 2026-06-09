@@ -21,6 +21,7 @@ data class AnimationChannel(
 
 /** 向量类型关键帧：时间点和泛型值 */
 data class VectorKey<T>(val time: Double, val value: T)
+
 /** 四元数类型关键帧：时间点和旋转值 */
 data class QuatKey(val time: Double, val value: Quaternionf)
 

@@ -2,16 +2,11 @@ package com.bingbaihanji.fxgl3d.renderer
 
 import com.bingbaihanji.fxgl3d.graphics.EnvironmentMap
 import com.bingbaihanji.fxgl3d.renderer.pass.*
-import com.bingbaihanji.fxgl3d.renderer.post.BloomEffect
-import com.bingbaihanji.fxgl3d.renderer.post.FXAAEffect
-import com.bingbaihanji.fxgl3d.renderer.post.ACESToneMapEffect
-import com.bingbaihanji.fxgl3d.renderer.post.PostProcessPipeline
-import com.bingbaihanji.fxgl3d.renderer.post.SSAOEffect
+import com.bingbaihanji.fxgl3d.renderer.post.*
 import com.bingbaihanji.fxgl3d.scene.SceneGraph
 import com.bingbaihanji.fxgl3d.scene.SceneObject
 import com.bingbaihanji.fxgl3d.scene.TrackballSphere
 import com.bingbaihanji.fxgl3d.util.Config
-import com.bingbaihanji.fxgl3d.util.toFloatArray
 import org.joml.Matrix4f
 import org.joml.Vector3f
 import org.lwjgl.opengl.GL30.*
@@ -23,13 +18,13 @@ private val logger = LoggerFactory.getLogger(Renderer::class.java)
 class Renderer(
     private val sceneGraph: SceneGraph,
 ) {
-    private val geometryPass = GeometryPass()
+    val lightManager = LightManager()
+    private val shadowMap = ShadowMap()
+    private val geometryPass = GeometryPass(lightManager, shadowMap)
     private val wireframePass = WireframePass()
     private val normalPass = NormalPass()
     private val overlayPass = OverlayPass()
     private val outlinePass = OutlinePass()
-    private val lightManager = LightManager()
-    private val shadowMap = ShadowMap()
     val envMap = EnvironmentMap()
     val postPipeline = PostProcessPipeline(800, 600)
     private val skyboxRenderer = SkyboxRenderer()
@@ -91,7 +86,8 @@ class Renderer(
 
         if (Config.render.showSkybox) {
             // Ortho: scale cube to fill ortho frustum; perspective: scale=1
-            val skyScale = if (projMatrix.m33() > 0.5f) (1f / kotlin.math.abs(projMatrix.m00())).coerceAtMost(500f) else 1f
+            val skyScale =
+                if (projMatrix.m33() > 0.5f) (1f / kotlin.math.abs(projMatrix.m00())).coerceAtMost(500f) else 1f
             skyboxRenderer.render(viewMatrix, projMatrix, 0, envMap.hdrEquirectTex, Config.render.skyboxMode, skyScale)
         }
 
@@ -134,10 +130,10 @@ class Renderer(
                 }
             } else {
                 glDepthMask(true)
-                geometryPass.render(opaque, viewMatrix, projMatrix)
+                geometryPass.render(opaque, viewMatrix, projMatrix, cameraPos)
                 glDepthMask(false)
                 try {
-                    geometryPass.render(transparent, viewMatrix, projMatrix)
+                    geometryPass.render(transparent, viewMatrix, projMatrix, cameraPos)
                 } finally {
                     glDepthMask(true)
                 }

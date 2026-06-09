@@ -1,6 +1,7 @@
 package com.bingbaihanji.fxgl3d.ui.menu
 
 import com.bingbaihanji.fxgl3d.scene.SceneManager
+import com.bingbaihanji.fxgl3d.ui.panels.LightingDialog
 import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.EventBus
 import com.bingbaihanji.fxgl3d.util.FileDialog
@@ -14,7 +15,14 @@ class MainMenuBar(
     private val sceneManager: SceneManager,
 ) : MenuBar() {
     init {
-        menus.addAll(createFileMenu(), createViewMenu(), createRenderMenu(), createTextureMenu(), createEmissiveMenu(), createSettingsMenu())
+        menus.addAll(
+            createFileMenu(),
+            createViewMenu(),
+            createRenderMenu(),
+            createTextureMenu(),
+            createEmissiveMenu(),
+            createSettingsMenu()
+        )
     }
 
     private fun createFileMenu(): Menu {
@@ -35,8 +43,7 @@ class MainMenuBar(
                 val file = chooser.showOpenDialog(stage) ?: return@setOnAction
                 println("HDR: selected ${file.absolutePath}")
                 sceneManager.renderer.envMap.requestLoadHDR(file.absolutePath)
-                Config.render.skyboxMode = 1
-                Config.render.showSkybox = true
+                Config.update { it.copy(skyboxMode = 1, showSkybox = true) }
             }
         }
         val exitItem = MenuItem("退出").apply { setOnAction { stage.close() } }
@@ -106,7 +113,8 @@ class MainMenuBar(
                             initialFileName = "${obj.name}.stl"
                         }
                         val file = chooser.showSaveDialog(stage) ?: return@setOnAction
-                        com.bingbaihanji.fxgl3d.loader.StlWriter(binary = true).write(obj.model, obj.transform, file.absolutePath)
+                        com.bingbaihanji.fxgl3d.loader.StlWriter(binary = true)
+                            .write(obj.model, obj.transform, file.absolutePath)
                     }
                 },
             )
@@ -148,7 +156,7 @@ class MainMenuBar(
         val bgColorItem = MenuItem("背景颜色...").apply {
             setOnAction {
                 val picker = ColorPicker(Config.render.backgroundColor)
-                picker.setOnAction { Config.render.backgroundColor = picker.value }
+                picker.setOnAction { Config.update { it.copy(backgroundColor = picker.value) } }
                 val dialog = Dialog<Unit>()
                 dialog.dialogPane.content = picker
                 dialog.dialogPane.buttonTypes.add(ButtonType.OK)
@@ -162,27 +170,27 @@ class MainMenuBar(
     private fun createRenderMenu(): Menu {
         val render = Menu("渲染")
         val wireframeItem = CheckMenuItem("线框").apply {
-            setOnAction { Config.render.showWireframe = isSelected }
+            setOnAction { Config.update { it.copy(showWireframe = isSelected) } }
         }
         val normalsItem = CheckMenuItem("法线").apply {
-            setOnAction { Config.render.showNormals = isSelected }
+            setOnAction { Config.update { it.copy(showNormals = isSelected) } }
         }
         val bboxItem = CheckMenuItem("包围盒").apply {
-            setOnAction { Config.render.showBoundingBox = isSelected }
+            setOnAction { Config.update { it.copy(showBoundingBox = isSelected) } }
         }
         val gridItem = CheckMenuItem("参考网格").apply {
             isSelected = true
-            setOnAction { Config.render.showGrid = isSelected }
+            setOnAction { Config.update { it.copy(showGrid = isSelected) } }
         }
         val cullItem = CheckMenuItem("背面剔除").apply {
             isSelected = true
-            setOnAction { Config.render.cullFace = isSelected }
+            setOnAction { Config.update { it.copy(cullFace = isSelected) } }
         }
         val pointSizeItem = MenuItem("点云大小...").apply {
             setOnAction {
                 val slider = Slider(0.5, 10.0, Config.render.pointSize.toDouble())
                 slider.isShowTickLabels = true; slider.isShowTickMarks = true
-                slider.valueProperty().addListener { _, _, v -> Config.render.pointSize = v.toFloat() }
+                slider.valueProperty().addListener { _, _, v -> Config.update { it.copy(pointSize = v.toFloat()) } }
                 val dialog = Dialog<Unit>()
                 dialog.dialogPane.content = slider
                 dialog.dialogPane.buttonTypes.add(ButtonType.OK)
@@ -197,12 +205,12 @@ class MainMenuBar(
         val tex = Menu("纹理")
         val showTexItem = CheckMenuItem("显示纹理").apply {
             isSelected = true
-            setOnAction { Config.render.showTexture = isSelected }
+            setOnAction { Config.update { it.copy(showTexture = isSelected) } }
         }
         val baseColorItem = MenuItem("基础颜色...").apply {
             setOnAction {
                 val picker = ColorPicker(Config.render.baseColor)
-                picker.setOnAction { Config.render.baseColor = picker.value }
+                picker.setOnAction { Config.update { it.copy(baseColor = picker.value) } }
                 val dialog = Dialog<Unit>()
                 dialog.dialogPane.content = picker
                 dialog.dialogPane.buttonTypes.add(ButtonType.OK)
@@ -213,7 +221,8 @@ class MainMenuBar(
             setOnAction {
                 val slider = Slider(0.0, 1.5, Config.render.ambientStrength.toDouble())
                 slider.isShowTickLabels = true; slider.isShowTickMarks = true
-                slider.valueProperty().addListener { _, _, v -> Config.render.ambientStrength = v.toFloat() }
+                slider.valueProperty()
+                    .addListener { _, _, v -> Config.update { it.copy(ambientStrength = v.toFloat()) } }
                 val dialog = Dialog<Unit>()
                 dialog.dialogPane.content = slider
                 dialog.dialogPane.buttonTypes.add(ButtonType.OK)
@@ -232,7 +241,8 @@ class MainMenuBar(
                 val cam = sceneManager.camera
 
                 // Near clip plane spinner
-                val nearFactory = SpinnerValueFactory.DoubleSpinnerValueFactory(0.0001, 10000.0, cam.nearPlane.toDouble(), 0.0)
+                val nearFactory =
+                    SpinnerValueFactory.DoubleSpinnerValueFactory(0.0001, 10000.0, cam.nearPlane.toDouble(), 0.0)
                 nearFactory.converter = object : javafx.util.StringConverter<Double>() {
                     override fun toString(value: Double?) = if (value != null) "%.6f".format(value) else ""
                     override fun fromString(string: String?) = string?.toDoubleOrNull() ?: 0.0
@@ -244,7 +254,8 @@ class MainMenuBar(
                 }
 
                 // Far clip plane spinner
-                val farFactory = SpinnerValueFactory.DoubleSpinnerValueFactory(0.01, 1000000.0, cam.farPlane.toDouble(), 1.0)
+                val farFactory =
+                    SpinnerValueFactory.DoubleSpinnerValueFactory(0.01, 1000000.0, cam.farPlane.toDouble(), 1.0)
                 farFactory.converter = object : javafx.util.StringConverter<Double>() {
                     override fun toString(value: Double?) = if (value != null) "%.1f".format(value) else ""
                     override fun fromString(string: String?) = string?.toDoubleOrNull() ?: 0.0
@@ -264,12 +275,13 @@ class MainMenuBar(
                     hgap = 10.0; vgap = 8.0
                     padding = javafx.geometry.Insets(12.0)
                     add(Label("近裁剪面:"), 0, 0); add(nearSpinner, 1, 0)
-                    add(Label("远裁剪面:"), 0, 1); add(farSpinner,  1, 1)
+                    add(Label("远裁剪面:"), 0, 1); add(farSpinner, 1, 1)
                     add(lockCb, 0, 2, 2, 1)
-                    val hint = Label("自动计算: near = size×0.5, far = size×100 (ModelImporter.kt:49-50)\n初始默认: near=0.1, far=100 (ArcballCamera.kt:26-27)").apply {
-                        style = "-fx-text-fill: gray; -fx-font-size: 11;"
-                        isWrapText = true
-                    }
+                    val hint =
+                        Label("自动计算: near = size×0.5, far = size×100 (ModelImporter.kt:49-50)\n初始默认: near=0.1, far=100 (ArcballCamera.kt:26-27)").apply {
+                            style = "-fx-text-fill: gray; -fx-font-size: 11;"
+                            isWrapText = true
+                        }
                     add(hint, 0, 3, 2, 1)
                 }
 
@@ -281,10 +293,10 @@ class MainMenuBar(
                 dialog.showAndWait().ifPresent { result ->
                     if (result != ButtonType.OK) return@ifPresent
                     val near = nearSpinner.value.toFloat()
-                    val far  = farSpinner.value.toFloat()
+                    val far = farSpinner.value.toFloat()
                     if (near > 0f && far > near) {
                         cam.nearPlane = near
-                        cam.farPlane  = far
+                        cam.farPlane = far
                         cam.clipPlanesLocked = lockCb.isSelected
                         cam.updateProjection()
                     }
@@ -295,10 +307,12 @@ class MainMenuBar(
         val msaaItem = MenuItem("抗锯齿 (MSAA)...").apply {
             setOnAction {
                 val cb = ComboBox<String>().apply {
-                    items.addAll("关闭", "2x", "4x", "8x")
-                    selectionModel.select(when (Config.render.msaaSamples) {
-                        2 -> 1; 4 -> 2; 8 -> 3; else -> 0
-                    })
+                    items.addAll("2x", "4x", "8x")
+                    selectionModel.select(
+                        when (Config.render.msaaSamples) {
+                            2 -> 0; 4 -> 1; 8 -> 2; else -> 1
+                        }
+                    )
                 }
                 val label = Label("更改需重启程序生效")
                 label.style = "-fx-text-fill: gray; -fx-font-size: 11;"
@@ -310,8 +324,12 @@ class MainMenuBar(
                 dialog.dialogPane.buttonTypes.addAll(ButtonType.OK, ButtonType.CANCEL)
                 dialog.showAndWait().ifPresent { result ->
                     if (result != ButtonType.OK) return@ifPresent
-                    Config.render.msaaSamples = when (cb.selectionModel.selectedIndex) {
-                        1 -> 2; 2 -> 4; 3 -> 8; else -> 0
+                    Config.update {
+                        it.copy(
+                            msaaSamples = when (cb.selectionModel.selectedIndex) {
+                                0 -> 2; 1 -> 4; 2 -> 8; else -> 4
+                            }
+                        )
                     }
                 }
             }
@@ -319,36 +337,41 @@ class MainMenuBar(
 
         val pbrItem = CheckMenuItem("PBR 渲染").apply {
             isSelected = Config.render.usePBR
-            setOnAction { Config.render.usePBR = isSelected }
+            setOnAction { Config.update { it.copy(usePBR = isSelected) } }
         }
         val ssaoItem = CheckMenuItem("SSAO 环境光遮蔽").apply {
             isSelected = Config.render.ssaoEnabled
-            setOnAction { Config.render.ssaoEnabled = isSelected }
+            setOnAction { Config.update { it.copy(ssaoEnabled = isSelected) } }
         }
         val bloomItem = CheckMenuItem("Bloom 泛光").apply {
             isSelected = Config.render.bloomEnabled
-            setOnAction { Config.render.bloomEnabled = isSelected }
+            setOnAction { Config.update { it.copy(bloomEnabled = isSelected) } }
         }
         val fxaaItem = CheckMenuItem("FXAA 抗锯齿").apply {
             isSelected = Config.render.fxaaEnabled
-            setOnAction { Config.render.fxaaEnabled = isSelected }
+            setOnAction { Config.update { it.copy(fxaaEnabled = isSelected) } }
         }
         val tonemapItem = CheckMenuItem("ACES 色调映射").apply {
             isSelected = Config.render.tonemapEnabled
-            setOnAction { Config.render.tonemapEnabled = isSelected }
+            setOnAction { Config.update { it.copy(tonemapEnabled = isSelected) } }
         }
         val postItem = CheckMenuItem("后处理管线").apply {
             isSelected = Config.render.postProcessing
-            setOnAction { Config.render.postProcessing = isSelected }
+            setOnAction { Config.update { it.copy(postProcessing = isSelected) } }
         }
         val skyboxItem = CheckMenuItem("天空盒").apply {
             isSelected = Config.render.showSkybox
-            setOnAction { Config.render.showSkybox = isSelected }
+            setOnAction { Config.update { it.copy(showSkybox = isSelected) } }
+        }
+
+        val lightItem = MenuItem("光源设置...").apply {
+            setOnAction { LightingDialog.show(sceneManager) }
         }
 
         settings.items.addAll(
             cameraItem, SeparatorMenuItem(), msaaItem, SeparatorMenuItem(),
-            pbrItem, ssaoItem, bloomItem, fxaaItem, tonemapItem, postItem, skyboxItem
+            pbrItem, ssaoItem, bloomItem, fxaaItem, tonemapItem, postItem, skyboxItem,
+            SeparatorMenuItem(), lightItem
         )
         return settings
     }
@@ -359,7 +382,8 @@ class MainMenuBar(
             setOnAction {
                 val slider = Slider(0.0, 3.0, Config.render.emissiveIntensity.toDouble())
                 slider.isShowTickLabels = true; slider.isShowTickMarks = true
-                slider.valueProperty().addListener { _, _, v -> Config.render.emissiveIntensity = v.toFloat() }
+                slider.valueProperty()
+                    .addListener { _, _, v -> Config.update { it.copy(emissiveIntensity = v.toFloat()) } }
                 val dialog = Dialog<Unit>()
                 dialog.dialogPane.content = slider
                 dialog.dialogPane.buttonTypes.add(ButtonType.OK)

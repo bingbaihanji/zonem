@@ -87,7 +87,14 @@ class SSAOEffect : PostProcessEffect {
 
     /** Apply SSAO: read depthTex + scene color, write AO-multiplied scene to targetFBO.
      *  Uses half-resolution rendering + box-blur + configurable params from Config.render. */
-    fun apply(sourceTexture: Int, depthTexture: Int, projectionMatrix: FloatArray, targetFBO: Int, width: Int, height: Int) {
+    fun apply(
+        sourceTexture: Int,
+        depthTexture: Int,
+        projectionMatrix: FloatArray,
+        targetFBO: Int,
+        width: Int,
+        height: Int
+    ) {
         val hw = (width / 2).coerceAtLeast(1)
         val hh = (height / 2).coerceAtLeast(1)
 
@@ -151,8 +158,12 @@ class SSAOEffect : PostProcessEffect {
     }
 
     private fun disposeAoResources() {
-        if (aoFBO != 0) { glDeleteFramebuffers(aoFBO); aoFBO = 0 }
-        if (aoTex != 0) { glDeleteTextures(aoTex); aoTex = 0 }
+        if (aoFBO != 0) {
+            glDeleteFramebuffers(aoFBO); aoFBO = 0
+        }
+        if (aoTex != 0) {
+            glDeleteTextures(aoTex); aoTex = 0
+        }
     }
 
     override fun dispose() {

@@ -15,11 +15,17 @@ class AnimationPlayer {
 
     /** Bone matrices per frame — computed by skinning system */
     val boneMatrices = mutableListOf<Matrix4f>()
+
     /** Per-clip bone-to-node name mapping (bone name → aiNode name) */
     var boneToNodeName: Map<String, String> = emptyMap()
 
-    fun bindObject(obj: SceneObject) { nodeMap[obj.name] = obj }
-    fun unbindAll() { nodeMap.clear(); boneToNodeName = emptyMap() }
+    fun bindObject(obj: SceneObject) {
+        nodeMap[obj.name] = obj
+    }
+
+    fun unbindAll() {
+        nodeMap.clear(); boneToNodeName = emptyMap()
+    }
 
     fun update(deltaTime: Float) {
         val clip = currentClip ?: return
@@ -37,9 +43,17 @@ class AnimationPlayer {
         applyTRSAnimation()
     }
 
-    fun play() { playing = true }
-    fun pause() { playing = false }
-    fun stop() { playing = false; currentTime = 0.0 }
+    fun play() {
+        playing = true
+    }
+
+    fun pause() {
+        playing = false
+    }
+
+    fun stop() {
+        playing = false; currentTime = 0.0
+    }
 
     /** Compute bone matrices for skeletal animation at current time */
     fun computeBoneMatrices(): List<Matrix4f>? {
@@ -54,7 +68,11 @@ class AnimationPlayer {
         for (ch in clip.channels) {
             val pos = if (ch.positionKeys.isNotEmpty()) interpolateVector(currentTime, ch.positionKeys) else Vector3f()
             val rot = if (ch.rotationKeys.isNotEmpty()) interpolateQuat(currentTime, ch.rotationKeys) else Quaternionf()
-            val scl = if (ch.scalingKeys.isNotEmpty()) interpolateVector(currentTime, ch.scalingKeys) else Vector3f(1f, 1f, 1f)
+            val scl = if (ch.scalingKeys.isNotEmpty()) interpolateVector(currentTime, ch.scalingKeys) else Vector3f(
+                1f,
+                1f,
+                1f
+            )
             channelLocals[ch.nodeName] = Matrix4f().translationRotateScale(pos, rot, scl)
         }
 
@@ -104,9 +122,24 @@ class AnimationPlayer {
                 for (channel in clip.channels) {
                     if (channel.nodeName != obj.name) continue
                     val t = currentTime
-                    if (channel.positionKeys.isNotEmpty()) obj.transform.position.set(interpolateVector(t, channel.positionKeys))
-                    if (channel.rotationKeys.isNotEmpty()) obj.transform.rotation.set(interpolateQuat(t, channel.rotationKeys))
-                    if (channel.scalingKeys.isNotEmpty()) obj.transform.scale.set(interpolateVector(t, channel.scalingKeys))
+                    if (channel.positionKeys.isNotEmpty()) obj.transform.position.set(
+                        interpolateVector(
+                            t,
+                            channel.positionKeys
+                        )
+                    )
+                    if (channel.rotationKeys.isNotEmpty()) obj.transform.rotation.set(
+                        interpolateQuat(
+                            t,
+                            channel.rotationKeys
+                        )
+                    )
+                    if (channel.scalingKeys.isNotEmpty()) obj.transform.scale.set(
+                        interpolateVector(
+                            t,
+                            channel.scalingKeys
+                        )
+                    )
                 }
             }
         }
@@ -115,9 +148,12 @@ class AnimationPlayer {
     private fun interpolateVector(time: Double, keys: List<VectorKey<Vector3f>>): Vector3f {
         if (keys.size == 1) return Vector3f(keys[0].value)
         var idx = 0
-        for (i in keys.indices) { if (keys[i].time > time) break; idx = i }
+        for (i in keys.indices) {
+            if (keys[i].time > time) break; idx = i
+        }
         val nextIdx = (idx + 1).coerceAtMost(keys.size - 1)
-        val k0 = keys[idx]; val k1 = keys[nextIdx]
+        val k0 = keys[idx];
+        val k1 = keys[nextIdx]
         val t = if (k1.time > k0.time) ((time - k0.time) / (k1.time - k0.time)).coerceIn(0.0, 1.0) else 0.0
         val result = Vector3f()
         k0.value.lerp(k1.value, t.toFloat(), result)
@@ -127,9 +163,12 @@ class AnimationPlayer {
     private fun interpolateQuat(time: Double, keys: List<QuatKey>): Quaternionf {
         if (keys.size == 1) return Quaternionf(keys[0].value)
         var idx = 0
-        for (i in keys.indices) { if (keys[i].time > time) break; idx = i }
+        for (i in keys.indices) {
+            if (keys[i].time > time) break; idx = i
+        }
         val nextIdx = (idx + 1).coerceAtMost(keys.size - 1)
-        val k0 = keys[idx]; val k1 = keys[nextIdx]
+        val k0 = keys[idx];
+        val k1 = keys[nextIdx]
         val t = if (k1.time > k0.time) ((time - k0.time) / (k1.time - k0.time)).coerceIn(0.0, 1.0) else 0.0
         val result = Quaternionf()
         k0.value.slerp(k1.value, t.toFloat(), result)

@@ -237,8 +237,15 @@ class PcdLoader : ModelLoader {
 
     private fun readField(buffer: ByteBuffer, size: Int, type: Char): Float {
         return when (type.uppercaseChar()) {
-            'F' -> when (size) { 4 -> buffer.getFloat(); 8 -> buffer.getDouble().toFloat(); else -> buffer.getFloat() }
-            'I', 'U' -> when (size) { 1 -> (buffer.get().toInt() and 0xFF).toFloat(); 2 -> buffer.getShort().toFloat(); 4 -> buffer.getInt().toFloat(); else -> buffer.getInt().toFloat() }
+            'F' -> when (size) {
+                4 -> buffer.getFloat(); 8 -> buffer.getDouble().toFloat(); else -> buffer.getFloat()
+            }
+
+            'I', 'U' -> when (size) {
+                1 -> (buffer.get().toInt() and 0xFF).toFloat(); 2 -> buffer.getShort().toFloat(); 4 -> buffer.getInt()
+                    .toFloat(); else -> buffer.getInt().toFloat()
+            }
+
             else -> buffer.getFloat()
         }
     }

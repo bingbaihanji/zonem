@@ -19,11 +19,12 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
     private var depthTexB = 0
     private val effects = mutableListOf<PostProcessEffect>()
     var enabled: Boolean = true
-    var projectionMatrix: FloatArray = FloatArray(16) // identity by default
+    var projectionMatrix: FloatArray = FloatArray(16)
 
     private var _msaaFBO = 0
     private var msaaColorRBO = 0
     private var msaaDepthRBO = 0
+
     /** When msaaSamples > 0, returns MSAA FBO for scene rendering; otherwise returns sceneFBO */
     val msaaFBO: Int get() = if (_msaaFBO != 0) _msaaFBO else fboA
 
@@ -46,11 +47,12 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
 
     /** 调整所有帧缓冲器尺寸以匹配视口变化。 */
     fun resize(w: Int, h: Int) {
-        if (w == width && h == height) return
+        val samples = Config.render.msaaSamples
+        val msaaActive = _msaaFBO != 0
+        if (w == width && h == height && (samples > 0) == msaaActive) return
         width = w; height = h
         disposeResources()
         createResources()
-        val samples = Config.render.msaaSamples
         if (samples > 0) buildMsaaFbo(w, h, samples)
     }
 
@@ -149,9 +151,15 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
     }
 
     private fun disposeMsaaResources() {
-        if (_msaaFBO != 0) { glDeleteFramebuffers(_msaaFBO); _msaaFBO = 0 }
-        if (msaaColorRBO != 0) { glDeleteRenderbuffers(msaaColorRBO); msaaColorRBO = 0 }
-        if (msaaDepthRBO != 0) { glDeleteRenderbuffers(msaaDepthRBO); msaaDepthRBO = 0 }
+        if (_msaaFBO != 0) {
+            glDeleteFramebuffers(_msaaFBO); _msaaFBO = 0
+        }
+        if (msaaColorRBO != 0) {
+            glDeleteRenderbuffers(msaaColorRBO); msaaColorRBO = 0
+        }
+        if (msaaDepthRBO != 0) {
+            glDeleteRenderbuffers(msaaDepthRBO); msaaDepthRBO = 0
+        }
     }
 
     private fun createResources() {
@@ -191,7 +199,17 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
     private fun createDepthTexture(): Int {
         val tex = glGenTextures()
         glBindTexture(GL_TEXTURE_2D, tex)
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, width, height, 0, GL_DEPTH_COMPONENT, GL_FLOAT, null as java.nio.FloatBuffer?)
+        glTexImage2D(
+            GL_TEXTURE_2D,
+            0,
+            GL_DEPTH_COMPONENT24,
+            width,
+            height,
+            0,
+            GL_DEPTH_COMPONENT,
+            GL_FLOAT,
+            null as java.nio.FloatBuffer?
+        )
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)

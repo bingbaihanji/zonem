@@ -6,7 +6,7 @@ import org.joml.Vector3f
 data class DirectionalLight(
     val direction: Vector3f = Vector3f(-0.5f, -1.0f, -0.5f),
     var color: Vector3f = Vector3f(1.0f, 1.0f, 1.0f),
-    var intensity: Float = 1.0f,
+    var intensity: Float = 0.0f,
     var castsShadows: Boolean = true,
 )
 

@@ -38,7 +38,7 @@ class LoaderRegistry {
     }
 
     companion object {
-    /** 创建默认加载器注册中心，注册所有内置格式加载器 */
+        /** 创建默认加载器注册中心，注册所有内置格式加载器 */
         fun createWithDefaults(): LoaderRegistry {
             val registry = LoaderRegistry()
             registry.register(GltfLoader())

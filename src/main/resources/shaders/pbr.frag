@@ -105,12 +105,16 @@ float ShadowCalculation(vec4 fragPosLightSpace, vec3 N, vec3 L) {
 
 void main() {
     // ---- Normal (with optional normal map) ----
+    // Re-orthogonalize TBN after interpolation
+    vec3 tbnN = normalize(TBN[2]);
+    vec3 tbnT = normalize(TBN[0] - dot(TBN[0], tbnN) * tbnN);
+    vec3 tbnB = cross(tbnN, tbnT);
     vec3 N;
     if (hasNormalMap != 0) {
         vec3 sampledN = texture(normalMap, TexCoord).rgb * 2.0 - 1.0;
-        N = normalize(TBN * sampledN);
+        N = normalize(mat3(tbnT, tbnB, tbnN) * sampledN);
     } else {
-        N = normalize(TBN[2]);
+        N = normalize(Normal);
     }
 
     vec3 V = normalize(camPos - WorldPos);
@@ -124,13 +128,14 @@ void main() {
         albedo = baseColor;
     }
 
+
     // ---- MetallicRoughness ----
     float mat_metallic  = metallic;
     float mat_roughness = roughness;
     if (hasMetallicRoughnessMap != 0) {
         vec2 mr = texture(metallicRoughnessMap, TexCoord).gb;
         mat_roughness = clamp(mr.x, 0.001, 1.0);
-        mat_metallic  = clamp(mr.y, 0.0,   1.0);
+        mat_metallic  = clamp(mr.y, 0.0,  1.0);
     }
 
     // ---- AO ----
@@ -139,7 +144,7 @@ void main() {
     // ---- F0 ----
     vec3 F0 = mix(vec3(0.04), albedo, mat_metallic);
 
-    // ---- Direct Lighting (full Cook-Torrance) ----
+    // ---- Direct Lighting (Cook-Torrance, specular only) ----
     vec3 Lo = vec3(0.0);
     for (int i = 0; i < numDirLights; i++) {
         vec3 L = normalize(-dirDirections[i].xyz);
@@ -152,31 +157,8 @@ void main() {
         vec3  F = fresnelSchlick(max(dot(H, V), 0.0), F0);
 
         vec3 kD = (vec3(1.0) - F) * (1.0 - mat_metallic);
+        kD = max(kD, vec3(0.15)); // prevent black silhouette against skybox
         vec3 specular = (D * G * F) / (4.0 * max(dot(N, V), 0.0) * NdotL + 0.0001);
-
-        float shadow = 0.0;
-        if (dirCastsShadows[i].x > 0.5) {
-            vec4 fragPosLS = lightSpaceMatrix * vec4(WorldPos, 1.0);
-            shadow = ShadowCalculation(fragPosLS, N, L);
-        }
-
-        Lo += (kD * albedo / PI + specular) * radiance * NdotL * (1.0 - shadow);
-    }
-    for (int i = 0; i < numPointLights; i++) {
-        vec3 L = normalize(pointPositions[i].xyz - WorldPos);
-        vec3 H = normalize(V + L);
-        float NdotL = max(dot(N, L), 0.0);
-        float dist = length(pointPositions[i].xyz - WorldPos);
-        float attenuation = 1.0 / (dist * dist);
-        vec3 radiance = pointColors[i].rgb * pointColors[i].a * attenuation;
-
-        float D = DistributionGGX(N, H, mat_roughness);
-        float G = GeometrySmith(N, V, L, mat_roughness);
-        vec3  F = fresnelSchlick(max(dot(H, V), 0.0), F0);
-
-        vec3 kD = (vec3(1.0) - F) * (1.0 - mat_metallic);
-        vec3 specular = (D * G * F) / (4.0 * max(dot(N, V), 0.0) * NdotL + 0.0001);
-
         Lo += (kD * albedo / PI + specular) * radiance * NdotL;
     }
 
@@ -185,13 +167,16 @@ void main() {
     if (useIBL == 1) {
         vec3 F = fresnelSchlickRoughness(max(dot(N, V), 0.0), F0, mat_roughness);
         vec3 kD = (vec3(1.0) - F) * (1.0 - mat_metallic);
-        vec3 irradiance = texture(irradianceMap, N).rgb;
+        kD = max(kD, vec3(0.15));
+        vec3 irradiance = texture(irradianceMap, N).rgb * 1.2; // boost ambient
         vec3 diffuse = irradiance * albedo;
         float MAX_REFLECTION_LOD = 4.0;
         vec3 prefilteredColor = textureLod(prefilterMap, R, mat_roughness * MAX_REFLECTION_LOD).rgb;
         vec2 envBRDF = texture(brdfLUT, vec2(max(dot(N, V), 0.0), mat_roughness)).rg;
         vec3 specular = prefilteredColor * (F * envBRDF.x + envBRDF.y);
-        ambient = (kD * diffuse + specular) * mat_ao;
+        vec3 iblAmbient = kD * diffuse * mat_ao + specular;
+        vec3 fallbackAmbient = ambientColor * ambientIntensity * albedo * mat_ao;
+        ambient = max(iblAmbient, fallbackAmbient);
     } else {
         ambient = ambientColor * ambientIntensity * albedo * mat_ao;
     }
@@ -204,7 +189,11 @@ void main() {
         emissive = albedo * emissiveIntensity;
     }
 
-    vec3 color = ambient + Lo + emissive;
+    // Rim light: brighten edges to prevent silhouette against skybox
+    float rim = 1.0 - max(dot(N, V), 0.0);
+    rim = pow(rim, 3.0) * 0.8;
+
+    vec3 color = ambient + Lo + emissive + albedo * rim;
 
     // ---- Fog ----
     if (fogMode == 1) {

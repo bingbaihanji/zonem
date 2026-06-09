@@ -8,7 +8,7 @@ import java.nio.ByteBuffer
 
 /** CPU 端纹理数据，用于异步解码后上传至 GPU */
 data class TextureData(
-    val buffer: java.nio.ByteBuffer,
+    val buffer: ByteBuffer,
     val width: Int,
     val height: Int,
 )
@@ -79,7 +79,7 @@ class Texture(val id: Int, val width: Int, val height: Int) : Disposable {
         /** 从内存 ByteBuffer 加载纹理图片并生成 OpenGL 纹理对象 */
         fun loadFromMemory(data: ByteBuffer): Texture {
             val stack = MemoryStack.stackPush()
-            return try {
+            return stack.use { stack ->
                 val widthBuf = stack.mallocInt(1)
                 val heightBuf = stack.mallocInt(1)
                 val channelsBuf = stack.mallocInt(1)
@@ -93,15 +93,13 @@ class Texture(val id: Int, val width: Int, val height: Int) : Disposable {
                 val texture = createTexture(imageData, w, h, GL_SRGB8_ALPHA8)
                 stbi_image_free(imageData)
                 texture
-            } finally {
-                stack.close()
             }
         }
 
         /** 仅在 CPU 端解码纹理文件，返回原始数据（不创建 GL 纹理） */
         fun decodeFromFile(path: String): TextureData {
             val stack = MemoryStack.stackPush()
-            return try {
+            return stack.use { stack ->
                 val widthBuf = stack.mallocInt(1)
                 val heightBuf = stack.mallocInt(1)
                 val channelsBuf = stack.mallocInt(1)
@@ -119,20 +117,29 @@ class Texture(val id: Int, val width: Int, val height: Int) : Disposable {
 
                 stbi_image_free(imageData)
                 TextureData(copy, w, h)
-            } finally {
-                stack.close()
             }
         }
 
         /** 从 CPU 端数据创建 GL 纹理（必须在 GL 线程调用） */
-        fun createFromData(data: TextureData): Texture {
+        fun createFromData(data: TextureData, sRGB: Boolean = true): Texture {
+            val internalFormat = if (sRGB) GL_SRGB8_ALPHA8 else GL_RGBA8
             val textureId = glGenTextures()
             glBindTexture(GL_TEXTURE_2D, textureId)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8_ALPHA8, data.width, data.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data.buffer)
+            glTexImage2D(
+                GL_TEXTURE_2D,
+                0,
+                internalFormat,
+                data.width,
+                data.height,
+                0,
+                GL_RGBA,
+                GL_UNSIGNED_BYTE,
+                data.buffer
+            )
             glGenerateMipmap(GL_TEXTURE_2D)
             glBindTexture(GL_TEXTURE_2D, 0)
             return Texture(textureId, data.width, data.height)

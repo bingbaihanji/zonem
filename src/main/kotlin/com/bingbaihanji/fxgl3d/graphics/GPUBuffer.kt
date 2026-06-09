@@ -35,6 +35,7 @@ class GPUBuffer(
 
     /** 绑定 VAO 准备渲染 */
     fun bind() = glBindVertexArray(vao)
+
     /** 解绑当前 VAO */
     fun unbind() = glBindVertexArray(0)
 

@@ -1,56 +1,115 @@
 package com.bingbaihanji.fxgl3d.util
 
 import javafx.scene.paint.Color
+import java.util.concurrent.atomic.AtomicReference
 
-/** 渲染配置数据结构，控制各渲染开关和参数 */
+/** 渲染配置数据结构（不可变），控制各渲染开关和参数 */
 data class RenderConfig(
-    var showWireframe: Boolean = false,
-    var showNormals: Boolean = false,
-    var showCoordinateAxes: Boolean = false,
-    var showBoundingBox: Boolean = false,
-    var showGrid: Boolean = true,
-    var cullFace: Boolean = true,
-    var showTexture: Boolean = true,
-    var backgroundColor: Color = Color.color(0.2, 0.2, 0.25),
-    var baseColor: Color = Color.WHITE,
-    var ambientStrength: Float = 0.6f,
-    var emissiveColor: Color = Color.BLACK,
-    var emissiveIntensity: Float = 0.0f,
-    var normalLength: Float = 0.1f,
-    var rotationSensitivity: Float = 1.0f,
-    var autoRotate: Boolean = false,
-    var autoRotateSpeed: Float = 0.005f,
-    var pointSize: Float = 3.0f,
-    var usePBR: Boolean = false,
-    var postProcessing: Boolean = true,
-    // SSAO
-    var ssaoEnabled: Boolean = true,
-    var ssaoSamples: Int = 16,
-    var ssaoRadius: Float = 1.5f,
-    var ssaoIntensity: Float = 1.0f,
-    // Skybox
-    var showSkybox: Boolean = false,
-    var skyboxMode: Int = 0,  // 0=procedural, 1=HDR
-    // Fog
-    var fogMode: Int = 0,  // 0=off, 1=exp, 2=height
-    var fogDensity: Float = 0.05f,
-    var fogColor: javafx.scene.paint.Color = javafx.scene.paint.Color.color(0.5, 0.6, 0.7),
-    var fogHeightFalloff: Float = 0.01f,
-    var showStats: Boolean = true,
-    var bloomEnabled: Boolean = true,
-    var fxaaEnabled: Boolean = true,
-    var tonemapEnabled: Boolean = true,
-    var showTrackball: Boolean = true,
-    var msaaSamples: Int = 4,
+    // ---- 调试可视化 ----
+    /** 线框模式 */
+    val showWireframe: Boolean = false,
+    /** 法线可视化 */
+    val showNormals: Boolean = false,
+    /** 坐标轴指示器（视口右上角） */
+    val showCoordinateAxes: Boolean = false,
+    /** 包围盒 */
+    val showBoundingBox: Boolean = false,
+    /** 参考网格 */
+    val showGrid: Boolean = true,
+
+    // ---- 几何渲染 ----
+    /** 背面剔除 */
+    val cullFace: Boolean = true,
+    /** 显示纹理 */
+    val showTexture: Boolean = true,
+    /** 背景颜色 */
+    val backgroundColor: Color = Color.color(0.2, 0.2, 0.25),
+    /** 无纹理时的基础颜色 */
+    val baseColor: Color = Color.WHITE,
+    /** 点云/粒子点大小 */
+    val pointSize: Float = 0.8f,
+    /** 法线可视化长度 */
+    val normalLength: Float = 0.1f,
+
+    // ---- 光照 ----
+    /** 环境光强度（0=全黑, 1=全亮） */
+    val ambientStrength: Float = 0.5f,
+    /** 自发光颜色 */
+    val emissiveColor: Color = Color.BLACK,
+    /** 自发光强度（模型自身发光倍率） */
+    val emissiveIntensity: Float = 0.05f,
+
+    // ---- 渲染管线 ----
+    /** 启用 PBR 渲染（关闭则使用 Phong） */
+    val usePBR: Boolean = false,
+    /** 启用后处理管线（SSAO/Bloom/FXAA/Tonemap） */
+    val postProcessing: Boolean = true,
+
+    // ---- SSAO 屏幕空间环境光遮蔽 ----
+    /** 启用 SSAO（MSAA 开启时自动跳过） */
+    val ssaoEnabled: Boolean = true,
+    /** SSAO 采样数（越高越平滑但越慢） */
+    val ssaoSamples: Int = 16,
+    /** SSAO 采样半径（世界空间单位） */
+    val ssaoRadius: Float = 1.5f,
+    /** SSAO 效果强度 */
+    val ssaoIntensity: Float = 1.0f,
+
+    // ---- 天空盒 ----
+    /** 显示天空盒 */
+    val showSkybox: Boolean = false,
+    /** 天空盒模式：0=程序化, 1=HDR 等距柱状投影 */
+    val skyboxMode: Int = 0,
+
+    // ---- 雾效 ----
+    /** 雾模式：0=关闭, 1=指数雾, 2=高度雾 */
+    val fogMode: Int = 0,
+    /** 雾密度 */
+    val fogDensity: Float = 0.05f,
+    /** 雾颜色 */
+    val fogColor: Color = Color.color(0.5, 0.6, 0.7),
+    /** 高度雾衰减系数 */
+    val fogHeightFalloff: Float = 0.01f,
+
+    // ---- 后处理特效开关 ----
+    /** 启用 Bloom 泛光 */
+    val bloomEnabled: Boolean = true,
+    /** 启用 FXAA 抗锯齿 */
+    val fxaaEnabled: Boolean = true,
+    /** 启用 ACES 色调映射 */
+    val tonemapEnabled: Boolean = true,
+
+    // ---- 交互 ----
+    /** 旋转灵敏度 */
+    val rotationSensitivity: Float = 1.0f,
+    /** 自动旋转 */
+    val autoRotate: Boolean = false,
+    /** 自动旋转速度 */
+    val autoRotateSpeed: Float = 0.005f,
+    /** 显示轨迹球（选中对象周围的参考环） */
+    val showTrackball: Boolean = true,
+    /** 显示性能统计叠加层 */
+    val showStats: Boolean = true,
+
+    // ---- 抗锯齿 ----
+    /** MSAA 采样数：2/4/8（更改需重启生效） */
+    val msaaSamples: Int = 4,
 )
 
-/** 全局配置单例，持有当前渲染设置 */
+/** 全局配置单例，通过 AtomicReference 保证线程安全的不可变快照。 */
 object Config {
-    @Volatile
-    var render: RenderConfig = RenderConfig()
+    private val renderRef = AtomicReference(RenderConfig())
+
+    /** GL 线程读取的不可变快照 */
+    val render: RenderConfig get() = renderRef.get()
+
+    /** 原子更新渲染配置 */
+    fun update(block: (RenderConfig) -> RenderConfig) {
+        renderRef.updateAndGet(block)
+    }
 
     /** 重置所有渲染设置为默认值 */
     fun resetToDefaults() {
-        render = RenderConfig()
+        renderRef.set(RenderConfig())
     }
 }

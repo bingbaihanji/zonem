@@ -13,22 +13,47 @@ class SceneGraph : Disposable {
 
     fun add(obj: SceneObject) {
         lock.writeLock().lock()
-        try { objects.add(obj) } finally { lock.writeLock().unlock() }
+        try {
+            objects.add(obj)
+        } finally {
+            lock.writeLock().unlock()
+        }
+    }
+
+    fun detach(obj: SceneObject): Boolean {
+        lock.writeLock().lock()
+        try {
+            return objects.remove(obj)
+        } finally {
+            lock.writeLock().unlock()
+        }
     }
 
     fun remove(obj: SceneObject): Boolean {
         lock.writeLock().lock()
-        try { obj.dispose(); return objects.remove(obj) } finally { lock.writeLock().unlock() }
+        try {
+            obj.dispose(); return objects.remove(obj)
+        } finally {
+            lock.writeLock().unlock()
+        }
     }
 
     fun clear() {
         lock.writeLock().lock()
-        try { objects.forEach { it.dispose() }; objects.clear() } finally { lock.writeLock().unlock() }
+        try {
+            objects.forEach { it.dispose() }; objects.clear()
+        } finally {
+            lock.writeLock().unlock()
+        }
     }
 
     fun detachAll(): List<SceneObject> {
         lock.writeLock().lock()
-        try { val copy = objects.toList(); objects.clear(); return copy } finally { lock.writeLock().unlock() }
+        try {
+            val copy = objects.toList(); objects.clear(); return copy
+        } finally {
+            lock.writeLock().unlock()
+        }
     }
 
     fun getVisibleObjects(): List<SceneObject> {
@@ -36,33 +61,55 @@ class SceneGraph : Disposable {
         try {
             val result = mutableListOf<SceneObject>()
             fun collect(obj: SceneObject) {
-                if (obj.visible) { result.add(obj); obj.children.forEach { collect(it) } }
+                if (obj.visible) {
+                    result.add(obj); obj.children.forEach { collect(it) }
+                }
             }
             objects.filter { it.parent == null }.forEach { collect(it) }
             return result
-        } finally { lock.readLock().unlock() }
+        } finally {
+            lock.readLock().unlock()
+        }
     }
 
     fun addChild(parent: SceneObject, child: SceneObject) {
         lock.writeLock().lock()
-        try { child.parent = parent; parent.children.add(child); objects.add(child) } finally { lock.writeLock().unlock() }
+        try {
+            child.parent = parent; parent.children.add(child); objects.add(child)
+        } finally {
+            lock.writeLock().unlock()
+        }
     }
 
     val allObjects: List<SceneObject>
         get() {
             lock.readLock().lock()
-            try { return objects.toList() } finally { lock.readLock().unlock() }
+            try {
+                return objects.toList()
+            } finally {
+                lock.readLock().unlock()
+            }
         }
 
-    val totalTriangles: Int get() {
-        lock.readLock().lock()
-        try { return objects.sumOf { it.model.totalTriangles } } finally { lock.readLock().unlock() }
-    }
+    val totalTriangles: Int
+        get() {
+            lock.readLock().lock()
+            try {
+                return objects.sumOf { it.model.totalTriangles }
+            } finally {
+                lock.readLock().unlock()
+            }
+        }
 
-    val totalVertices: Int get() {
-        lock.readLock().lock()
-        try { return objects.sumOf { it.model.totalVertices } } finally { lock.readLock().unlock() }
-    }
+    val totalVertices: Int
+        get() {
+            lock.readLock().lock()
+            try {
+                return objects.sumOf { it.model.totalVertices }
+            } finally {
+                lock.readLock().unlock()
+            }
+        }
 
     override fun dispose() = clear()
 }

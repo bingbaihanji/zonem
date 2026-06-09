@@ -19,37 +19,37 @@ object ViewportContextMenu {
                 SeparatorMenuItem(),
                 CheckMenuItem("线框").apply {
                     isSelected = Config.render.showWireframe
-                    setOnAction { Config.render.showWireframe = isSelected }
+                    setOnAction { Config.update { it.copy(showWireframe = isSelected) } }
                 },
                 CheckMenuItem("法线").apply {
                     isSelected = Config.render.showNormals
-                    setOnAction { Config.render.showNormals = isSelected }
+                    setOnAction { Config.update { it.copy(showNormals = isSelected) } }
                 },
                 CheckMenuItem("网格").apply {
                     isSelected = Config.render.showGrid
-                    setOnAction { Config.render.showGrid = isSelected }
+                    setOnAction { Config.update { it.copy(showGrid = isSelected) } }
                 },
                 SeparatorMenuItem(),
                 CheckMenuItem("PBR 渲染").apply {
                     isSelected = Config.render.usePBR
-                    setOnAction { Config.render.usePBR = isSelected }
+                    setOnAction { Config.update { it.copy(usePBR = isSelected) } }
                 },
                 SeparatorMenuItem(),
                 CheckMenuItem("天空盒").apply {
                     isSelected = Config.render.showSkybox
-                    setOnAction { Config.render.showSkybox = isSelected }
+                    setOnAction { Config.update { it.copy(showSkybox = isSelected) } }
                 },
                 CheckMenuItem("SSAO").apply {
                     isSelected = Config.render.ssaoEnabled
-                    setOnAction { Config.render.ssaoEnabled = isSelected }
+                    setOnAction { Config.update { it.copy(ssaoEnabled = isSelected) } }
                 },
                 CheckMenuItem("雾效").apply {
                     isSelected = Config.render.fogMode > 0
-                    setOnAction { Config.render.fogMode = if (isSelected) 1 else 0 }
+                    setOnAction { Config.update { it.copy(fogMode = if (isSelected) 1 else 0) } }
                 },
                 CheckMenuItem("后处理").apply {
                     isSelected = Config.render.postProcessing
-                    setOnAction { Config.render.postProcessing = isSelected }
+                    setOnAction { Config.update { it.copy(postProcessing = isSelected) } }
                 },
             )
         }.show(anchor, screenX, screenY)

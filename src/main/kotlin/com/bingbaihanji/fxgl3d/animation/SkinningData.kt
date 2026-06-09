@@ -2,7 +2,6 @@ package com.bingbaihanji.fxgl3d.animation
 
 import org.joml.Matrix4f
 import org.joml.Vector3f
-import org.joml.Vector4f
 
 /** Per-vertex bone influence data */
 data class VertexBoneData(

@@ -9,10 +9,13 @@ out vec3 Normal;
 out vec2 TexCoord;
 out vec4 VertColor;
 out mat3 TBN;
+out vec3 WorldPos;
+out vec4 FragPosLightSpace;
 
 uniform mat4 model;
 uniform mat4 view;
 uniform mat4 projection;
+uniform mat4 lightSpaceMatrix;
 uniform float uPointSize;
 
 void main() {
@@ -30,6 +33,8 @@ void main() {
     Normal = N;
     TexCoord = aTexCoord;
     VertColor = aColor;
+    WorldPos = worldPos.xyz;
+    FragPosLightSpace = lightSpaceMatrix * worldPos;
     gl_Position = projection * view * worldPos;
     gl_PointSize = uPointSize;
 }

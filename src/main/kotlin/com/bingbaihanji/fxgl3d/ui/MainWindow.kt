@@ -5,11 +5,7 @@ import com.bingbaihanji.fxgl3d.loader.LoaderRegistry
 import com.bingbaihanji.fxgl3d.scene.LoadErrorEvent
 import com.bingbaihanji.fxgl3d.scene.SceneManager
 import com.bingbaihanji.fxgl3d.ui.menu.MainMenuBar
-import com.bingbaihanji.fxgl3d.ui.panels.AnimationPanel
-import com.bingbaihanji.fxgl3d.ui.panels.PropertyPanel
-import com.bingbaihanji.fxgl3d.ui.panels.SceneTreePanel
-import com.bingbaihanji.fxgl3d.ui.panels.StatusBar
-import com.bingbaihanji.fxgl3d.ui.panels.TransformPanel
+import com.bingbaihanji.fxgl3d.ui.panels.*
 import com.bingbaihanji.fxgl3d.ui.toolbar.MainToolBar
 import com.bingbaihanji.fxgl3d.ui.viewport.ViewportPanel
 import com.bingbaihanji.fxgl3d.util.EventBus

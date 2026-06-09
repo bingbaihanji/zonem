@@ -38,14 +38,14 @@ class MainToolBar(
             },
             Separator(),
             ToggleButton("线框").apply {
-                setOnAction { Config.render.showWireframe = isSelected }
+                setOnAction { Config.update { it.copy(showWireframe = isSelected) } }
             },
             ToggleButton("法线").apply {
-                setOnAction { Config.render.showNormals = isSelected }
+                setOnAction { Config.update { it.copy(showNormals = isSelected) } }
             },
             ToggleButton("轨迹球").apply {
                 isSelected = Config.render.showTrackball
-                setOnAction { Config.render.showTrackball = isSelected }
+                setOnAction { Config.update { it.copy(showTrackball = isSelected) } }
             },
             Separator(),
             Button("前").apply {

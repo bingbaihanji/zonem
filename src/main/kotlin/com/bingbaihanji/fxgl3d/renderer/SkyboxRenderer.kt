@@ -43,7 +43,14 @@ class SkyboxRenderer : Disposable {
         initialized = true
     }
 
-    fun render(viewMatrix: Matrix4f, projMatrix: Matrix4f, cubemapId: Int, equirectTexId: Int, mode: Int, orthoScale: Float = 1f) {
+    fun render(
+        viewMatrix: Matrix4f,
+        projMatrix: Matrix4f,
+        cubemapId: Int,
+        equirectTexId: Int,
+        mode: Int,
+        orthoScale: Float = 1f
+    ) {
         init()
         glDepthMask(false)
         glDepthFunc(GL_LEQUAL)

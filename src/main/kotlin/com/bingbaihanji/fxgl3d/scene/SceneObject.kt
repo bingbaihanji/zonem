@@ -13,16 +13,17 @@ import org.lwjgl.BufferUtils
 import org.lwjgl.opengl.GL30.*
 import org.slf4j.LoggerFactory
 
+
 private val logger = LoggerFactory.getLogger(SceneObject::class.java)
 
-/** 一个网格的 GPU 渲染条目：缓冲区 + 最多 5 种纹理 */
-data class MeshEntry(
+/** 一个网格的 GPU 渲染条目：缓冲区 + 最多 5 种纹理（纹理由异步加载延迟绑定） */
+class MeshEntry(
     val buffer: GPUBuffer,
-    val diffuseTexture: Texture?,
-    val normalTexture: Texture?,
-    val metallicRoughnessTexture: Texture?,
-    val aoTexture: Texture?,
-    val emissiveTexture: Texture?,
+    var diffuseTexture: Texture? = null,
+    var normalTexture: Texture? = null,
+    var metallicRoughnessTexture: Texture? = null,
+    var aoTexture: Texture? = null,
+    var emissiveTexture: Texture? = null,
 )
 
 /** 场景对象：将模型与变换封装在一起，管理 GPU 资源上传与释放 */
@@ -45,6 +46,7 @@ class SceneObject(
 
     var boundingBoxVao: Int = 0
         private set
+
     @Volatile
     var needsGpuUpload: Boolean = true
         private set
@@ -128,13 +130,17 @@ class SceneObject(
             buf.uploadIndexData(pm.idxData)
 
             fun loadTex(path: String?): Texture? = if (!path.isNullOrBlank()) {
-                try { Texture.loadFromFile(path) } catch (e: Exception) {
+                try {
+                    Texture.loadFromFile(path)
+                } catch (e: Exception) {
                     logger.warn("Failed to load texture: {} - {}", path, e.message); null
                 }
             } else null
 
             fun loadTexLinear(path: String?): Texture? = if (!path.isNullOrBlank()) {
-                try { Texture.loadFromFileLinear(path) } catch (e: Exception) {
+                try {
+                    Texture.loadFromFileLinear(path)
+                } catch (e: Exception) {
                     logger.warn("Failed to load linear texture: {} - {}", path, e.message); null
                 }
             } else null
@@ -157,7 +163,10 @@ class SceneObject(
     }
 
     /** Update GPU vertex buffer with skinned positions/normals */
-    fun skinAndUpdateGPU(boneMatrices: Array<org.joml.Matrix4f>, skinData: com.bingbaihanji.fxgl3d.animation.SkinningData) {
+    fun skinAndUpdateGPU(
+        boneMatrices: Array<org.joml.Matrix4f>,
+        skinData: com.bingbaihanji.fxgl3d.animation.SkinningData
+    ) {
         val (skinnedPos, skinnedNrm) = skinData.skin(boneMatrices)
         var vertOffset = 0
         var meshIdx = 0

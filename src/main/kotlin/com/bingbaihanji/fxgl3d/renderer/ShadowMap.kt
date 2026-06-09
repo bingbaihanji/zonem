@@ -58,7 +58,10 @@ class ShadowMap(private val width: Int = 2048, private val height: Int = 2048) :
         val prevFBO = glGetInteger(GL_FRAMEBUFFER_BINDING)
         val prevVp = org.lwjgl.BufferUtils.createIntBuffer(4)
         glGetIntegerv(GL_VIEWPORT, prevVp)
-        val pvX = prevVp[0]; val pvY = prevVp[1]; val pvW = prevVp[2]; val pvH = prevVp[3]
+        val pvX = prevVp[0];
+        val pvY = prevVp[1];
+        val pvW = prevVp[2];
+        val pvH = prevVp[3]
 
         glViewport(0, 0, width, height)
         glBindFramebuffer(GL_FRAMEBUFFER, depthMapFBO)
@@ -70,7 +73,8 @@ class ShadowMap(private val width: Int = 2048, private val height: Int = 2048) :
         for (obj in objects) {
             if (!obj.visible) continue
             shader.setMat4("model", obj.transform.getMatrix().toFloatArray())
-            for (entry in obj.entries) { val gpuBuf = entry.buffer
+            for (entry in obj.entries) {
+                val gpuBuf = entry.buffer
                 gpuBuf.draw()
             }
         }

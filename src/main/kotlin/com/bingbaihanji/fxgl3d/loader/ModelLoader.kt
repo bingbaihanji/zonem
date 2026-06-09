@@ -24,8 +24,10 @@ class UnsupportedFormatException(ext: String) : RuntimeException("Unsupported fo
 interface ModelLoader {
     // 文件后缀名
     val extensions: List<String>
+
     // 加载函数加载解析模型返回 com.bingbaihanji.fxgl3d.model.Model 模型数据
     fun load(path: String): Model
+
     // 模型信息：顶点数、三角形数及属性检测结果
     fun probe(path: String): ModelInfo
 }

@@ -202,18 +202,25 @@ class ArcballCamera(
 
     /** 获取视口宽度 */
     fun getViewportW(): Int = viewportW
+
     /** 获取视口高度 */
     fun getViewportH(): Int = viewportH
+
     /** 获取视图矩阵副本 */
     fun getViewMatrix(): Matrix4f = Matrix4f(viewMatrix)
+
     /** 获取投影矩阵副本 */
     fun getProjectionMatrix(): Matrix4f = Matrix4f(projectionMatrix)
+
     /** 获取相机世界位置副本 */
     fun getPosition(): Vector3f = Vector3f(position)
+
     /** 获取注视目标点副本 */
     fun getTarget(): Vector3f = Vector3f(target)
+
     /** 获取旋转四元数副本 */
     fun getRotationQuat(): Quaternionf = Quaternionf(rotation)
+
     /** 获取用于场景旋转预览的视图矩阵（固定位置，仅应用旋转） */
     fun getRotationViewMatrix(): Matrix4f {
         val pos = Vector3f(0f, 0f, 1.5f)
@@ -252,9 +259,9 @@ class ArcballCamera(
         viewMatrix.identity().lookAt(position, target, rotation.transform(Vector3f(0f, 1f, 0f)))
     }
 
-    /** 绕世界 Y 轴旋转相机 */
+    /** 绕屏幕竖直方向（相机本地 Y 轴）旋转，产生屏幕空间自转效果 */
     fun rotateAroundTargetY(angle: Float) {
-        rotation.premul(Quaternionf().fromAxisAngleRad(Vector3f(0f, 1f, 0f), angle))
+        rotation.mul(Quaternionf().fromAxisAngleRad(Vector3f(0f, 1f, 0f), angle))
         updatePosition()
     }
 

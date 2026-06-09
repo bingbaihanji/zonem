@@ -23,7 +23,8 @@ class AnimationPanel(private val sceneManager: SceneManager) : VBox(4.0) {
     }
     private val timeLabel = Label("0.0s / 0.0s")
     private val progress = Slider(0.0, 1.0, 0.0).apply { prefWidth = 170.0 }
-    private val speedBox = HBox(4.0, Label("速度"),
+    private val speedBox = HBox(
+        4.0, Label("速度"),
         Spinner(SpinnerValueFactory.DoubleSpinnerValueFactory(0.1, 5.0, 1.0, 0.1)).apply {
             prefWidth = 65.0; isEditable = true
             valueProperty().addListener { _, _, v -> player.speed = v.toFloat() }
@@ -36,7 +37,8 @@ class AnimationPanel(private val sceneManager: SceneManager) : VBox(4.0) {
         prefWidth = 220.0
         style = "-fx-padding: 8; -fx-background-color: #e8e8e8; -fx-border-color: #ccc; -fx-border-width: 1 0 0 0;"
 
-        val controls = HBox(6.0,
+        val controls = HBox(
+            6.0,
             Button("▶").apply {
                 setOnAction { player.play() }; style = "-fx-font-size: 11px; -fx-padding: 1 7;"
             },
@@ -84,7 +86,9 @@ class AnimationPanel(private val sceneManager: SceneManager) : VBox(4.0) {
 
         // 每帧刷新进度条和时间标签
         object : javafx.animation.AnimationTimer() {
-            override fun handle(now: Long) { refreshUI() }
+            override fun handle(now: Long) {
+                refreshUI()
+            }
         }.start()
     }
 

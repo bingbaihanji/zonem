@@ -70,16 +70,13 @@ class PBRPass(
         shader.setInt("fogMode", cfg.fogMode)
         shader.setFloat("fogDensity", cfg.fogDensity)
         shader.setFloat("fogHeightFalloff", cfg.fogHeightFalloff)
-        shader.setVec3("fogColor",
-            cfg.fogColor.red.toFloat(), cfg.fogColor.green.toFloat(), cfg.fogColor.blue.toFloat())
+        shader.setVec3(
+            "fogColor",
+            cfg.fogColor.red.toFloat(), cfg.fogColor.green.toFloat(), cfg.fogColor.blue.toFloat()
+        )
 
         // Ambient
-        shader.setVec3(
-            "ambientColor",
-            lightManager.ambientColor.x,
-            lightManager.ambientColor.y,
-            lightManager.ambientColor.z
-        )
+        shader.setVec3("ambientColor", 0.5f, 0.5f, 0.5f)
         shader.setFloat("ambientIntensity", cfg.ambientStrength)
         shader.setFloat("emissiveIntensity", cfg.emissiveIntensity)
 
@@ -166,9 +163,10 @@ class PBRPass(
                 val gpuBuf = entry.buffer
 
                 // Diffuse (unit 0)
-                if (cfg.showTexture && entry.diffuseTexture != null) {
+                val diffTex = entry.diffuseTexture
+                if (cfg.showTexture && diffTex != null) {
                     shader.setInt("useTexture", 1)
-                    entry.diffuseTexture.bind(0)
+                    diffTex.bind(0)
                     shader.setInt("diffuseTexture", 0)
                 } else {
                     shader.setInt("useTexture", 0)

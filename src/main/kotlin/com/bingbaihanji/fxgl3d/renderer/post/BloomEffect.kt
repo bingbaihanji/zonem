@@ -10,17 +10,17 @@ class BloomEffect(
     private val intensity: Float = 0.5f,
     private val filterRadius: Float = 1.0f,
 ) : PostProcessEffect {
-    private val extractShader    by lazy { ShaderManager.get("bloom_extract") }
+    private val extractShader by lazy { ShaderManager.get("bloom_extract") }
     private val downsampleShader by lazy { ShaderManager.get("bloom_downsample") }
-    private val upsampleShader   by lazy { ShaderManager.get("bloom_upsample") }
-    private val compositeShader  by lazy { ShaderManager.get("bloom_composite") }
+    private val upsampleShader by lazy { ShaderManager.get("bloom_upsample") }
+    private val compositeShader by lazy { ShaderManager.get("bloom_composite") }
 
     private val NUM_LEVELS = 4
 
     private val mipFBOs = IntArray(NUM_LEVELS)
     private val mipTexs = IntArray(NUM_LEVELS)
-    private val mipW    = IntArray(NUM_LEVELS)
-    private val mipH    = IntArray(NUM_LEVELS)
+    private val mipW = IntArray(NUM_LEVELS)
+    private val mipH = IntArray(NUM_LEVELS)
 
     private var extractFBO = 0
     private var extractTex = 0
@@ -40,7 +40,8 @@ class BloomEffect(
         extractTex = createColorTex(w, h)
         extractFBO = createFBO(extractTex)
 
-        var mw = w / 2; var mh = h / 2
+        var mw = w / 2;
+        var mh = h / 2
         for (i in 0 until NUM_LEVELS) {
             mw = maxOf(mw, 1); mh = maxOf(mh, 1)
             mipW[i] = mw; mipH[i] = mh
@@ -68,7 +69,8 @@ class BloomEffect(
         downsampleShader.use()
         downsampleShader.setInt("srcTexture", 0)
         var prevTex = extractTex
-        var prevW = currentW; var prevH = currentH
+        var prevW = currentW;
+        var prevH = currentH
         for (i in 0 until NUM_LEVELS) {
             glBindFramebuffer(GL_FRAMEBUFFER, mipFBOs[i])
             glViewport(0, 0, mipW[i], mipH[i])
@@ -133,14 +135,24 @@ class BloomEffect(
     }
 
     private fun disposeResources() {
-        if (extractFBO != 0) { glDeleteFramebuffers(extractFBO); extractFBO = 0 }
-        if (extractTex != 0) { glDeleteTextures(extractTex); extractTex = 0 }
+        if (extractFBO != 0) {
+            glDeleteFramebuffers(extractFBO); extractFBO = 0
+        }
+        if (extractTex != 0) {
+            glDeleteTextures(extractTex); extractTex = 0
+        }
         for (i in 0 until NUM_LEVELS) {
-            if (mipFBOs[i] != 0) { glDeleteFramebuffers(mipFBOs[i]); mipFBOs[i] = 0 }
-            if (mipTexs[i] != 0) { glDeleteTextures(mipTexs[i]); mipTexs[i] = 0 }
+            if (mipFBOs[i] != 0) {
+                glDeleteFramebuffers(mipFBOs[i]); mipFBOs[i] = 0
+            }
+            if (mipTexs[i] != 0) {
+                glDeleteTextures(mipTexs[i]); mipTexs[i] = 0
+            }
         }
         currentW = 0; currentH = 0
     }
 
-    override fun dispose() { disposeResources() }
+    override fun dispose() {
+        disposeResources()
+    }
 }

@@ -17,15 +17,18 @@ class EnvironmentMap : Disposable {
     var hdrTexWidth = 0; private set
     var hdrTexHeight = 0; private set
 
-    val isLoaded: Boolean get() = hdrEquirectTex != 0
+    val isLoaded: Boolean get() = irradianceMap != 0
 
-    @Volatile private var pendingHDRPath: String? = null
+    @Volatile
+    private var pendingHDRPath: String? = null
 
     companion object {
         private val logger = LoggerFactory.getLogger(EnvironmentMap::class.java)
     }
 
-    fun requestLoadHDR(path: String) { pendingHDRPath = path }
+    fun requestLoadHDR(path: String) {
+        pendingHDRPath = path
+    }
 
     fun processPendingLoad() {
         val path = pendingHDRPath ?: return
@@ -46,7 +49,9 @@ class EnvironmentMap : Disposable {
 
     private fun loadHDR(hdrPath: String): Boolean {
         MemoryStack.stackPush().use { stack ->
-            val w = stack.mallocInt(1); val h = stack.mallocInt(1); val c = stack.mallocInt(1)
+            val w = stack.mallocInt(1);
+            val h = stack.mallocInt(1);
+            val c = stack.mallocInt(1)
             stbi_set_flip_vertically_on_load(true)
             val data = stbi_loadf(hdrPath, w, h, c, 3) ?: return false
             uploadEquirectTexture(data, w[0], h[0])
@@ -59,7 +64,8 @@ class EnvironmentMap : Disposable {
     private fun loadEXR(path: String): Boolean {
         return try {
             val pdata = org.lwjgl.PointerBuffer.allocateDirect(1)
-            val pw = BufferUtils.createIntBuffer(1); val ph = BufferUtils.createIntBuffer(1)
+            val pw = BufferUtils.createIntBuffer(1);
+            val ph = BufferUtils.createIntBuffer(1)
             val perr = org.lwjgl.PointerBuffer.allocateDirect(1)
             val ret = org.lwjgl.util.tinyexr.TinyEXR.LoadEXRWithLayer(pdata, pw, ph, path, "", perr)
             if (ret != 0) {
@@ -68,7 +74,9 @@ class EnvironmentMap : Disposable {
                 logger.error("EnvMap: EXR load failed: {}", msg)
                 return false
             }
-            val w = pw[0]; val h = ph[0]; val ptr = pdata[0]
+            val w = pw[0];
+            val h = ph[0];
+            val ptr = pdata[0]
             val rgba = org.lwjgl.system.MemoryUtil.memFloatBuffer(ptr, w * h * 4)
             val rgb = BufferUtils.createFloatBuffer(w * h * 3)
             for (row in (h - 1) downTo 0)
@@ -88,6 +96,16 @@ class EnvironmentMap : Disposable {
     }
 
     private fun uploadEquirectTexture(data: java.nio.FloatBuffer, w: Int, h: Int) {
+        // Clear stale IBL maps (equirect path doesn't generate them)
+        if (irradianceMap != 0) {
+            glDeleteTextures(irradianceMap); irradianceMap = 0
+        }
+        if (prefilterMap != 0) {
+            glDeleteTextures(prefilterMap); prefilterMap = 0
+        }
+        if (brdfLUT != 0) {
+            glDeleteTextures(brdfLUT); brdfLUT = 0
+        }
         if (hdrEquirectTex != 0) glDeleteTextures(hdrEquirectTex)
         hdrEquirectTex = glGenTextures()
         glBindTexture(GL_TEXTURE_2D, hdrEquirectTex)
@@ -115,7 +133,17 @@ class EnvironmentMap : Disposable {
         cubemapTex = glGenTextures()
         glBindTexture(GL_TEXTURE_CUBE_MAP, cubemapTex)
         for (i in 0 until 6) {
-            glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RGB16F, size, size, 0, GL_RGB, GL_FLOAT, null as java.nio.FloatBuffer?)
+            glTexImage2D(
+                GL_TEXTURE_CUBE_MAP_POSITIVE_X + i,
+                0,
+                GL_RGB16F,
+                size,
+                size,
+                0,
+                GL_RGB,
+                GL_FLOAT,
+                null as java.nio.FloatBuffer?
+            )
         }
         glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
         glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
@@ -133,12 +161,12 @@ class EnvironmentMap : Disposable {
         glBindTexture(GL_TEXTURE_2D, hdrEquirectTex)
 
         val captureViews = arrayOf(
-            org.joml.Matrix4f().lookAt(0f,0f,0f, 1f,0f,0f, 0f,-1f,0f),
-            org.joml.Matrix4f().lookAt(0f,0f,0f, -1f,0f,0f, 0f,-1f,0f),
-            org.joml.Matrix4f().lookAt(0f,0f,0f, 0f,1f,0f, 0f,0f,1f),
-            org.joml.Matrix4f().lookAt(0f,0f,0f, 0f,-1f,0f, 0f,0f,-1f),
-            org.joml.Matrix4f().lookAt(0f,0f,0f, 0f,0f,1f, 0f,-1f,0f),
-            org.joml.Matrix4f().lookAt(0f,0f,0f, 0f,0f,-1f, 0f,-1f,0f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 1f, 0f, 0f, 0f, -1f, 0f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, -1f, 0f, 0f, 0f, -1f, 0f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, -1f, 0f, 0f, 0f, -1f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, 0f, 1f, 0f, -1f, 0f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, 0f, -1f, 0f, -1f, 0f),
         )
         val captureProj = org.joml.Matrix4f().perspective((Math.PI / 2.0).toFloat(), 1f, 0.1f, 10f)
 
@@ -149,7 +177,13 @@ class EnvironmentMap : Disposable {
             captureViews[i].get(viewArray)
             shader.setMat4("view", viewArray)
             shader.setMat4("projection", projArray)
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, cubemapTex, 0)
+            glFramebufferTexture2D(
+                GL_FRAMEBUFFER,
+                GL_COLOR_ATTACHMENT0,
+                GL_TEXTURE_CUBE_MAP_POSITIVE_X + i,
+                cubemapTex,
+                0
+            )
             glViewport(0, 0, size, size)
             glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
             ScreenQuad.draw()
@@ -167,7 +201,17 @@ class EnvironmentMap : Disposable {
         irradianceMap = glGenTextures()
         glBindTexture(GL_TEXTURE_CUBE_MAP, irradianceMap)
         for (i in 0 until 6) {
-            glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RGB16F, size, size, 0, GL_RGB, GL_FLOAT, null as java.nio.FloatBuffer?)
+            glTexImage2D(
+                GL_TEXTURE_CUBE_MAP_POSITIVE_X + i,
+                0,
+                GL_RGB16F,
+                size,
+                size,
+                0,
+                GL_RGB,
+                GL_FLOAT,
+                null as java.nio.FloatBuffer?
+            )
         }
         glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
         glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
@@ -185,12 +229,12 @@ class EnvironmentMap : Disposable {
         glBindTexture(GL_TEXTURE_CUBE_MAP, cubemapTex)
 
         val captureViews = arrayOf(
-            org.joml.Matrix4f().lookAt(0f,0f,0f, 1f,0f,0f, 0f,-1f,0f),
-            org.joml.Matrix4f().lookAt(0f,0f,0f, -1f,0f,0f, 0f,-1f,0f),
-            org.joml.Matrix4f().lookAt(0f,0f,0f, 0f,1f,0f, 0f,0f,1f),
-            org.joml.Matrix4f().lookAt(0f,0f,0f, 0f,-1f,0f, 0f,0f,-1f),
-            org.joml.Matrix4f().lookAt(0f,0f,0f, 0f,0f,1f, 0f,-1f,0f),
-            org.joml.Matrix4f().lookAt(0f,0f,0f, 0f,0f,-1f, 0f,-1f,0f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 1f, 0f, 0f, 0f, -1f, 0f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, -1f, 0f, 0f, 0f, -1f, 0f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, -1f, 0f, 0f, 0f, -1f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, 0f, 1f, 0f, -1f, 0f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, 0f, -1f, 0f, -1f, 0f),
         )
         val captureProj = org.joml.Matrix4f().perspective((Math.PI / 2.0).toFloat(), 1f, 0.1f, 10f)
 
@@ -201,7 +245,13 @@ class EnvironmentMap : Disposable {
             captureViews[i].get(viewArray)
             shader.setMat4("view", viewArray)
             shader.setMat4("projection", projArray)
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, irradianceMap, 0)
+            glFramebufferTexture2D(
+                GL_FRAMEBUFFER,
+                GL_COLOR_ATTACHMENT0,
+                GL_TEXTURE_CUBE_MAP_POSITIVE_X + i,
+                irradianceMap,
+                0
+            )
             glViewport(0, 0, size, size)
             glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
             ScreenQuad.draw()
@@ -216,7 +266,17 @@ class EnvironmentMap : Disposable {
         prefilterMap = glGenTextures()
         glBindTexture(GL_TEXTURE_CUBE_MAP, prefilterMap)
         for (i in 0 until 6) {
-            glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RGB16F, size, size, 0, GL_RGB, GL_FLOAT, null as java.nio.FloatBuffer?)
+            glTexImage2D(
+                GL_TEXTURE_CUBE_MAP_POSITIVE_X + i,
+                0,
+                GL_RGB16F,
+                size,
+                size,
+                0,
+                GL_RGB,
+                GL_FLOAT,
+                null as java.nio.FloatBuffer?
+            )
         }
         glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
         glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
@@ -235,12 +295,12 @@ class EnvironmentMap : Disposable {
         glBindTexture(GL_TEXTURE_CUBE_MAP, cubemapTex)
 
         val captureViews = arrayOf(
-            org.joml.Matrix4f().lookAt(0f,0f,0f, 1f,0f,0f, 0f,-1f,0f),
-            org.joml.Matrix4f().lookAt(0f,0f,0f, -1f,0f,0f, 0f,-1f,0f),
-            org.joml.Matrix4f().lookAt(0f,0f,0f, 0f,1f,0f, 0f,0f,1f),
-            org.joml.Matrix4f().lookAt(0f,0f,0f, 0f,-1f,0f, 0f,0f,-1f),
-            org.joml.Matrix4f().lookAt(0f,0f,0f, 0f,0f,1f, 0f,-1f,0f),
-            org.joml.Matrix4f().lookAt(0f,0f,0f, 0f,0f,-1f, 0f,-1f,0f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 1f, 0f, 0f, 0f, -1f, 0f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, -1f, 0f, 0f, 0f, -1f, 0f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, -1f, 0f, 0f, 0f, -1f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, 0f, 1f, 0f, -1f, 0f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, 0f, -1f, 0f, -1f, 0f),
         )
         val captureProj = org.joml.Matrix4f().perspective((Math.PI / 2.0).toFloat(), 1f, 0.1f, 10f)
 
@@ -256,7 +316,13 @@ class EnvironmentMap : Disposable {
                 captureViews[i].get(viewArray)
                 shader.setMat4("view", viewArray)
                 shader.setMat4("projection", projArray)
-                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, prefilterMap, mip)
+                glFramebufferTexture2D(
+                    GL_FRAMEBUFFER,
+                    GL_COLOR_ATTACHMENT0,
+                    GL_TEXTURE_CUBE_MAP_POSITIVE_X + i,
+                    prefilterMap,
+                    mip
+                )
                 glViewport(0, 0, mipSize, mipSize)
                 glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
                 ScreenQuad.draw()
@@ -292,10 +358,20 @@ class EnvironmentMap : Disposable {
     }
 
     override fun dispose() {
-        if (hdrEquirectTex != 0) { glDeleteTextures(hdrEquirectTex); hdrEquirectTex = 0 }
-        if (cubemapTex != 0) { glDeleteTextures(cubemapTex); cubemapTex = 0 }
-        if (irradianceMap != 0) { glDeleteTextures(irradianceMap); irradianceMap = 0 }
-        if (prefilterMap != 0) { glDeleteTextures(prefilterMap); prefilterMap = 0 }
-        if (brdfLUT != 0) { glDeleteTextures(brdfLUT); brdfLUT = 0 }
+        if (hdrEquirectTex != 0) {
+            glDeleteTextures(hdrEquirectTex); hdrEquirectTex = 0
+        }
+        if (cubemapTex != 0) {
+            glDeleteTextures(cubemapTex); cubemapTex = 0
+        }
+        if (irradianceMap != 0) {
+            glDeleteTextures(irradianceMap); irradianceMap = 0
+        }
+        if (prefilterMap != 0) {
+            glDeleteTextures(prefilterMap); prefilterMap = 0
+        }
+        if (brdfLUT != 0) {
+            glDeleteTextures(brdfLUT); brdfLUT = 0
+        }
     }
 }

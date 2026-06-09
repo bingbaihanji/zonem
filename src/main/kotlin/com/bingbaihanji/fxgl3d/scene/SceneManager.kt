@@ -119,9 +119,11 @@ class SceneManager(
         animationPlayer.update(deltaTime)
     }
 
-    /** 从场景中移除指定模型并触发移除事件 */
+    /** 从场景中移除指定模型并触发移除事件。
+     * GPU 资源延迟到渲染线程销毁（通过 pendingDisposals）。 */
     fun removeModel(obj: SceneObject) {
-        sceneGraph.remove(obj)
+        sceneGraph.detach(obj)
+        synchronized(this) { pendingDisposals.add(obj) }
         EventBus.publish(ModelRemovedEvent(obj))
         if (selectedObject == obj) selectObject(null)
     }

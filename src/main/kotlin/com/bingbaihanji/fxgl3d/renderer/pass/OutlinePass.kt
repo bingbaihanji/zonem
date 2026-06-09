@@ -29,7 +29,8 @@ class OutlinePass {
         glLineWidth(2.5f)
         glPolygonMode(GL_FRONT_AND_BACK, GL_LINE)
 
-        for (entry in obj.entries) { val gpuBuf = entry.buffer
+        for (entry in obj.entries) {
+            val gpuBuf = entry.buffer
             gpuBuf.draw()
         }
 

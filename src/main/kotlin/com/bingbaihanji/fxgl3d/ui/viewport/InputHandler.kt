@@ -6,10 +6,10 @@ import com.bingbaihanji.fxgl3d.scene.SceneManager
 import com.bingbaihanji.fxgl3d.util.Config
 import com.huskerdev.openglfx.canvas.GLCanvas
 import javafx.scene.input.KeyCode
-import org.slf4j.LoggerFactory
 import javafx.scene.input.MouseButton
 import javafx.stage.FileChooser
 import javafx.stage.Stage
+import org.slf4j.LoggerFactory
 
 private val logger = LoggerFactory.getLogger(InputHandler::class.java)
 
@@ -66,17 +66,17 @@ class InputHandler(
     private fun handleKey(e: javafx.scene.input.KeyEvent, canvas: GLCanvas) {
         when (e.code) {
             KeyCode.R -> sceneManager.resetCamera()
-            KeyCode.W -> Config.render.showWireframe = !Config.render.showWireframe
-            KeyCode.N -> Config.render.showNormals = !Config.render.showNormals
-            KeyCode.B -> Config.render.showBoundingBox = !Config.render.showBoundingBox
-            KeyCode.G -> Config.render.showGrid = !Config.render.showGrid
+            KeyCode.W -> Config.update { it.copy(showWireframe = !it.showWireframe) }
+            KeyCode.N -> Config.update { it.copy(showNormals = !it.showNormals) }
+            KeyCode.B -> Config.update { it.copy(showBoundingBox = !it.showBoundingBox) }
+            KeyCode.G -> Config.update { it.copy(showGrid = !it.showGrid) }
             KeyCode.F5 -> {
                 ShaderManager.reloadAll()
                 logger.info("Shaders reloaded")
             }
 
             KeyCode.SPACE -> {
-                Config.render.autoRotate = !Config.render.autoRotate
+                Config.update { it.copy(autoRotate = !it.autoRotate) }
             }
 
             KeyCode.F2 -> {

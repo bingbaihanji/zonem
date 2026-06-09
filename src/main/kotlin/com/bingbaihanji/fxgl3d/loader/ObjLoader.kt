@@ -6,8 +6,8 @@ import com.bingbaihanji.fxgl3d.model.Model
 import com.bingbaihanji.fxgl3d.model.Vertex
 import com.bingbaihanji.fxgl3d.util.AABB
 import org.joml.Vector3f
-import java.io.File
 import org.slf4j.LoggerFactory
+import java.io.File
 
 private val logger = LoggerFactory.getLogger(ObjLoader::class.java)
 

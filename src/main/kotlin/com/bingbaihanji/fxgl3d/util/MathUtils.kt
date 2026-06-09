@@ -26,8 +26,10 @@ typealias AABB = Pair<Vector3f, Vector3f>  // (min, max)
 
 /** 解构声明：获取 X 分量 */
 operator fun Vector3f.component1(): Float = x
+
 /** 解构声明：获取 Y 分量 */
 operator fun Vector3f.component2(): Float = y
+
 /** 解构声明：获取 Z 分量 */
 operator fun Vector3f.component3(): Float = z
 
