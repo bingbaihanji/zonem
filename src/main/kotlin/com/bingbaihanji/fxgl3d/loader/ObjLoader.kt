@@ -52,7 +52,12 @@ class ObjLoader : ModelLoader {
     private fun parseMtl(mtlPath: String, baseDir: String): List<Material> {
         val materials = mutableListOf<Material>()
         var currentName = "default"
-        var currentTexturePath: String? = null
+        var diffusePath: String? = null
+        var normalPath: String? = null
+        var specularPath: String? = null
+
+        fun resolvePath(texFile: String) =
+            if (baseDir.isEmpty()) texFile else "$baseDir/$texFile".replace("\\", "/")
 
         try {
             val lines = File(mtlPath).readLines()
@@ -62,21 +67,40 @@ class ObjLoader : ModelLoader {
                 when {
                     lower.startsWith("newmtl ") -> {
                         if (currentName.isNotEmpty()) {
-                            materials.add(Material(name = currentName, diffuseTexturePath = currentTexturePath))
+                            materials.add(Material(
+                                name = currentName,
+                                diffuseTexturePath = diffusePath,
+                                normalTexturePath = normalPath,
+                            ))
                         }
                         currentName = trimmed.substringAfter(" ").trim()
-                        currentTexturePath = null
+                        diffusePath = null; normalPath = null; specularPath = null
                     }
 
                     lower.startsWith("map_kd ") -> {
-                        val texFile = trimmed.substringAfter(" ").trim().replace("\\", "/")
-                        currentTexturePath = if (baseDir.isEmpty()) texFile else "$baseDir/$texFile".replace("\\", "/")
-                        logger.debug("MTL map_Kd: texFile={} -> path={}", texFile, currentTexturePath)
+                        diffusePath = resolvePath(trimmed.substringAfter(" ").trim().replace("\\", "/"))
+                        logger.debug("MTL map_Kd: path={}", diffusePath)
+                    }
+
+                    lower.startsWith("map_bump ") || lower.startsWith("bump ") -> {
+                        normalPath = resolvePath(trimmed.substringAfter(" ").trim().replace("\\", "/"))
+                        logger.debug("MTL map_Bump: path={}", normalPath)
+                    }
+
+                    lower.startsWith("map_kn ") -> {
+                        if (normalPath == null) {
+                            normalPath = resolvePath(trimmed.substringAfter(" ").trim().replace("\\", "/"))
+                            logger.debug("MTL map_Kn: path={}", normalPath)
+                        }
                     }
                 }
             }
-            materials.add(Material(name = currentName, diffuseTexturePath = currentTexturePath))
-            logger.debug("MTL material: name={} texPath={}", currentName, currentTexturePath)
+            materials.add(Material(
+                name = currentName,
+                diffuseTexturePath = diffusePath,
+                normalTexturePath = normalPath,
+            ))
+            logger.debug("MTL material: name={} diffuse={} normal={}", currentName, diffusePath, normalPath)
         } catch (e: Exception) {
             logger.warn("Failed to parse MTL: {} - {}", mtlPath, e.message)
         }
