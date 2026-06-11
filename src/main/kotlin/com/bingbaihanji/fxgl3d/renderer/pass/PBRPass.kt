@@ -115,11 +115,28 @@ class PBRPass(
 
         ensureDummyTextures()
 
-        // Shadow (always bind — use dummy if not available)
-        shader.setMat4("lightSpaceMatrix", shadowMap?.lightSpaceMatrix?.toFloatArray() ?: FloatArray(16))
-        glActiveTexture(GL_TEXTURE2)
-        if (shadowMap != null) shadowMap.bind(2) else glBindTexture(GL_TEXTURE_2D, dummyTex2D)
-        shader.setInt("shadowMap", 2)
+        // Shadow (CSM — use dummy if not available)
+        val sm = shadowMap
+        if (sm != null && sm.depthArray != 0) {
+            for (c in 0 until sm.lightSpaceMatrices.size) {
+                shader.setMat4("lightSpaceMatrices[$c]", sm.lightSpaceMatrices[c].toFloatArray())
+            }
+            glUniform4f(
+                shader.getUniform("cascadeSplits"),
+                sm.cascadeSplits.getOrElse(0) { 1f },
+                sm.cascadeSplits.getOrElse(1) { 10f },
+                sm.cascadeSplits.getOrElse(2) { 50f },
+                sm.cascadeSplits.getOrElse(3) { 100f })
+            glActiveTexture(GL_TEXTURE2)
+            sm.bind(2)
+            shader.setInt("shadowMap", 2)
+        } else {
+            for (c in 0 until 3) shader.setMat4("lightSpaceMatrices[$c]", FloatArray(16))
+            glUniform4f(shader.getUniform("cascadeSplits"), 1f, 10f, 50f, 100f)
+            glActiveTexture(GL_TEXTURE2)
+            glBindTexture(GL_TEXTURE_2D_ARRAY, dummyTex2D)
+            shader.setInt("shadowMap", 2)
+        }
 
         // IBL (always bind samplers — use dummy if not loaded)
         val hasIBL = envMap?.isLoaded == true
@@ -146,6 +163,7 @@ class PBRPass(
         shader.setMat4("projection", projMatrix.toFloatArray())
 
         for (obj in visible) {
+            shader.setInt("useMaterialOverride", if (obj.materialOverride) 1 else 0)
             shader.setMat4("model", obj.transform.getMatrix().toFloatArray())
             shader.setVec3(
                 "baseColor",

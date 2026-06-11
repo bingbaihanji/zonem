@@ -42,18 +42,13 @@ class InputHandler(
             return
         }
 
-        // Ctrl+Left click: pick model
+        // Ctrl+Left click: pick model (GPU-based)
         if (e.isControlDown && e.button == MouseButton.PRIMARY) {
             val vw = camera.getViewportW()
             val vh = camera.getViewportH()
             val sx = (e.x * vw / canvas.width).toFloat()
             val sy = (e.y * vh / canvas.height).toFloat()
-            val picked = sceneManager.pick(sx, sy, vw, vh)
-            if (picked != null && picked == sceneManager.selectedObject) {
-                sceneManager.selectObject(null)
-            } else {
-                sceneManager.selectObject(picked)
-            }
+            sceneManager.requestPick(sx, sy, vw, vh)
             return
         }
 

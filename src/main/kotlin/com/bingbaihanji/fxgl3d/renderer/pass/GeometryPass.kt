@@ -89,7 +89,7 @@ class GeometryPass(
 
         // Shadow
         ensureDummy()
-        shader.setMat4("lightSpaceMatrix", shadowMap?.lightSpaceMatrix?.toFloatArray() ?: FloatArray(16))
+        shader.setMat4("lightSpaceMatrix", shadowMap?.lightSpaceMatrices?.getOrNull(0)?.toFloatArray() ?: FloatArray(16))
         glActiveTexture(GL_TEXTURE2)
         if (shadowMap != null) shadowMap.bind(2) else glBindTexture(GL_TEXTURE_2D, dummyTex2D)
         shader.setInt("shadowMap", 2)

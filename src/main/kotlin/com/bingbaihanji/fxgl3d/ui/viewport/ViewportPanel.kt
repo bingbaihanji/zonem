@@ -72,8 +72,26 @@ class ViewportPanel(
                 camera.getRotationViewMatrix(),
                 camera.getViewportW(),
                 camera.getViewportH(),
-                sceneManager.selectedObject
+                sceneManager.selectedObject,
+                sceneManager.suppressOutline
             )
+
+            // Process GPU pick result
+            val picked = sceneManager.processPendingPick(
+                camera.getViewMatrix(),
+                camera.getProjectionMatrix(),
+                camera.getViewportW(),
+                camera.getViewportH()
+            )
+            if (picked != null) {
+                javafx.application.Platform.runLater {
+                    if (picked == sceneManager.selectedObject) {
+                        sceneManager.selectObject(null)
+                    } else {
+                        sceneManager.selectObject(picked)
+                    }
+                }
+            }
             // Collect rendering stats
             var totalTris = 0
             var totalDraws = 0

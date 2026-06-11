@@ -38,9 +38,11 @@ uniform samplerCube prefilterMap;
 uniform sampler2D brdfLUT;
 uniform int useIBL;
 
-// Shadow
-uniform sampler2D shadowMap;
-uniform mat4 lightSpaceMatrix;
+// Shadow (CSM)
+uniform sampler2DArray shadowMap;
+uniform mat4 lightSpaceMatrices[3];
+uniform vec4 cascadeSplits; // x=split0, y=split1, z=split2, w=split3 (=far)
+uniform mat4 view;
 
 // PBR textures
 uniform sampler2D normalMap;
@@ -52,6 +54,7 @@ uniform int hasAoMap;
 uniform sampler2D emissiveMap;
 uniform int hasEmissiveMap;
 uniform vec3 emissiveFactor;
+uniform int useMaterialOverride;
 
 // Fog
 uniform int fogMode;
@@ -87,16 +90,25 @@ float GeometrySmith(vec3 N, vec3 V, vec3 L, float r) {
          * GeometrySchlickGGX(max(dot(N, L), 0.0), r);
 }
 
-float ShadowCalculation(vec4 fragPosLightSpace, vec3 N, vec3 L) {
+float ShadowCalculation(vec3 worldPos, vec3 N, vec3 L) {
+    vec4 viewPos = view * vec4(worldPos, 1.0);
+    float depth = abs(viewPos.z);
+
+    int cascade = 0;
+    if (depth > cascadeSplits.y) cascade = 1;
+    if (depth > cascadeSplits.z) cascade = 2;
+
+    vec4 fragPosLightSpace = lightSpaceMatrices[cascade] * vec4(worldPos, 1.0);
     vec3 projCoords = fragPosLightSpace.xyz / fragPosLightSpace.w;
     projCoords = projCoords * 0.5 + 0.5;
     if (projCoords.z > 1.0) return 0.0;
+
     float bias = max(0.05 * (1.0 - dot(N, L)), 0.005);
     float shadow = 0.0;
-    vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
+    float texelSize = 1.0 / 1024.0;
     for (int x = -1; x <= 1; x++) {
         for (int y = -1; y <= 1; y++) {
-            float pcfDepth = texture(shadowMap, projCoords.xy + vec2(x, y) * texelSize).r;
+            float pcfDepth = texture(shadowMap, vec3(projCoords.xy + vec2(x, y) * texelSize, float(cascade))).r;
             shadow += projCoords.z - bias > pcfDepth ? 1.0 : 0.0;
         }
     }
@@ -132,14 +144,14 @@ void main() {
     // ---- MetallicRoughness ----
     float mat_metallic  = metallic;
     float mat_roughness = roughness;
-    if (hasMetallicRoughnessMap != 0) {
+    if (hasMetallicRoughnessMap != 0 && useMaterialOverride == 0) {
         vec2 mr = texture(metallicRoughnessMap, TexCoord).gb;
         mat_roughness = clamp(mr.x, 0.001, 1.0);
         mat_metallic  = clamp(mr.y, 0.0,  1.0);
     }
 
     // ---- AO ----
-    float mat_ao = (hasAoMap != 0) ? texture(aoMap, TexCoord).r : ao;
+    float mat_ao = (hasAoMap != 0 && useMaterialOverride == 0) ? texture(aoMap, TexCoord).r : ao;
 
     // ---- F0 ----
     vec3 F0 = mix(vec3(0.04), albedo, mat_metallic);
@@ -152,14 +164,20 @@ void main() {
         float NdotL = max(dot(N, L), 0.0);
         vec3 radiance = dirColors[i].rgb * dirColors[i].a;
 
+        // Shadow for this light (only if it casts shadows)
+        float shadow = 1.0;
+        if (dirCastsShadows[i].x > 0.5) {
+            shadow = 1.0 - ShadowCalculation(WorldPos, N, L);
+        }
+
         float D = DistributionGGX(N, H, mat_roughness);
         float G = GeometrySmith(N, V, L, mat_roughness);
         vec3  F = fresnelSchlick(max(dot(H, V), 0.0), F0);
 
         vec3 kD = (vec3(1.0) - F) * (1.0 - mat_metallic);
-        kD = max(kD, vec3(0.15)); // prevent black silhouette against skybox
+        kD = max(kD, vec3(0.15));
         vec3 specular = (D * G * F) / (4.0 * max(dot(N, V), 0.0) * NdotL + 0.0001);
-        Lo += (kD * albedo / PI + specular) * radiance * NdotL;
+        Lo += (kD * albedo / PI + specular) * radiance * NdotL * shadow;
     }
 
     // ---- IBL or Ambient ----

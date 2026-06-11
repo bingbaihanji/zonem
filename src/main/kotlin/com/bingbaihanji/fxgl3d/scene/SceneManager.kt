@@ -8,6 +8,7 @@ import com.bingbaihanji.fxgl3d.renderer.Renderer
 import com.bingbaihanji.fxgl3d.scene.project.ProjectFile
 import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.util.EventBus
+import com.bingbaihanji.fxgl3d.util.GpuPicker
 import com.bingbaihanji.fxgl3d.util.RayPicker
 import org.joml.Vector3f
 import java.io.File
@@ -27,7 +28,7 @@ class SceneManager(
     val camera: ArcballCamera,
 ) : Disposable {
     val sceneGraph = SceneGraph()
-    val renderer = Renderer(sceneGraph)
+    val renderer = Renderer(sceneGraph, camera)
     val gridHelper = GridHelper()
     var trackballRadius: Float = 1.0f
     val animationPlayer = AnimationPlayer()
@@ -36,17 +37,23 @@ class SceneManager(
     var selectedObject: SceneObject? = null
         private set
 
+    @Volatile
+    var suppressOutline: Boolean = false
+
     private val pendingDisposals = mutableListOf<SceneObject>()
 
     val gizmo = GizmoController()
     private val importer = ModelImporter(loaderRegistry, camera, renderer)
     private var pendingGridRebuild = false
+    val gpuPicker = GpuPicker()
+    private var nextPickId = 1
     private var gridSize = 200
     private var gridStep = 1.0f
 
     /** 初始化渲染器和网格辅助对象 */
     fun init() {
         renderer.init()
+        gpuPicker.init()
         gridHelper.init()
         renderer.setOverlayVAOs(gridHelper.vao, gridHelper.indexCount, 0, 0)
     }
@@ -54,6 +61,8 @@ class SceneManager(
     fun loadModel(path: String): SceneObject? {
         return try {
             val result = importer.import(path) ?: return null
+            result.sceneObject.pickId = nextPickId++
+            result.sceneObject.sourceDir = File(path).parentFile?.absolutePath
             sceneGraph.add(result.sceneObject)
 
             modelCenter.set(result.modelCenter)
@@ -164,7 +173,19 @@ class SceneManager(
         camera.setDistance(radius * scale * 1.5f)
     }
 
-    /** 通过屏幕坐标进行射线拾取，返回被选中的场景对象 */
+    /** 请求 GPU 拾取（可从 UI 线程调用，结果在下一帧处理） */
+    fun requestPick(screenX: Float, screenY: Float, viewportW: Int, viewportH: Int) {
+        gpuPicker.requestPick(screenX, screenY)
+    }
+
+    /** 执行待处理的 GPU 拾取请求（必须在 GL 线程调用） */
+    fun processPendingPick(viewMatrix: org.joml.Matrix4f, projMatrix: org.joml.Matrix4f, vpW: Int, vpH: Int): SceneObject? {
+        val id = gpuPicker.executePick(sceneGraph.allObjects, viewMatrix, projMatrix, vpW, vpH)
+        if (id < 0) return null
+        return gpuPicker.findObject(id, sceneGraph.allObjects)
+    }
+
+    /** 通过屏幕坐标进行射线拾取（CPU 备选），返回被选中的场景对象 */
     fun pick(screenX: Float, screenY: Float, viewportW: Int, viewportH: Int): SceneObject? {
         val (origin, dir) = camera.screenToWorldRay(screenX, screenY, viewportW, viewportH)
         return RayPicker.pick(origin, dir, sceneGraph.allObjects)?.sceneObject
@@ -192,6 +213,6 @@ class SceneManager(
     }
 
     override fun dispose() {
-        renderer.dispose(); gridHelper.dispose(); sceneGraph.dispose()
+        renderer.dispose(); gpuPicker.dispose(); gridHelper.dispose(); sceneGraph.dispose()
     }
 }

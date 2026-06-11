@@ -16,7 +16,7 @@ import org.slf4j.LoggerFactory
 
 private val logger = LoggerFactory.getLogger(SceneObject::class.java)
 
-/** 一个网格的 GPU 渲染条目：缓冲区 + 最多 5 种纹理（纹理由异步加载延迟绑定） */
+/** 一个网格的 GPU 渲染条目：缓冲区 + 最多 5 种纹理 + 路径 */
 class MeshEntry(
     val buffer: GPUBuffer,
     var diffuseTexture: Texture? = null,
@@ -24,6 +24,11 @@ class MeshEntry(
     var metallicRoughnessTexture: Texture? = null,
     var aoTexture: Texture? = null,
     var emissiveTexture: Texture? = null,
+    var diffuseTexPath: String? = null,
+    var normalTexPath: String? = null,
+    var metallicRoughnessTexPath: String? = null,
+    var aoTexPath: String? = null,
+    var emissiveTexPath: String? = null,
 )
 
 /** 场景对象：将模型与变换封装在一起，管理 GPU 资源上传与释放 */
@@ -38,6 +43,9 @@ class SceneObject(
     var boundingRadius: Float = 1f
     val children: MutableList<SceneObject> = mutableListOf()
     var name: String = model.name
+    var pickId: Int = 0
+    var materialOverride: Boolean = false
+    var sourceDir: String? = null  // model file's parent directory for resolving relative texture paths
     var skinningData: com.bingbaihanji.fxgl3d.animation.SkinningData? = null
     var animations: List<AnimationClip> = emptyList()
 
@@ -145,14 +153,24 @@ class SceneObject(
                 }
             } else null
 
+            val diffTex = loadTex(pm.texturePath)
+            val normTex = loadTexLinear(pm.normalTexturePath)
+            val mrTex = loadTexLinear(pm.metallicRoughnessTexturePath)
+            val aoTex = loadTexLinear(pm.aoTexturePath)
+            val emisTex = loadTex(pm.emissiveTexturePath)
             meshEntries.add(
                 MeshEntry(
                     buffer = buf,
-                    diffuseTexture = loadTex(pm.texturePath),
-                    normalTexture = loadTexLinear(pm.normalTexturePath),
-                    metallicRoughnessTexture = loadTexLinear(pm.metallicRoughnessTexturePath),
-                    aoTexture = loadTexLinear(pm.aoTexturePath),
-                    emissiveTexture = loadTex(pm.emissiveTexturePath),
+                    diffuseTexture = diffTex,
+                    normalTexture = normTex,
+                    metallicRoughnessTexture = mrTex,
+                    aoTexture = aoTex,
+                    emissiveTexture = emisTex,
+                    diffuseTexPath = if (diffTex != null) pm.texturePath else null,
+                    normalTexPath = if (normTex != null) pm.normalTexturePath else null,
+                    metallicRoughnessTexPath = if (mrTex != null) pm.metallicRoughnessTexturePath else null,
+                    aoTexPath = if (aoTex != null) pm.aoTexturePath else null,
+                    emissiveTexPath = if (emisTex != null) pm.emissiveTexturePath else null,
                 )
             )
         }

@@ -41,10 +41,11 @@ class MainWindow(
 
         val rightPanel = VBox(
             PropertyPanel(),
+            MaterialPanel(sceneManager),
             AnimationPanel(sceneManager),
             TransformPanel(sceneManager),
         ).apply {
-            prefWidth = 220.0; minWidth = 120.0; maxWidth = 400.0
+            maxWidth = 240.0
             val clipRect = Rectangle()
             clipRect.widthProperty().bind(widthProperty())
             clipRect.heightProperty().bind(heightProperty())
@@ -53,7 +54,7 @@ class MainWindow(
 
         // SplitPane 像素级同步分割，消除 BorderPane 的布局滞后
         val splitPane = SplitPane(leftPanel, viewportPanel, rightPanel).apply {
-            setDividerPositions(0.17, 0.83)  // 左17% 视口66% 右17%，resize 时同步更新
+            setDividerPositions(0.3, 0.5)  // 左右面板 maxWidth 封顶，剩余全给视口
         }
         root.center = splitPane
 

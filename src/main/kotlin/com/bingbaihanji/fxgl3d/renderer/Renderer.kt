@@ -1,5 +1,6 @@
 package com.bingbaihanji.fxgl3d.renderer
 
+import com.bingbaihanji.fxgl3d.camera.ArcballCamera
 import com.bingbaihanji.fxgl3d.graphics.EnvironmentMap
 import com.bingbaihanji.fxgl3d.renderer.pass.*
 import com.bingbaihanji.fxgl3d.renderer.post.*
@@ -17,6 +18,7 @@ private val logger = LoggerFactory.getLogger(Renderer::class.java)
 /** 场景渲染器入口，管理所有渲染通道、阴影映射与后处理管线。 */
 class Renderer(
     private val sceneGraph: SceneGraph,
+    var camera: ArcballCamera? = null,
 ) {
     val lightManager = LightManager()
     private val shadowMap = ShadowMap()
@@ -62,7 +64,7 @@ class Renderer(
     fun render(
         viewMatrix: Matrix4f, projMatrix: Matrix4f, cameraPos: Vector3f, cameraTarget: Vector3f,
         rotationViewMatrix: Matrix4f, viewportW: Int, viewportH: Int,
-        selectedObject: SceneObject?
+        selectedObject: SceneObject?, suppressOutline: Boolean = false,
     ) {
         val bg = Config.render.backgroundColor
         glClearColor(bg.red.toFloat(), bg.green.toFloat(), bg.blue.toFloat(), bg.opacity.toFloat())
@@ -97,12 +99,10 @@ class Renderer(
         val vpMatrix = projMatrix.mul(viewMatrix, org.joml.Matrix4f())
         val visibleObjects = frustumCuller.cull(objects, vpMatrix)
 
-        // Shadow depth pre-pass
+        // Shadow depth pre-pass (CSM)
         val dirLights = lightManager.directionalLights
         if (Config.render.usePBR && dirLights.any { it.castsShadows }) {
-            val shadowLight = dirLights.first { it.castsShadows }
-            shadowMap.renderDepthMap(objects, shadowLight.direction, cameraTarget)
-            // ShadowMap now restores framebuffer + viewport automatically
+            shadowPrePass(objects, dirLights, cameraPos, viewportW, viewportH)
         }
 
         // Split into opaque and transparent groups
@@ -143,7 +143,7 @@ class Renderer(
             glDepthMask(true)
         }
 
-        if (selectedObject != null) {
+        if (selectedObject != null && !suppressOutline) {
             try {
                 outlinePass.render(selectedObject, viewMatrix, projMatrix)
             } catch (e: Exception) {
@@ -211,6 +211,26 @@ class Renderer(
     fun setOverlayVAOs(gridVao: Int, gridCount: Int, axesVao: Int, axesCount: Int) {
         this.gridVao = gridVao; this.gridIndexCount = gridCount
         this.axesVao = axesVao; this.axesIndexCount = axesCount
+    }
+
+    private fun shadowPrePass(objects: List<SceneObject>, dirLights: List<com.bingbaihanji.fxgl3d.renderer.DirectionalLight>,
+                              cameraPos: Vector3f, viewportW: Int, viewportH: Int) {
+        val cam = camera ?: return
+        val shadowLight = dirLights.first { it.castsShadows }
+        val camRot = cam.getRotationQuat()
+        val camForward = camRot.transform(Vector3f(0f, 0f, -1f)).normalize()
+        val camUp = camRot.transform(Vector3f(0f, 1f, 0f)).normalize()
+        val camRight = camRot.transform(Vector3f(1f, 0f, 0f)).normalize()
+        val camNear = cam.nearPlane
+        val camFar = cam.farPlane
+        val halfFovTan = kotlin.math.tan(cam.fov / 2f)
+        val aspect = viewportW.toFloat() / viewportH.toFloat()
+        val maxHExtent = halfFovTan * kotlin.math.max(1f, aspect)
+        shadowMap.renderDepthMap(
+            objects, shadowLight.direction, cameraPos,
+            camForward, camUp, camRight, camNear, camFar,
+            maxHExtent * camNear, maxHExtent * camFar
+        )
     }
 
     /** 释放所有 GPU 资源：操纵杆、阴影映射、环境贴图、后处理管线。 */

@@ -53,7 +53,7 @@ class SceneTreePanel(private val sceneManager: SceneManager) : VBox() {
             cell
         }
         children.add(treeView)
-        prefWidth = 200.0
+        maxWidth = 200.0
 
         treeView.selectionModel.selectedItemProperty().addListener { _, _, newVal ->
             if (updatingSelection) return@addListener
