@@ -12,6 +12,7 @@ import javafx.scene.layout.StackPane
 import javafx.scene.layout.VBox
 import javafx.stage.Stage
 import java.io.File
+import java.io.FileInputStream
 
 /** 独立纹理查看器窗口，查看选中模型的各贴图，支持滚轮缩放。 */
 class TextureViewer(private val obj: SceneObject) {
@@ -128,7 +129,7 @@ class TextureViewer(private val obj: SceneObject) {
                 showError("文件不存在:\n${resolved.absolutePath}")
                 return
             }
-            val img = Image(resolved.toURI().toString(), false)
+            val img = Image(FileInputStream(resolved))
             if (img.isError) {
                 showError("加载失败: ${img.exception?.message ?: "未知错误"}")
                 return
