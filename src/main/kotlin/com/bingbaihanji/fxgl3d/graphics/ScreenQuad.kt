@@ -9,6 +9,7 @@ import org.lwjgl.opengl.GL30.*
  */
 object ScreenQuad {
     private var vao = 0
+    private var vbo = 0
     private var initialized = false
 
     fun init() {
@@ -20,7 +21,7 @@ object ScreenQuad {
             1f, -1f, 0f, 1f, 0f,
         )
         vao = glGenVertexArrays()
-        val vbo = glGenBuffers()
+        vbo = glGenBuffers()
         glBindVertexArray(vao)
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
         glBufferData(GL_ARRAY_BUFFER, verts, GL_STATIC_DRAW)
@@ -37,5 +38,11 @@ object ScreenQuad {
         glBindVertexArray(vao)
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
         glBindVertexArray(0)
+    }
+
+    fun dispose() {
+        if (vao != 0) { glDeleteVertexArrays(vao); vao = 0 }
+        if (vbo != 0) { glDeleteBuffers(vbo); vbo = 0 }
+        initialized = false
     }
 }

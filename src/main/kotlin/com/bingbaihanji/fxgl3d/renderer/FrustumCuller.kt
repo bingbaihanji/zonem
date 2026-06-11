@@ -9,6 +9,9 @@ class FrustumCuller {
     private val fi = FrustumIntersection()
     private val worldMin = Vector3f()
     private val worldMax = Vector3f()
+    // Pre-allocated corner arrays to avoid per-frame allocations
+    private val corners = Array(8) { Vector3f() }
+    private val transformed = Array(8) { Vector3f() }
 
     fun cull(objects: List<SceneObject>, vp: Matrix4f): List<SceneObject> {
         fi.set(vp)
@@ -19,18 +22,16 @@ class FrustumCuller {
         val (min, max) = obj.model.boundingBox
         val mat = obj.transform.getMatrix()
 
-        val corners = arrayOf(
-            Vector3f(min.x, min.y, min.z), Vector3f(max.x, min.y, min.z),
-            Vector3f(min.x, max.y, min.z), Vector3f(max.x, max.y, min.z),
-            Vector3f(min.x, min.y, max.z), Vector3f(max.x, min.y, max.z),
-            Vector3f(min.x, max.y, max.z), Vector3f(max.x, max.y, max.z),
-        )
+        corners[0].set(min.x, min.y, min.z); corners[1].set(max.x, min.y, min.z)
+        corners[2].set(min.x, max.y, min.z); corners[3].set(max.x, max.y, min.z)
+        corners[4].set(min.x, min.y, max.z); corners[5].set(max.x, min.y, max.z)
+        corners[6].set(min.x, max.y, max.z); corners[7].set(max.x, max.y, max.z)
         worldMin.set(Float.MAX_VALUE)
         worldMax.set(-Float.MAX_VALUE)
-        for (c in corners) {
-            mat.transformPosition(c, c)
-            worldMin.min(c)
-            worldMax.max(c)
+        for (i in 0 until 8) {
+            mat.transformPosition(corners[i], transformed[i])
+            worldMin.min(transformed[i])
+            worldMax.max(transformed[i])
         }
         return fi.testAab(worldMin, worldMax)
     }

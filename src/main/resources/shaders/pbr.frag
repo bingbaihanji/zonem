@@ -106,13 +106,17 @@ float ShadowCalculation(vec3 worldPos, vec3 N, vec3 L) {
     float bias = max(0.05 * (1.0 - dot(N, L)), 0.005);
     float shadow = 0.0;
     float texelSize = 1.0 / 1024.0;
-    for (int x = -1; x <= 1; x++) {
-        for (int y = -1; y <= 1; y++) {
-            float pcfDepth = texture(shadowMap, vec3(projCoords.xy + vec2(x, y) * texelSize, float(cascade))).r;
-            shadow += projCoords.z - bias > pcfDepth ? 1.0 : 0.0;
-        }
+    vec2 poissonDisk[4] = vec2[4](
+        vec2(-0.94201624, -0.39906216),
+        vec2( 0.94558609, -0.76890725),
+        vec2(-0.094184101, -0.92938870),
+        vec2( 0.34495938,  0.29387760)
+    );
+    for (int i = 0; i < 4; i++) {
+        float pcfDepth = texture(shadowMap, vec3(projCoords.xy + poissonDisk[i] * texelSize, float(cascade))).r;
+        shadow += projCoords.z - bias > pcfDepth ? 1.0 : 0.0;
     }
-    return shadow / 9.0;
+    return shadow / 4.0;
 }
 
 void main() {

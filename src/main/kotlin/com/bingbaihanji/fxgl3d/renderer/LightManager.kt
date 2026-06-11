@@ -4,7 +4,7 @@ import org.joml.Vector3f
 
 /** 方向光数据：方向、颜色、强度与阴影开关。 */
 data class DirectionalLight(
-    val direction: Vector3f = Vector3f(-0.5f, -1.0f, -0.5f),
+    val direction: Vector3f = Vector3f(-0.5f, -1.0f, -0.5f).normalize(),
     var color: Vector3f = Vector3f(1.0f, 1.0f, 1.0f),
     var intensity: Float = 0.0f,
     var castsShadows: Boolean = true,

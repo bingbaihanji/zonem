@@ -23,6 +23,13 @@ class PBRPass(
     private var dummyTex2D = 0
     private var dummiesCreated = false
 
+    // Reusable arrays to avoid per-frame allocations
+    private val dirDirs = FloatArray(16)
+    private val dirCols = FloatArray(16)
+    private val ptPos = FloatArray(32)
+    private val ptCols = FloatArray(32)
+    private val shadowFlagVec4 = FloatArray(16)
+
     private fun ensureDummyTextures() {
         if (dummiesCreated) return
         // 1x1 black cubemap (must use sized internal format for core profile)
@@ -82,10 +89,8 @@ class PBRPass(
 
         // Directional lights
         val dirLights = lightManager.directionalLights
-        val dirDirs = FloatArray(16)
-        val dirCols = FloatArray(16)
         for (i in dirLights.indices) {
-            val d = dirLights[i].direction.normalize(Vector3f())
+            val d = dirLights[i].direction
             dirDirs[i * 4] = d.x; dirDirs[i * 4 + 1] = d.y; dirDirs[i * 4 + 2] = d.z
             dirCols[i * 4] = dirLights[i].color.x
             dirCols[i * 4 + 1] = dirLights[i].color.y
@@ -98,8 +103,6 @@ class PBRPass(
 
         // Point lights
         val ptLights = lightManager.pointLights
-        val ptPos = FloatArray(32)
-        val ptCols = FloatArray(32)
         for (i in ptLights.indices) {
             ptPos[i * 4] = ptLights[i].position.x
             ptPos[i * 4 + 1] = ptLights[i].position.y
@@ -155,7 +158,6 @@ class PBRPass(
         val shadowFlags = IntArray(4) { i ->
             if (i < dirLights.size && dirLights[i].castsShadows) 1 else 0
         }
-        val shadowFlagVec4 = FloatArray(16)
         for (i in shadowFlags.indices) shadowFlagVec4[i * 4] = shadowFlags[i].toFloat()
         shader.setVec4Array("dirCastsShadows", shadowFlagVec4)
 

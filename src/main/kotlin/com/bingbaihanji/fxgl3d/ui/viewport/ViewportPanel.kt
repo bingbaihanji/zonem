@@ -30,7 +30,7 @@ class ViewportPanel(
         canvas = GLCanvas(
             LWJGLExecutor.LWJGL_MODULE,
             false,              // flipY
-            -1,                 // msaa (disabled, FXAA replaces it)
+            0,                  // msaa (disabled, Renderer handles MSAA via PostProcessPipeline)
             -1.0,               // fps
             2,                  // swapBuffers
             GLInteropType.Blit,
@@ -64,25 +64,21 @@ class ViewportPanel(
             if (Config.render.autoRotate) {
                 camera.rotateAroundTargetY(-Config.render.autoRotateSpeed)
             }
+            val viewMat = camera.getViewMatrix()
+            val projMat = camera.getProjectionMatrix()
+            val camPos = camera.getPosition()
+            val camTarget = camera.getTarget()
+            val vpw = camera.getViewportW()
+            val vph = camera.getViewportH()
             sceneManager.renderer.render(
-                camera.getViewMatrix(),
-                camera.getProjectionMatrix(),
-                camera.getPosition(),
-                camera.getTarget(),
-                camera.getRotationViewMatrix(),
-                camera.getViewportW(),
-                camera.getViewportH(),
+                viewMat, projMat, camPos, camTarget,
+                camera.getRotationViewMatrix(), vpw, vph,
                 sceneManager.selectedObject,
                 sceneManager.suppressOutline
             )
 
             // Process GPU pick result
-            val picked = sceneManager.processPendingPick(
-                camera.getViewMatrix(),
-                camera.getProjectionMatrix(),
-                camera.getViewportW(),
-                camera.getViewportH()
-            )
+            val picked = sceneManager.processPendingPick(viewMat, projMat, vpw, vph)
             if (picked != null) {
                 javafx.application.Platform.runLater {
                     if (picked == sceneManager.selectedObject) {

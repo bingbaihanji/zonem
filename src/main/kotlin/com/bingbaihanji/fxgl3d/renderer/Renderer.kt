@@ -87,9 +87,8 @@ class Renderer(
         glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
 
         if (Config.render.showSkybox) {
-            // Ortho: scale cube to fill ortho frustum; perspective: scale=1
             val skyScale =
-                if (projMatrix.m33() > 0.5f) (1f / kotlin.math.abs(projMatrix.m00())).coerceAtMost(500f) else 1f
+                if (camera?.orthographic == true) (1f / kotlin.math.abs(projMatrix.m00())).coerceAtMost(500f) else 1f
             skyboxRenderer.render(viewMatrix, projMatrix, 0, envMap.hdrEquirectTex, Config.render.skyboxMode, skyScale)
         }
 
@@ -109,13 +108,11 @@ class Renderer(
         val opaque = visibleObjects.filter { !it.isTransparent }
         val transparent = visibleObjects.filter { it.isTransparent }
             .sortedByDescending { obj ->
-                val (min, max) = obj.model.boundingBox
-                val center = Vector3f(
-                    (min.x + max.x) / 2f,
-                    (min.y + max.y) / 2f,
-                    (min.z + max.z) / 2f
-                )
-                obj.transform.getMatrix().transformPosition(center).distanceSquared(cameraPos)
+                val m = obj.transform.getMatrix()
+                val dx = m.m30() - cameraPos.x
+                val dy = m.m31() - cameraPos.y
+                val dz = m.m32() - cameraPos.z
+                dx * dx + dy * dy + dz * dz
             }
 
         try {

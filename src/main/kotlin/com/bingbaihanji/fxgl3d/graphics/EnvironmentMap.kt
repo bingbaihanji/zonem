@@ -24,6 +24,16 @@ class EnvironmentMap : Disposable {
 
     companion object {
         private val logger = LoggerFactory.getLogger(EnvironmentMap::class.java)
+
+        private val captureViews = arrayOf(
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 1f, 0f, 0f, 0f, -1f, 0f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, -1f, 0f, 0f, 0f, -1f, 0f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, -1f, 0f, 0f, 0f, -1f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, 0f, 1f, 0f, -1f, 0f),
+            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, 0f, -1f, 0f, -1f, 0f),
+        )
+        private val captureProj = org.joml.Matrix4f().perspective((Math.PI / 2.0).toFloat(), 1f, 0.1f, 10f)
     }
 
     fun requestLoadHDR(path: String) {
@@ -160,16 +170,6 @@ class EnvironmentMap : Disposable {
         glActiveTexture(GL_TEXTURE0)
         glBindTexture(GL_TEXTURE_2D, hdrEquirectTex)
 
-        val captureViews = arrayOf(
-            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 1f, 0f, 0f, 0f, -1f, 0f),
-            org.joml.Matrix4f().lookAt(0f, 0f, 0f, -1f, 0f, 0f, 0f, -1f, 0f),
-            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f),
-            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, -1f, 0f, 0f, 0f, -1f),
-            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, 0f, 1f, 0f, -1f, 0f),
-            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, 0f, -1f, 0f, -1f, 0f),
-        )
-        val captureProj = org.joml.Matrix4f().perspective((Math.PI / 2.0).toFloat(), 1f, 0.1f, 10f)
-
         val projArray = FloatArray(16)
         captureProj.get(projArray)
         for (i in 0 until 6) {
@@ -228,16 +228,6 @@ class EnvironmentMap : Disposable {
         glActiveTexture(GL_TEXTURE0)
         glBindTexture(GL_TEXTURE_CUBE_MAP, cubemapTex)
 
-        val captureViews = arrayOf(
-            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 1f, 0f, 0f, 0f, -1f, 0f),
-            org.joml.Matrix4f().lookAt(0f, 0f, 0f, -1f, 0f, 0f, 0f, -1f, 0f),
-            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f),
-            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, -1f, 0f, 0f, 0f, -1f),
-            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, 0f, 1f, 0f, -1f, 0f),
-            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, 0f, -1f, 0f, -1f, 0f),
-        )
-        val captureProj = org.joml.Matrix4f().perspective((Math.PI / 2.0).toFloat(), 1f, 0.1f, 10f)
-
         val projArray = FloatArray(16)
         captureProj.get(projArray)
         for (i in 0 until 6) {
@@ -293,16 +283,6 @@ class EnvironmentMap : Disposable {
         shader.setInt("environmentMap", 0)
         glActiveTexture(GL_TEXTURE0)
         glBindTexture(GL_TEXTURE_CUBE_MAP, cubemapTex)
-
-        val captureViews = arrayOf(
-            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 1f, 0f, 0f, 0f, -1f, 0f),
-            org.joml.Matrix4f().lookAt(0f, 0f, 0f, -1f, 0f, 0f, 0f, -1f, 0f),
-            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f),
-            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, -1f, 0f, 0f, 0f, -1f),
-            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, 0f, 1f, 0f, -1f, 0f),
-            org.joml.Matrix4f().lookAt(0f, 0f, 0f, 0f, 0f, -1f, 0f, -1f, 0f),
-        )
-        val captureProj = org.joml.Matrix4f().perspective((Math.PI / 2.0).toFloat(), 1f, 0.1f, 10f)
 
         val projArray = FloatArray(16)
         captureProj.get(projArray)

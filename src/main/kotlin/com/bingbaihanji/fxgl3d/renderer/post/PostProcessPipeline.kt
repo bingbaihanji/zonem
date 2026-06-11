@@ -16,7 +16,6 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
     private var fboB = 0
     private var texB = 0
     private var depthTexA = 0
-    private var depthTexB = 0
     private val effects = mutableListOf<PostProcessEffect>()
     var enabled: Boolean = true
     var projectionMatrix: FloatArray = FloatArray(16)
@@ -84,10 +83,12 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
             srcTex = if (dstFBO == fboB) texB else texA
             dstFBO = if (dstFBO == fboB) fboA else fboB
         }
-        // After odd number of effects, result is in fboB — swap so fboA always has final result
+        // After odd number of effects, result is in fboB — blit it back to fboA
         if (effectCount % 2 == 1) {
-            val tmpF = fboA; fboA = fboB; fboB = tmpF
-            val tmpT = texA; texA = texB; texB = tmpT
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, fboB)
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fboA)
+            glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST)
+            glBindFramebuffer(GL_FRAMEBUFFER, 0)
         }
     }
 
@@ -177,10 +178,6 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
         glBindFramebuffer(GL_FRAMEBUFFER, fboA)
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthTexA, 0)
 
-        depthTexB = createDepthTexture()
-        glBindFramebuffer(GL_FRAMEBUFFER, fboB)
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthTexB, 0)
-
         // Verify FBO completeness
         glBindFramebuffer(GL_FRAMEBUFFER, fboA)
         val statusA = glCheckFramebufferStatus(GL_FRAMEBUFFER)
@@ -243,9 +240,6 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
         }
         if (depthTexA != 0) {
             glDeleteTextures(depthTexA); depthTexA = 0
-        }
-        if (depthTexB != 0) {
-            glDeleteTextures(depthTexB); depthTexB = 0
         }
     }
 
