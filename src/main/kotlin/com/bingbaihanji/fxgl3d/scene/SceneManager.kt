@@ -4,19 +4,31 @@ import com.bingbaihanji.fxgl3d.animation.AnimationPlayer
 import com.bingbaihanji.fxgl3d.camera.ArcballCamera
 import com.bingbaihanji.fxgl3d.loader.GltfLoader
 import com.bingbaihanji.fxgl3d.loader.LoaderRegistry
+import com.bingbaihanji.fxgl3d.model.Mesh
+import com.bingbaihanji.fxgl3d.model.Model
+import com.bingbaihanji.fxgl3d.model.Vertex
+import com.bingbaihanji.fxgl3d.processing.BallPivoting
+import com.bingbaihanji.fxgl3d.processing.KdTree
+import com.bingbaihanji.fxgl3d.processing.PointCloudNormals
 import com.bingbaihanji.fxgl3d.renderer.Renderer
 import com.bingbaihanji.fxgl3d.scene.project.ProjectFile
 import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.util.EventBus
 import com.bingbaihanji.fxgl3d.util.GpuPicker
 import com.bingbaihanji.fxgl3d.util.RayPicker
+import javafx.application.Platform
 import org.joml.Vector3f
 import java.io.File
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 
 data class ModelLoadedEvent(val sceneObject: SceneObject)
+data class ModelGpuReadyEvent(val sceneObject: SceneObject)
 data class ModelRemovedEvent(val sceneObject: SceneObject)
 data class SelectionChangedEvent(val sceneObject: SceneObject?)
 data class LoadErrorEvent(val message: String, val path: String)
+data class StatusMessageEvent(val text: String)
 
 /**
  * 场景管理器：3D 场景的核心编排者。
@@ -34,8 +46,9 @@ class SceneManager(
     val animationPlayer = AnimationPlayer()
     private var modelCenter = Vector3f(0f, 0f, 0f)
 
-    var selectedObject: SceneObject? = null
-        private set
+    private val selectedObjectRef = AtomicReference<SceneObject?>(null)
+    val selectedObject: SceneObject?
+        get() = selectedObjectRef.get()
 
     @Volatile
     var suppressOutline: Boolean = false
@@ -43,12 +56,16 @@ class SceneManager(
     private val pendingDisposals = mutableListOf<SceneObject>()
 
     val gizmo = GizmoController()
+    val measureManager = com.bingbaihanji.fxgl3d.measure.MeasureManager(camera, sceneGraph)
     private val importer = ModelImporter(loaderRegistry, camera, renderer)
     private var pendingGridRebuild = false
     val gpuPicker = GpuPicker()
     private var nextPickId = 1
     private var gridSize = 200
     private var gridStep = 1.0f
+    private val processingExecutor: ExecutorService = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "FXGL3D-Processing").apply { isDaemon = true }
+    }
 
     /** 初始化渲染器和网格辅助对象 */
     fun init() {
@@ -95,6 +112,7 @@ class SceneManager(
             }
 
             EventBus.publish(ModelLoadedEvent(result.sceneObject))
+            EventBus.publish(StatusMessageEvent("模型已载入，正在上传 GPU: ${result.sceneObject.name}"))
             result.sceneObject
         } catch (e: Exception) {
             EventBus.publish(LoadErrorEvent(e.message ?: "Unknown error", path))
@@ -114,6 +132,8 @@ class SceneManager(
         for (obj in sceneGraph.allObjects) {
             if (obj.needsGpuUpload) {
                 obj.uploadToGPU()
+                EventBus.publish(ModelGpuReadyEvent(obj))
+                EventBus.publish(StatusMessageEvent("模型已显示: ${obj.name}"))
             }
         }
 
@@ -139,8 +159,8 @@ class SceneManager(
 
     /** 选中或取消选中场景对象，触发选中变更事件 */
     fun selectObject(obj: SceneObject?) {
-        if (selectedObject === obj) return
-        selectedObject = obj
+        val previous = selectedObjectRef.getAndSet(obj)
+        if (previous === obj) return
         EventBus.publish(SelectionChangedEvent(obj))
     }
 
@@ -179,7 +199,12 @@ class SceneManager(
     }
 
     /** 执行待处理的 GPU 拾取请求（必须在 GL 线程调用） */
-    fun processPendingPick(viewMatrix: org.joml.Matrix4f, projMatrix: org.joml.Matrix4f, vpW: Int, vpH: Int): SceneObject? {
+    fun processPendingPick(
+        viewMatrix: org.joml.Matrix4f,
+        projMatrix: org.joml.Matrix4f,
+        vpW: Int,
+        vpH: Int
+    ): SceneObject? {
         val id = gpuPicker.executePick(sceneGraph.allObjects, viewMatrix, projMatrix, vpW, vpH)
         if (id < 0) return null
         return gpuPicker.findObject(id, sceneGraph.allObjects)
@@ -208,11 +233,348 @@ class SceneManager(
                 existingObj.visible = objData.visible
                 existingObj.transform.position.set(objData.posX, objData.posY, objData.posZ)
                 existingObj.transform.scale.set(objData.scaleX, objData.scaleY, objData.scaleZ)
+                existingObj.transform.markDirty()
             }
         }
     }
 
+    // ---- Point cloud processing (Phase 2) ----
+
+    fun processSelectedCloudNormals() {
+        val obj = selectedObject ?: return
+        val (positions, _) = extractPointCloud(obj)
+        if (positions.isEmpty()) return
+        runProcessing("估算法线中...") {
+            val result = com.bingbaihanji.fxgl3d.processing.PointCloudNormals.estimateNormals(positions)
+            javafx.application.Platform.runLater { addPointCloudResult(obj, positions, result, "normals") }
+        }
+    }
+
+    fun processSelectedCloudSmoothNormals() {
+        val obj = selectedObject ?: return
+        val (positions, norms) = extractPointCloud(obj)
+        if (positions.isEmpty()) return
+        runProcessing("平滑法线中...") {
+            val result = com.bingbaihanji.fxgl3d.processing.PointCloudNormals.smoothNormals(positions, norms)
+            javafx.application.Platform.runLater { addPointCloudResult(obj, positions, result, "smoothed_normals") }
+        }
+    }
+
+    fun processSelectedCloudClean() {
+        val obj = selectedObject ?: return
+        val (positions, _) = extractPointCloud(obj)
+        if (positions.isEmpty()) return
+        runProcessing("清理点云中...") {
+            val deduped = com.bingbaihanji.fxgl3d.processing.CloudCleaning.removeDuplicates(positions)
+            val cleaned = com.bingbaihanji.fxgl3d.processing.CloudCleaning.removeOutliers(deduped)
+            val defaultNorms = cleaned.map { org.joml.Vector3f(0f, 1f, 0f) }
+            javafx.application.Platform.runLater { addPointCloudResult(obj, cleaned, defaultNorms, "cleaned") }
+        }
+    }
+
+    fun processSelectedCloudSample() {
+        val obj = selectedObject ?: return
+        val (positions, norms) = extractPointCloud(obj)
+        if (positions.isEmpty()) return
+        runProcessing("采样点云中...") {
+            val sampled = com.bingbaihanji.fxgl3d.processing.CloudSampling.voxelGridSample(positions, 0.05f)
+            val sampledNorms = norms.take(sampled.size)
+            javafx.application.Platform.runLater { addPointCloudResult(obj, sampled, sampledNorms, "sampled") }
+        }
+    }
+
+    fun reconstructSurface() {
+        val obj = selectedObject ?: return
+        val positions = obj.model.meshes.flatMap { m -> m.vertices.map { Vector3f(it.position) } }
+        if (positions.size < 3) return
+
+        val sourceNormals = obj.model.meshes.flatMap { m -> m.vertices.map { Vector3f(it.normal) } }
+        val sourceDir = obj.sourceDir
+        val baseName = obj.name
+        val graph = sceneGraph
+
+        runProcessing("Ball-Pivoting 准备中...") {
+            try {
+                val normals = if (hasValidNormals(sourceNormals)) sourceNormals else PointCloudNormals.estimateNormals(positions)
+                val ballRadius = suggestBallRadius(positions)
+                publishStatus("Ball-Pivoting: ${positions.size} pts, r=%.4f".format(ballRadius))
+                val mesh = BallPivoting.reconstruct(positions, normals, ballRadius)
+                val triCount = mesh.indices.size / 3
+                if (triCount == 0) {
+                    publishStatus("BPA: 0 triangles - try [Estimate Normals] first")
+                    return@runProcessing
+                }
+                val vertices = mesh.vertices.mapIndexed { i, p ->
+                    Vertex(position = p, normal = mesh.normals.getOrElse(i) { Vector3f(0f, 1f, 0f) })
+                }
+                Platform.runLater {
+                    val newMesh = Mesh(vertices = vertices, indices = mesh.indices.toList())
+                    val model = Model(name = "${baseName}_reconstructed", meshes = listOf(newMesh))
+                    val newObj = SceneObject(model).also { it.sourceDir = sourceDir; it.prepareGPUData() }
+                    graph.add(newObj)
+                    selectObject(newObj)
+                    EventBus.publish(ModelLoadedEvent(newObj))
+                    publishStatus("BPA: $triCount triangles")
+                }
+            } catch (e: Exception) {
+                publishStatus("BPA failed: ${e.message}")
+            }
+        }
+    }
+
+    private fun extractPointCloud(obj: SceneObject): Pair<List<org.joml.Vector3f>, List<org.joml.Vector3f>> {
+        val positions = mutableListOf<org.joml.Vector3f>()
+        val normals = mutableListOf<org.joml.Vector3f>()
+        for (mesh in obj.model.meshes) {
+            for (v in mesh.vertices) {
+                positions.add(org.joml.Vector3f(v.position))
+                normals.add(org.joml.Vector3f(v.normal))
+            }
+        }
+        return positions to normals
+    }
+
+    private fun addPointCloudResult(
+        obj: SceneObject,
+        positions: List<org.joml.Vector3f>,
+        normals: List<org.joml.Vector3f>,
+        suffix: String
+    ) {
+        val verts = positions.mapIndexed { i, p ->
+            com.bingbaihanji.fxgl3d.model.Vertex(
+                position = p,
+                normal = normals.getOrElse(i) { org.joml.Vector3f(0f, 1f, 0f) })
+        }
+        val indices = verts.indices.toList()
+        val mesh = com.bingbaihanji.fxgl3d.model.Mesh(
+            vertices = verts,
+            indices = indices,
+            renderMode = com.bingbaihanji.fxgl3d.model.RenderMode.POINTS
+        )
+        val model = com.bingbaihanji.fxgl3d.model.Model(name = "${obj.name}_$suffix", meshes = listOf(mesh))
+        val newObj = SceneObject(model).also {
+            it.sourceDir = obj.sourceDir
+            it.prepareGPUData()
+        }
+        sceneGraph.add(newObj)
+        selectObject(newObj)
+        // Auto-enable normals visualization when estinating normals
+        if (suffix == "normals") com.bingbaihanji.fxgl3d.util.Config.update { it.copy(showNormals = true) }
+        EventBus.publish(ModelLoadedEvent(newObj))
+    }
+
+    // ---- Phase 3-5: Mesh processing + analysis ----
+
+    fun processSelectedMeshSmooth(method: String) {
+        val obj = selectedObject ?: return
+        // Skip point clouds
+        if (obj.model.meshes.any { it.renderMode == com.bingbaihanji.fxgl3d.model.RenderMode.POINTS }) {
+            publishStatus("平滑仅支持三角网格，跳过点云")
+            return
+        }
+        val allVerts = mutableListOf<org.joml.Vector3f>()
+        val allIndices = mutableListOf<Int>()
+        var vOffset = 0
+        for (mesh in obj.model.meshes) {
+            mesh.vertices.forEach { allVerts.add(org.joml.Vector3f(it.position)) }
+            mesh.indices.forEach { allIndices.add(it + vOffset) }
+            vOffset += mesh.vertices.size
+        }
+        runProcessing("${method} 平滑中...") {
+            val result = when (method) {
+                "laplacian" -> com.bingbaihanji.fxgl3d.processing.MeshSmoothing.laplacianSmooth(allVerts, allIndices)
+                "taubin" -> com.bingbaihanji.fxgl3d.processing.MeshSmoothing.taubinSmooth(allVerts, allIndices)
+                else -> return@runProcessing
+            }
+            val newMesh = buildMeshFromPositions(result, allIndices, obj)
+            javafx.application.Platform.runLater { addMeshResult(obj, newMesh, "${method}_smoothed") }
+        }
+    }
+
+    fun processSelectedMeshRecalcNormals() {
+        val obj = selectedObject ?: return
+        val allVerts = mutableListOf<org.joml.Vector3f>()
+        val allIndices = mutableListOf<Int>()
+        var vOffset = 0
+        for (mesh in obj.model.meshes) {
+            mesh.vertices.forEach { allVerts.add(org.joml.Vector3f(it.position)) }
+            mesh.indices.forEach { allIndices.add(it + vOffset) }
+            vOffset += mesh.vertices.size
+        }
+        runProcessing("重新计算法线中...") {
+            val norms = com.bingbaihanji.fxgl3d.processing.MeshSmoothing.recomputeNormals(allVerts, allIndices)
+            val verts =
+                allVerts.mapIndexed { i, p -> com.bingbaihanji.fxgl3d.model.Vertex(position = p, normal = norms[i]) }
+            val mesh = com.bingbaihanji.fxgl3d.model.Mesh(vertices = verts, indices = allIndices)
+            javafx.application.Platform.runLater { addMeshResult(obj, mesh, "recalc_normals") }
+        }
+    }
+
+    fun processSelectedMeshCurvature() {
+        val obj = selectedObject ?: return
+        val allVerts = mutableListOf<org.joml.Vector3f>()
+        val allIndices = mutableListOf<Int>()
+        var vOffset = 0
+        for (mesh in obj.model.meshes) {
+            mesh.vertices.forEach { allVerts.add(org.joml.Vector3f(it.position)) }
+            mesh.indices.forEach { allIndices.add(it + vOffset) }
+            vOffset += mesh.vertices.size
+        }
+        runProcessing("计算曲率中...") {
+            val curvatures = com.bingbaihanji.fxgl3d.processing.CurvatureEstimation.computeCurvature(allVerts, allIndices)
+            val verts = allVerts.mapIndexed { i, p ->
+                val h = curvatures.getOrElse(i) {
+                    com.bingbaihanji.fxgl3d.processing.CurvatureEstimation.VertexCurvature(0f, 0f, 0f, 0f, 0f, 0f)
+                }.meanCurvature
+                val r = (h * 10f + 0.5f).coerceIn(0f, 1f)
+                val b = (0.5f - h * 10f).coerceIn(0f, 1f)
+                com.bingbaihanji.fxgl3d.model.Vertex(position = p, color = floatArrayOf(r, 0f, b, 1f))
+            }
+            val mesh = com.bingbaihanji.fxgl3d.model.Mesh(vertices = verts, indices = allIndices)
+            javafx.application.Platform.runLater { addMeshResult(obj, mesh, "curvature") }
+        }
+    }
+
+    fun processSelectedMeshGeomMeasures() {
+        val obj = selectedObject ?: return
+        val positions = obj.model.meshes.flatMap { m -> m.vertices.map { org.joml.Vector3f(it.position) } }
+        val indices = collectWorldIndices(obj)
+        runProcessing("几何测量中...") {
+            val area = com.bingbaihanji.fxgl3d.processing.GeometricMeasures.surfaceArea(positions, indices)
+            val vol = com.bingbaihanji.fxgl3d.processing.GeometricMeasures.volume(positions, indices)
+            val diag = com.bingbaihanji.fxgl3d.processing.GeometricMeasures.bboxDiagonal(positions)
+            publishStatus("几何: 面积=%.2f 体积=%.2f 对角线=%.2f".format(area, vol, diag))
+        }
+    }
+
+    fun processSelectedMeshTopoMeasures() {
+        val obj = selectedObject ?: return
+        val positions = obj.model.meshes.flatMap { m -> m.vertices.map { org.joml.Vector3f(it.position) } }
+        val indices = collectWorldIndices(obj)
+        runProcessing("拓扑测量中...") {
+            val topo = com.bingbaihanji.fxgl3d.processing.TopologicalMeasures.analyze(positions, indices)
+            publishStatus("拓扑: V=${topo.vertices} F=${topo.faces} 亏格=${topo.genus} 水密=${topo.isWatertight}")
+        }
+    }
+
+    fun processSelectedPCA() {
+        val obj = selectedObject ?: return
+        val positions = obj.model.meshes.flatMap { m -> m.vertices.map { org.joml.Vector3f(it.position) } }
+        runProcessing("PCA 分析中...") {
+            val axes = com.bingbaihanji.fxgl3d.processing.PrincipalAxes.compute(positions)
+            publishStatus("PCA: 主轴λ1=%.2f λ2=%.2f".format(axes.moment1, axes.moment2))
+        }
+    }
+
+    fun processSelectedHausdorff() {
+        val obj = selectedObject ?: return
+        val others = sceneGraph.allObjects.filter { it != obj && it.visible }
+        if (others.isEmpty()) {
+            publishStatus("Hausdorff: 需要至少两个物体")
+            return
+        }
+        val srcPts = obj.model.meshes.flatMap { m -> m.vertices.map { org.joml.Vector3f(it.position) } }
+        val target = others.first()
+        val tgtPts = target.model.meshes.flatMap { m -> m.vertices.map { org.joml.Vector3f(it.position) } }
+        runProcessing("Hausdorff 距离计算中...") {
+            val (maxD, meanD, rmsD) = com.bingbaihanji.fxgl3d.processing.HausdorffDistance.compute(srcPts, tgtPts)
+            publishStatus(
+                "Hausdorff(${obj.name}→${target.name}): max=%.4f mean=%.4f rms=%.4f".format(
+                    maxD,
+                    meanD,
+                    rmsD
+                )
+            )
+        }
+    }
+
+    private fun buildMeshFromPositions(
+        positions: List<org.joml.Vector3f>,
+        indices: List<Int>,
+        obj: SceneObject
+    ): com.bingbaihanji.fxgl3d.model.Mesh {
+        val norms = com.bingbaihanji.fxgl3d.processing.MeshSmoothing.recomputeNormals(positions, indices)
+        val verts =
+            positions.mapIndexed { i, p -> com.bingbaihanji.fxgl3d.model.Vertex(position = p, normal = norms[i]) }
+        return com.bingbaihanji.fxgl3d.model.Mesh(vertices = verts, indices = indices)
+    }
+
+    private fun collectWorldIndices(obj: SceneObject): List<Int> {
+        val indices = mutableListOf<Int>()
+        var vOffset = 0
+        for (mesh in obj.model.meshes) {
+            mesh.indices.forEach { indices.add(it + vOffset) }
+            vOffset += mesh.vertices.size
+        }
+        return indices
+    }
+
+    private fun runProcessing(status: String, work: () -> Unit) {
+        publishStatus(status)
+        processingExecutor.execute {
+            try {
+                work()
+            } catch (e: Exception) {
+                publishStatus("处理失败: ${e.message}")
+            }
+        }
+    }
+
+    private fun publishStatus(text: String) {
+        if (Platform.isFxApplicationThread()) {
+            EventBus.publish(StatusMessageEvent(text))
+        } else {
+            Platform.runLater { EventBus.publish(StatusMessageEvent(text)) }
+        }
+    }
+
+    private fun addMeshResult(obj: SceneObject, mesh: com.bingbaihanji.fxgl3d.model.Mesh, suffix: String) {
+        val model = com.bingbaihanji.fxgl3d.model.Model(name = "${obj.name}_$suffix", meshes = listOf(mesh))
+        val newObj = SceneObject(model).also { it.sourceDir = obj.sourceDir; it.prepareGPUData() }
+        sceneGraph.add(newObj)
+        selectObject(newObj)
+        EventBus.publish(ModelLoadedEvent(newObj))
+    }
+
+    private fun suggestBallRadius(positions: List<Vector3f>): Float {
+        if (positions.size < 2) return 0.1f
+
+        val kd = KdTree(positions)
+        var sum = 0f
+        var count = 0
+
+        val sample = if (positions.size <= 500) positions.indices.toList()
+        else positions.indices.shuffled().take(500)
+
+        for (i in sample) {
+            val nn = kd.kNearest(positions[i], 7)
+            if (nn.size <= 1) continue
+            for (j in 1 until nn.size) {
+                sum += kotlin.math.sqrt(nn[j].second)
+                count++
+            }
+        }
+
+        if (count == 0) return 0.01f
+        return (sum / count) * 2.5f
+    }
+
+    /** 检测法线是否有意义。全零或绝大多数方向相同（默认值）视为无效。 */
+    private fun hasValidNormals(normals: List<Vector3f>): Boolean {
+        if (normals.isEmpty()) return false
+        val sample = if (normals.size <= 200) normals else normals.shuffled().take(200)
+        var zeroCnt = 0
+        var sameDirCnt = 0
+        val ref = sample.first()
+        for (n in sample) {
+            if (n.lengthSquared() < 0.1f) zeroCnt++
+            if (n.dot(ref) > 0.98f) sameDirCnt++
+        }
+        return zeroCnt < sample.size / 2 && sameDirCnt < sample.size * 9 / 10
+    }
+
     override fun dispose() {
+        processingExecutor.shutdownNow()
         renderer.dispose(); gpuPicker.dispose(); gridHelper.dispose(); sceneGraph.dispose()
     }
 }

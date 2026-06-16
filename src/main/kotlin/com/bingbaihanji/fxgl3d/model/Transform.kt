@@ -10,15 +10,30 @@ class Transform {
     val rotation: Quaternionf = Quaternionf()
     val scale: Vector3f = Vector3f(1f, 1f, 1f)
 
-    /** 获取变换矩阵（平移 * 旋转 * 缩放） */
-    fun getMatrix(dest: Matrix4f = Matrix4f()): Matrix4f =
-        dest.translationRotateScale(position, rotation, scale)
+    @Volatile
+    private var dirty = true
+    private val cachedMatrix = Matrix4f()
+
+    /** 外部直接修改 position/rotation/scale 后必须调用此方法以触达缓存失效 */
+    fun markDirty() {
+        dirty = true
+    }
+
+    /** 获取变换矩阵（平移 * 旋转 * 缩放），缓存结果避免每帧重算 */
+    fun getMatrix(dest: Matrix4f = Matrix4f()): Matrix4f {
+        if (dirty) {
+            cachedMatrix.translationRotateScale(position, rotation, scale)
+            dirty = false
+        }
+        return dest.set(cachedMatrix)
+    }
 
     /** 重置变换为单位状态 */
     fun reset() {
         position.set(0f, 0f, 0f)
         rotation.identity()
         scale.set(1f, 1f, 1f)
+        dirty = true
     }
 
     /** 获取旋转的欧拉角（度，XYZ 顺序） */
@@ -36,6 +51,7 @@ class Transform {
             y * Math.PI.toFloat() / 180f,
             z * Math.PI.toFloat() / 180f
         )
+        dirty = true
     }
 
     /** 获取世界矩阵，可组合父级变换 */

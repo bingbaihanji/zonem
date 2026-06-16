@@ -7,6 +7,7 @@ class AxisHelper {
     var vao = 0
     var indexCount = 0
         private set
+    private var vbo = 0
 
     fun init() {
         val vertices = floatArrayOf(
@@ -17,7 +18,7 @@ class AxisHelper {
         indexCount = 6
 
         vao = glGenVertexArrays()
-        val vbo = glGenBuffers()
+        vbo = glGenBuffers()
         glBindVertexArray(vao)
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
         glBufferData(GL_ARRAY_BUFFER, vertices, GL_STATIC_DRAW)
@@ -30,5 +31,8 @@ class AxisHelper {
 
     fun dispose() {
         glDeleteVertexArrays(vao)
+        glDeleteBuffers(vbo)
+        vao = 0
+        vbo = 0
     }
 }

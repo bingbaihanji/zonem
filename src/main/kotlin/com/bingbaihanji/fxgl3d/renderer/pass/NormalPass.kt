@@ -14,10 +14,13 @@ class NormalPass {
     fun render(objects: List<SceneObject>, viewMatrix: Matrix4f, projMatrix: Matrix4f) {
         shader.use()
         shader.setFloat("normalLength", Config.render.normalLength)
+        shader.setMat4("view", viewMatrix.toFloatArray())
+        shader.setMat4("projection", projMatrix.toFloatArray())
+
+        val modelArr = FloatArray(16)
         for (obj in objects.filter { it.visible }) {
-            shader.setMat4("model", obj.transform.getMatrix().toFloatArray())
-            shader.setMat4("view", viewMatrix.toFloatArray())
-            shader.setMat4("projection", projMatrix.toFloatArray())
+            obj.transform.getMatrix().get(modelArr)
+            shader.setMat4("model", modelArr)
             for (entry in obj.entries) {
                 val gpuBuf = entry.buffer
                 gpuBuf.draw()

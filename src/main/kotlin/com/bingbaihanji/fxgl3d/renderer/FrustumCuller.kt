@@ -18,6 +18,15 @@ class FrustumCuller {
         return objects.filter { isVisible(it) }
     }
 
+    /** 将可见对象就地过滤到可复用的目标列表中（避免每帧分配新列表） */
+    fun cullInto(source: List<SceneObject>, vp: Matrix4f, target: MutableList<SceneObject>) {
+        fi.set(vp)
+        target.clear()
+        for (obj in source) {
+            if (isVisible(obj)) target.add(obj)
+        }
+    }
+
     private fun isVisible(obj: SceneObject): Boolean {
         val (min, max) = obj.model.boundingBox
         val mat = obj.transform.getMatrix()

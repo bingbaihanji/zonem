@@ -11,6 +11,12 @@ class SceneGraph : Disposable {
     private val lock = ReentrantReadWriteLock()
     private val objects = mutableListOf<SceneObject>()
 
+    /** 测量数据（JavaFX 线程写，GL 线程读 — @Volatile 保证可见性） */
+    @Volatile var measurements: List<com.bingbaihanji.fxgl3d.measure.Measurement> = emptyList()
+    @Volatile var pendingMeasurePoints: List<org.joml.Vector3f> = emptyList()
+    @Volatile var previewPoint: org.joml.Vector3f? = null
+    @Volatile var measureSnapPoints: List<com.bingbaihanji.fxgl3d.measure.MeasureManager.SnapPoint> = emptyList()
+
     fun add(obj: SceneObject) {
         lock.writeLock().lock()
         try {
@@ -60,16 +66,31 @@ class SceneGraph : Disposable {
         lock.readLock().lock()
         try {
             val result = mutableListOf<SceneObject>()
-            fun collect(obj: SceneObject) {
-                if (obj.visible) {
-                    result.add(obj); obj.children.forEach { collect(it) }
-                }
-            }
-            objects.filter { it.parent == null }.forEach { collect(it) }
+            collectVisibleInto(result)
             return result
         } finally {
             lock.readLock().unlock()
         }
+    }
+
+    /** 将可见对象收集到调用方提供的可复用列表中（避免每帧分配新列表） */
+    fun getVisibleObjectsInto(target: MutableList<SceneObject>) {
+        lock.readLock().lock()
+        try {
+            target.clear()
+            collectVisibleInto(target)
+        } finally {
+            lock.readLock().unlock()
+        }
+    }
+
+    private fun collectVisibleInto(target: MutableList<SceneObject>) {
+        fun collect(obj: SceneObject) {
+            if (obj.visible) {
+                target.add(obj); obj.children.forEach { collect(it) }
+            }
+        }
+        objects.filter { it.parent == null }.forEach { collect(it) }
     }
 
     fun addChild(parent: SceneObject, child: SceneObject) {

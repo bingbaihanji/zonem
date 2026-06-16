@@ -24,15 +24,19 @@ class StatsOverlay : StackPane() {
         label.isVisible = false
     }
 
-    private val frameTimes = mutableListOf<Long>()
+    private val frameTimes = ArrayDeque<Long>()
     private var lastUpdate = System.nanoTime()
     private var frameCounter = 0
+    var currentFps: Float = 0f
+        private set
+    var estimatedTextureMemMB: Float = 0f
+        private set
 
     fun update(triangleCount: Int, drawCalls: Int) {
         val now = System.nanoTime()
-        frameTimes.add(now - lastUpdate)
+        frameTimes.addLast(now - lastUpdate)
         lastUpdate = now
-        if (frameTimes.size > 30) frameTimes.removeAt(0)
+        if (frameTimes.size > 30) frameTimes.removeFirst()
 
         if (!Config.render.showStats) {
             if (label.isVisible) Platform.runLater { label.isVisible = false }
@@ -46,6 +50,7 @@ class StatsOverlay : StackPane() {
         if (frameTimes.isEmpty()) return
         val avgNanos = frameTimes.average().toLong()
         val fps = if (avgNanos > 0) 1_000_000_000.0 / avgNanos else 0.0
+        currentFps = fps.toFloat()
         val text = String.format("FPS: %3d | Tris: %,d | Draws: %d", fps.toInt(), triangleCount, drawCalls)
 
         Platform.runLater {

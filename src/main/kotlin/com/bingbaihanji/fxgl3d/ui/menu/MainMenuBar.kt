@@ -1,6 +1,7 @@
 package com.bingbaihanji.fxgl3d.ui.menu
 
 import com.bingbaihanji.fxgl3d.scene.SceneManager
+import com.bingbaihanji.fxgl3d.scene.StatusMessageEvent
 import com.bingbaihanji.fxgl3d.ui.panels.LightingDialog
 import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.EventBus
@@ -21,6 +22,7 @@ class MainMenuBar(
             createRenderMenu(),
             createTextureMenu(),
             createEmissiveMenu(),
+            createToolsMenu(),
             createSettingsMenu()
         )
     }
@@ -34,14 +36,13 @@ class MainMenuBar(
         }
         val loadHdrItem = MenuItem("加载环境贴图(HDR)...").apply {
             setOnAction {
-                println("HDR: opening file chooser...")
                 val chooser = javafx.stage.FileChooser().apply {
                     title = "加载 HDR 环境贴图"
                     extensionFilters.add(javafx.stage.FileChooser.ExtensionFilter("HDR/EXR 环境贴图", "*.hdr", "*.exr"))
                     extensionFilters.add(javafx.stage.FileChooser.ExtensionFilter("所有文件", "*.*"))
                 }
                 val file = chooser.showOpenDialog(stage) ?: return@setOnAction
-                println("HDR: selected ${file.absolutePath}")
+                EventBus.publish(StatusMessageEvent("加载环境贴图: ${file.name}"))
                 sceneManager.renderer.envMap.requestLoadHDR(file.absolutePath)
                 Config.update { it.copy(skyboxMode = 1, showSkybox = true) }
             }
@@ -136,11 +137,11 @@ class MainMenuBar(
     private fun createViewMenu(): Menu {
         val view = Menu("视图")
         val resetItem = MenuItem("重置视角").apply { setOnAction { sceneManager.resetCamera() } }
-        var orthoItem: CheckMenuItem? = null
-        var perspItem: CheckMenuItem? = null
+        lateinit var orthoItem: CheckMenuItem
+        lateinit var perspItem: CheckMenuItem
         orthoItem = CheckMenuItem("正交投影").apply {
             setOnAction {
-                perspItem?.isSelected = !isSelected
+                perspItem.isSelected = !isSelected
                 sceneManager.camera.orthographic = isSelected
                 sceneManager.camera.updateProjection()
             }
@@ -148,7 +149,7 @@ class MainMenuBar(
         perspItem = CheckMenuItem("透视投影").apply {
             isSelected = true
             setOnAction {
-                orthoItem?.isSelected = !isSelected
+                orthoItem.isSelected = !isSelected
                 sceneManager.camera.orthographic = !isSelected
                 sceneManager.camera.updateProjection()
             }
@@ -163,7 +164,7 @@ class MainMenuBar(
                 dialog.showAndWait()
             }
         }
-        view.items.addAll(resetItem, SeparatorMenuItem(), orthoItem!!, perspItem!!, SeparatorMenuItem(), bgColorItem)
+        view.items.addAll(resetItem, SeparatorMenuItem(), orthoItem, perspItem, SeparatorMenuItem(), bgColorItem)
         return view
     }
 
@@ -231,6 +232,75 @@ class MainMenuBar(
         }
         tex.items.addAll(showTexItem, baseColorItem, ambientItem)
         return tex
+    }
+
+    private fun createToolsMenu(): Menu {
+        val tools = Menu("工具")
+
+        val gpuProfilerItem = MenuItem("GPU 性能分析").apply {
+            setOnAction { com.bingbaihanji.fxgl3d.ui.profiler.GPUProfiler.show() }
+        }
+
+        val measureDistItem = RadioMenuItem("距离测量").apply {
+            setOnAction { sceneManager.measureManager.activateMode(com.bingbaihanji.fxgl3d.measure.MeasureMode.DISTANCE) }
+        }
+        val measureAngleItem = RadioMenuItem("角度测量").apply {
+            setOnAction { sceneManager.measureManager.activateMode(com.bingbaihanji.fxgl3d.measure.MeasureMode.ANGLE) }
+        }
+        val measureOffItem = RadioMenuItem("关闭测量").apply {
+            isSelected = true
+            setOnAction { sceneManager.measureManager.activateMode(com.bingbaihanji.fxgl3d.measure.MeasureMode.OFF) }
+        }
+        val measureGroup = ToggleGroup()
+        measureDistItem.toggleGroup = measureGroup
+        measureAngleItem.toggleGroup = measureGroup
+        measureOffItem.toggleGroup = measureGroup
+
+        val clearMeasuresItem = MenuItem("清除所有测量").apply {
+            setOnAction { sceneManager.measureManager.clearAll() }
+        }
+
+        // Point cloud processing
+        val pcMenu = Menu("点云处理")
+        val estNormalsItem = MenuItem("估计法线 (PCA)").apply {
+            setOnAction { sceneManager.processSelectedCloudNormals() }
+        }
+        val smoothNormsItem = MenuItem("平滑法线").apply {
+            setOnAction { sceneManager.processSelectedCloudSmoothNormals() }
+        }
+        val cleanCloudItem = MenuItem("清洗点云 (去重+去离群)").apply {
+            setOnAction { sceneManager.processSelectedCloudClean() }
+        }
+        val sampleCloudItem = MenuItem("降采样 (体素)").apply {
+            setOnAction { sceneManager.processSelectedCloudSample() }
+        }
+        val bprItem = MenuItem("曲面重建 (Ball Pivoting)").apply {
+            setOnAction { sceneManager.reconstructSurface() }
+        }
+        pcMenu.items.addAll(estNormalsItem, smoothNormsItem, cleanCloudItem, sampleCloudItem, SeparatorMenuItem(), bprItem)
+
+        // Mesh processing
+        val meshMenu = Menu("网格处理")
+        val smoothLapItem = MenuItem("Laplacian 平滑").apply { setOnAction { sceneManager.processSelectedMeshSmooth("laplacian") } }
+        val smoothTaubinItem = MenuItem("Taubin 平滑").apply { setOnAction { sceneManager.processSelectedMeshSmooth("taubin") } }
+        val recomputeNormsItem = MenuItem("重新计算法线").apply { setOnAction { sceneManager.processSelectedMeshRecalcNormals() } }
+        meshMenu.items.addAll(smoothLapItem, smoothTaubinItem, recomputeNormsItem)
+
+        // Analysis
+        val analysisMenu = Menu("分析")
+        val curvatureItem = MenuItem("计算曲率").apply { setOnAction { sceneManager.processSelectedMeshCurvature() } }
+        val geomMeasureItem = MenuItem("几何测量").apply { setOnAction { sceneManager.processSelectedMeshGeomMeasures() } }
+        val topoMeasureItem = MenuItem("拓扑测量").apply { setOnAction { sceneManager.processSelectedMeshTopoMeasures() } }
+        val pcaAxesItem = MenuItem("PCA 主轴分析").apply { setOnAction { sceneManager.processSelectedPCA() } }
+        val hausdorffItem = MenuItem("Hausdorff 距离").apply { setOnAction { sceneManager.processSelectedHausdorff() } }
+        analysisMenu.items.addAll(curvatureItem, geomMeasureItem, topoMeasureItem, pcaAxesItem, hausdorffItem)
+
+        tools.items.addAll(
+            gpuProfilerItem, SeparatorMenuItem(),
+            measureDistItem, measureAngleItem, measureOffItem, clearMeasuresItem,
+            SeparatorMenuItem(), pcMenu, meshMenu, analysisMenu
+        )
+        return tools
     }
 
     private fun createSettingsMenu(): Menu {

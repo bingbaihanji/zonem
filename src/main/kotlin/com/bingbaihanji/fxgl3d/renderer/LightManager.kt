@@ -6,7 +6,7 @@ import org.joml.Vector3f
 data class DirectionalLight(
     val direction: Vector3f = Vector3f(-0.5f, -1.0f, -0.5f).normalize(),
     var color: Vector3f = Vector3f(1.0f, 1.0f, 1.0f),
-    var intensity: Float = 0.0f,
+    var intensity: Float = 2.2f,
     var castsShadows: Boolean = true,
 )
 
@@ -25,8 +25,8 @@ class LightManager {
         const val MAX_POINT_LIGHTS = 8
     }
 
-    var ambientColor = Vector3f(0.3f, 0.3f, 0.3f)
-    var ambientIntensity = 1.0f
+    var ambientColor = Vector3f(0.45f, 0.47f, 0.5f)
+    var ambientIntensity = 0.6f
     val directionalLights = mutableListOf(DirectionalLight())
     val pointLights = mutableListOf<PointLight>()
 

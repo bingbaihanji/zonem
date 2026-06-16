@@ -26,11 +26,25 @@ class InputHandler(
 
     fun attachTo(canvas: GLCanvas, parent: ViewportPanel) {
         canvas.setOnMousePressed { e -> handlePress(e, canvas) }
-        canvas.setOnMouseDragged { e -> camera.mouseDragged(e.x, e.y) }
-        canvas.setOnMouseReleased { camera.mouseReleased() }
+        canvas.setOnMouseDragged { e -> handleDrag(e, canvas) }
+        canvas.setOnMouseReleased { e -> camera.mouseReleased() }
+        canvas.setOnMouseMoved { e -> handleMove(e, canvas) }
         canvas.setOnScroll { e -> camera.mouseScrolled(e.deltaY) }
         canvas.setOnKeyPressed { e -> handleKey(e, canvas) }
         canvas.isFocusTraversable = true
+    }
+
+    private fun handleMove(e: javafx.scene.input.MouseEvent, canvas: GLCanvas) {
+        val mm = sceneManager.measureManager
+        if (mm.mode != com.bingbaihanji.fxgl3d.measure.MeasureMode.OFF) {
+            val vw = camera.getViewportW(); val vh = camera.getViewportH()
+            mm.handleMove((e.x * vw / canvas.width).toFloat(), (e.y * vh / canvas.height).toFloat(), vw, vh)
+        }
+    }
+
+    private fun handleDrag(e: javafx.scene.input.MouseEvent, canvas: GLCanvas) {
+        camera.mouseDragged(e.x, e.y)
+        handleMove(e, canvas)
     }
 
     private fun handlePress(e: javafx.scene.input.MouseEvent, canvas: GLCanvas) {
@@ -49,6 +63,16 @@ class InputHandler(
             val sx = (e.x * vw / canvas.width).toFloat()
             val sy = (e.y * vh / canvas.height).toFloat()
             sceneManager.requestPick(sx, sy, vw, vh)
+            return
+        }
+
+        // Alt+Left click: place measurement point
+        if (e.isAltDown && e.button == MouseButton.PRIMARY) {
+            val vw = camera.getViewportW()
+            val vh = camera.getViewportH()
+            val sx = (e.x * vw / canvas.width).toFloat()
+            val sy = (e.y * vh / canvas.height).toFloat()
+            sceneManager.measureManager.handleClick(sx, sy, vw, vh)
             return
         }
 
@@ -86,8 +110,11 @@ class InputHandler(
                 pendingScreenshot = file.absolutePath
             }
 
+            KeyCode.M -> com.bingbaihanji.fxgl3d.util.Config.update { it.copy(showMeasurements = !it.showMeasurements) }
+            KeyCode.DELETE -> sceneManager.measureManager.removeLast()
             KeyCode.ESCAPE -> {
                 sceneManager.selectObject(null)
+                sceneManager.measureManager.activateMode(com.bingbaihanji.fxgl3d.measure.MeasureMode.OFF)
             }
 
             else -> {}

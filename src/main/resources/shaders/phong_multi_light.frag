@@ -42,6 +42,15 @@ uniform int hasNormalMap;
 
 uniform float uPointSize;
 
+// Specular & Opacity
+uniform sampler2D specularMap;   uniform int hasSpecularMap;
+uniform sampler2D opacityMap;    uniform int hasOpacityMap;
+uniform float opacityFactor;
+uniform float shininessFactor;   // 替代硬编码的 64.0
+uniform vec3 specularColor;      // MTL Ks
+uniform float normalScale;
+uniform int outputLinear;
+
 float ShadowCalculation(vec4 fragPosLightSpace, vec3 N, vec3 L) {
     vec3 projCoords = fragPosLightSpace.xyz / fragPosLightSpace.w;
     projCoords = projCoords * 0.5 + 0.5;
@@ -66,6 +75,7 @@ void main() {
     vec3 N;
     if (hasNormalMap != 0) {
         vec3 sampledN = texture(normalMap, TexCoord).rgb * 2.0 - 1.0;
+        sampledN.xy *= normalScale;
         N = normalize(mat3(tbnT, tbnB, tbnN) * sampledN);
     } else {
         N = normalize(Normal);
@@ -100,8 +110,10 @@ void main() {
         vec3 diffuse = albedo * NdotL;
 
         // Specular (Blinn-Phong)
-        float spec = pow(max(dot(N, H), 0.0), 64.0);
-        vec3 specular = vec3(0.5) * spec;
+        vec3 specTint = specularColor;
+        if (hasSpecularMap != 0) specTint *= texture(specularMap, TexCoord).rgb;
+        float spec = pow(max(dot(N, H), 0.0), max(shininessFactor, 1.0));
+        vec3 specular = specTint * spec;
 
         // Shadow
         float shadow = 0.0;
@@ -123,10 +135,12 @@ void main() {
         vec3 radiance = pointColors[j].rgb * pointColors[j].a * attenuation;
 
         vec3 diffuse = albedo * NdotL;
-        float spec = pow(max(dot(N, H), 0.0), 64.0);
-        vec3 specular = vec3(0.5) * spec;
+        vec3 specTintP = specularColor;
+        if (hasSpecularMap != 0) specTintP *= texture(specularMap, TexCoord).rgb;
+        float specP = pow(max(dot(N, H), 0.0), max(shininessFactor, 1.0));
+        vec3 specularP = specTintP * specP;
 
-        Lo += radiance * (diffuse + specular);
+        Lo += radiance * (diffuse + specularP);
     }
 
     // Emissive
@@ -147,7 +161,12 @@ void main() {
         color = mix(fogColor, color, clamp(fogFactor, 0.0, 1.0));
     }
 
-    // Gamma correction: linear → sRGB (post-processing ACES tonemap expects sRGB input)
-    color = pow(color, vec3(1.0 / 2.2));
-    FragColor = vec4(color, alpha);
+    if (outputLinear == 0) {
+        color = pow(color, vec3(1.0 / 2.2));
+    }
+
+    float fragAlpha = alpha;
+    if (hasOpacityMap != 0) fragAlpha *= texture(opacityMap, TexCoord).r;
+    fragAlpha *= opacityFactor;
+    FragColor = vec4(color, fragAlpha);
 }

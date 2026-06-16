@@ -1,6 +1,7 @@
 package com.bingbaihanji.fxgl3d.ui.panels
 
 import com.bingbaihanji.fxgl3d.scene.SceneManager
+import com.bingbaihanji.fxgl3d.ui.panels.texture.TextureViewer
 import com.bingbaihanji.fxgl3d.scene.SceneObject
 import com.bingbaihanji.fxgl3d.scene.SelectionChangedEvent
 import com.bingbaihanji.fxgl3d.util.EventBus

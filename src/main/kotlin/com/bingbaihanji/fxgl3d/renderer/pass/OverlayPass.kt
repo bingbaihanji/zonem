@@ -8,11 +8,11 @@ import org.joml.Matrix4f
 import org.joml.Vector3f
 import org.lwjgl.opengl.GL30.*
 
-/** 叠加渲染通道：渲染地面网格、坐标系轴线及包围盒。 */
+/** 叠加渲染通道：渲染地面网格、坐标系轴线、包围盒及测量工具。 */
 class OverlayPass {
     private val shader by lazy { ShaderManager.get("overlay_simple") }
 
-    /** 绘制地面网格、坐标系轴线及选中物体的包围盒。 */
+    /** 绘制地面网格、坐标系轴线、包围盒及测量线段。 */
     fun render(
         objects: List<SceneObject>,
         viewMatrix: Matrix4f,
@@ -22,6 +22,10 @@ class OverlayPass {
         axesVao: Int,
         axesIndexCount: Int,
         cameraTarget: Vector3f,
+        measurements: List<com.bingbaihanji.fxgl3d.measure.Measurement> = emptyList(),
+        pendingPoints: List<org.joml.Vector3f> = emptyList(),
+        previewPoint: org.joml.Vector3f? = null,
+        snapPoints: List<com.bingbaihanji.fxgl3d.measure.MeasureManager.SnapPoint> = emptyList(),
     ) {
         shader.use()
         shader.setMat4("view", viewMatrix.toFloatArray())
@@ -48,13 +52,22 @@ class OverlayPass {
 
         // Bounding boxes
         if (Config.render.showBoundingBox) {
+            val modelArr = FloatArray(16)
             for (obj in objects.filter { it.visible }) {
-                shader.setMat4("model", obj.transform.getMatrix().toFloatArray())
+                obj.transform.getMatrix().get(modelArr)
+                shader.setMat4("model", modelArr)
                 if (obj.boundingBoxVao != 0) {
                     glBindVertexArray(obj.boundingBoxVao)
                     glDrawArrays(GL_LINES, 0, 24)
                 }
             }
+        }
+
+        // Measurements
+        if (com.bingbaihanji.fxgl3d.util.Config.render.showMeasurements) {
+            com.bingbaihanji.fxgl3d.measure.MeasureRenderer.render(
+                measurements, pendingPoints, previewPoint, snapPoints, viewMatrix, projMatrix
+            )
         }
 
         glBindVertexArray(0)

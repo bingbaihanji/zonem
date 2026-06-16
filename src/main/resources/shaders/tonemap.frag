@@ -14,9 +14,7 @@ vec3 ACESFilm(vec3 x) {
 
 void main() {
     vec3 color = texture(source, TexCoord).rgb;
-    // Input is sRGB-encoded (gamma applied by geometry shaders).
-    // ACES expects linear HDR — linearise first, then tonemap, then re-encode.
-    color = pow(color, vec3(2.2));      // sRGB → linear
+    // Input is linear HDR from the scene FBO.
     color = ACESFilm(color);
     color = pow(color, vec3(1.0 / 2.2)); // linear → sRGB
     FragColor = vec4(color, 1.0);

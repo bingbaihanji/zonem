@@ -1,6 +1,7 @@
 package com.bingbaihanji.fxgl3d.ui.panels
 
 import com.bingbaihanji.fxgl3d.scene.ModelLoadedEvent
+import com.bingbaihanji.fxgl3d.scene.ModelGpuReadyEvent
 import com.bingbaihanji.fxgl3d.scene.ModelRemovedEvent
 import com.bingbaihanji.fxgl3d.scene.SceneManager
 import com.bingbaihanji.fxgl3d.scene.SelectionChangedEvent
@@ -67,7 +68,7 @@ class SceneTreePanel(private val sceneManager: SceneManager) : VBox() {
         }
 
         EventBus.subscribe<ModelLoadedEvent> { event ->
-            val item = CheckBoxTreeItem<String>(event.sceneObject.name)
+            val item = CheckBoxTreeItem<String>(displayName(event.sceneObject.name, event.sceneObject.gpuReady))
             item.isIndependent = true
             item.isSelected = true
             item.selectedProperty().addListener { _, _, selected ->
@@ -88,7 +89,11 @@ class SceneTreePanel(private val sceneManager: SceneManager) : VBox() {
         }
 
         EventBus.subscribe<ModelRemovedEvent> { event ->
-            rootItem.children.removeIf { it.value == event.sceneObject.name }
+            rootItem.children.removeIf { itemName(it.value) == event.sceneObject.name }
+        }
+
+        EventBus.subscribe<ModelGpuReadyEvent> { event ->
+            findTreeItem(event.sceneObject.name)?.value = displayName(event.sceneObject.name, true)
         }
 
         EventBus.subscribe<SelectionChangedEvent> { event ->
@@ -97,7 +102,7 @@ class SceneTreePanel(private val sceneManager: SceneManager) : VBox() {
                 if (event.sceneObject == null) {
                     treeView.selectionModel.clearSelection()
                 } else {
-                    val item = rootItem.children.find { it.value == event.sceneObject!!.name }
+                    val item = rootItem.children.find { itemName(it.value) == event.sceneObject.name }
                     if (item != null) {
                         val idx = rootItem.children.indexOf(item)
                         if (idx >= 0) {
@@ -112,11 +117,11 @@ class SceneTreePanel(private val sceneManager: SceneManager) : VBox() {
     }
 
     private fun findObject(name: String) =
-        sceneManager.sceneGraph.allObjects.find { it.name == name }
+        sceneManager.sceneGraph.allObjects.find { it.name == itemName(name) }
 
     private fun findTreeItem(name: String): CheckBoxTreeItem<String>? {
         fun search(item: CheckBoxTreeItem<String>): CheckBoxTreeItem<String>? {
-            if (item.value == name) return item
+            if (itemName(item.value) == name) return item
             for (child in item.children) {
                 val found = search(child as CheckBoxTreeItem<String>)
                 if (found != null) return found
@@ -125,4 +130,10 @@ class SceneTreePanel(private val sceneManager: SceneManager) : VBox() {
         }
         return search(rootItem)
     }
+
+    private fun displayName(name: String, ready: Boolean): String =
+        if (ready) name else "$name (上传中)"
+
+    private fun itemName(label: String): String =
+        label.removeSuffix(" (上传中)")
 }

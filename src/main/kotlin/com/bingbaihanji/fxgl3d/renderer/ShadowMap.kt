@@ -123,9 +123,11 @@ class ShadowMap(
 
             shader.use()
             shader.setMat4("lightSpaceMatrix", lightSpaceMatrices[c].toFloatArray())
+            val modelArr = FloatArray(16)
             for (obj in objects) {
                 if (!obj.visible) continue
-                shader.setMat4("model", obj.transform.getMatrix().toFloatArray())
+                obj.transform.getMatrix().get(modelArr)
+                shader.setMat4("model", modelArr)
                 for (entry in obj.entries) {
                     entry.buffer.draw()
                 }

@@ -42,7 +42,8 @@ class ViewportPanel(
             false
         )
         val statsOverlay = StatsOverlay()
-        val stack = javafx.scene.layout.StackPane(canvas, viewingAxes.canvas, statsOverlay)
+        val measureLabelOverlay = MeasurementLabelOverlay()
+        val stack = javafx.scene.layout.StackPane(canvas, viewingAxes.canvas, statsOverlay, measureLabelOverlay)
         StackPane.setAlignment(viewingAxes.canvas, Pos.TOP_RIGHT)
         center = stack
 
@@ -91,18 +92,42 @@ class ViewportPanel(
             // Collect rendering stats
             var totalTris = 0
             var totalDraws = 0
+            var totalVerts = 0
+            var objCount = 0
             for (obj in sceneManager.sceneGraph.getVisibleObjects()) {
+                objCount++
                 for (entry in obj.entries) {
                     val gpuBuf = entry.buffer
                     totalTris += gpuBuf.indexCount / 3
+                    totalVerts += gpuBuf.vertexCount
                     totalDraws++
                 }
             }
             statsOverlay.update(totalTris, totalDraws)
 
-            // Update 2D viewing axes overlay
+            // Publish GPU stats event for profiler
+            com.bingbaihanji.fxgl3d.util.EventBus.publish(
+                com.bingbaihanji.fxgl3d.ui.profiler.GpuStatsEvent(
+                    timestamp = now,
+                    fps = statsOverlay.currentFps,
+                    frameTimeMs = dt * 1000f,
+                    drawCalls = totalDraws,
+                    triangles = totalTris,
+                    vertices = totalVerts,
+                    objects = objCount,
+                    textureMemMB = statsOverlay.estimatedTextureMemMB,
+                )
+            )
+
+            // Update 2D viewing axes overlay + measurement labels
             javafx.application.Platform.runLater {
                 viewingAxes.update(camera.getRotationQuat())
+                measureLabelOverlay.update(
+                    sceneManager.measureManager.measurements,
+                    sceneManager.measureManager.previewPoint,
+                    sceneManager.measureManager.pendingPoints,
+                    viewMat, projMat, vpw, vph
+                )
             }
 
             // Execute pending screenshot (must run on GL thread)

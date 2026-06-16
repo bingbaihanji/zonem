@@ -141,6 +141,7 @@ class TransformPanel(private val sceneManager: SceneManager) : VBox(6.0) {
 
     private fun setPosition(x: Float, y: Float, z: Float) {
         currentObj?.transform?.position?.set(x, y, z)
+        currentObj?.transform?.markDirty()
     }
 
     private fun setRotation(x: Float, y: Float, z: Float) {
@@ -149,6 +150,7 @@ class TransformPanel(private val sceneManager: SceneManager) : VBox(6.0) {
 
     private fun setScale(x: Float, y: Float, z: Float) {
         currentObj?.transform?.scale?.set(x, y, z)
+        currentObj?.transform?.markDirty()
     }
 
     private fun refreshFields() {

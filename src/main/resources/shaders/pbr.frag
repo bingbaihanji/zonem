@@ -56,6 +56,18 @@ uniform int hasEmissiveMap;
 uniform vec3 emissiveFactor;
 uniform int useMaterialOverride;
 
+// New OBJ MTL textures
+uniform sampler2D specularMap;      uniform int hasSpecularMap;
+uniform sampler2D opacityMap;       uniform int hasOpacityMap;
+uniform sampler2D roughnessMap;     uniform int hasRoughnessMap;
+uniform sampler2D metallicMap;      uniform int hasMetallicMap;
+
+uniform float opacityFactor;        // MTL d，默认 1.0
+uniform float shininess;            // MTL Ns，默认 32.0
+uniform int useSpecularWorkflow;    // 1 = 启用 map_Ks → PBR 近似
+uniform float normalScale;          // MTL -bm，默认 1.0
+uniform int outputLinear;
+
 // Fog
 uniform int fogMode;
 uniform vec3 fogColor;
@@ -105,18 +117,15 @@ float ShadowCalculation(vec3 worldPos, vec3 N, vec3 L) {
 
     float bias = max(0.05 * (1.0 - dot(N, L)), 0.005);
     float shadow = 0.0;
-    float texelSize = 1.0 / 1024.0;
-    vec2 poissonDisk[4] = vec2[4](
-        vec2(-0.94201624, -0.39906216),
-        vec2( 0.94558609, -0.76890725),
-        vec2(-0.094184101, -0.92938870),
-        vec2( 0.34495938,  0.29387760)
-    );
-    for (int i = 0; i < 4; i++) {
-        float pcfDepth = texture(shadowMap, vec3(projCoords.xy + poissonDisk[i] * texelSize, float(cascade))).r;
-        shadow += projCoords.z - bias > pcfDepth ? 1.0 : 0.0;
+    vec2 texelSize = 1.0 / vec2(textureSize(shadowMap, 0).xy);
+    for (int x = -1; x <= 1; x++) {
+        for (int y = -1; y <= 1; y++) {
+            vec2 offset = vec2(x, y) * texelSize;
+            float pcfDepth = texture(shadowMap, vec3(projCoords.xy + offset, float(cascade))).r;
+            shadow += projCoords.z - bias > pcfDepth ? 1.0 : 0.0;
+        }
     }
-    return shadow / 4.0;
+    return shadow / 9.0;
 }
 
 void main() {
@@ -128,6 +137,7 @@ void main() {
     vec3 N;
     if (hasNormalMap != 0) {
         vec3 sampledN = texture(normalMap, TexCoord).rgb * 2.0 - 1.0;
+        sampledN.xy *= normalScale;            // bump 缩放
         N = normalize(mat3(tbnT, tbnB, tbnN) * sampledN);
     } else {
         N = normalize(Normal);
@@ -137,21 +147,36 @@ void main() {
     vec3 R = reflect(-V, N);
 
     // ---- Albedo ----
+    vec4 diffuseSample;
     vec3 albedo;
     if (useTexture == 1) {
-        albedo = texture(diffuseTexture, TexCoord).rgb;
+        diffuseSample = texture(diffuseTexture, TexCoord);
+        albedo = diffuseSample.rgb;
     } else {
+        diffuseSample = vec4(0.0);
         albedo = baseColor;
     }
 
 
     // ---- MetallicRoughness ----
-    float mat_metallic  = metallic;
-    float mat_roughness = roughness;
-    if (hasMetallicRoughnessMap != 0 && useMaterialOverride == 0) {
-        vec2 mr = texture(metallicRoughnessMap, TexCoord).gb;
-        mat_roughness = clamp(mr.x, 0.001, 1.0);
-        mat_metallic  = clamp(mr.y, 0.0,  1.0);
+    // 优先级：独立 map_Pr/map_Pm > 打包 metallicRoughnessMap > 标量
+    float mat_metallic;
+    float mat_roughness;
+
+    if (hasRoughnessMap != 0 && useMaterialOverride == 0) {
+        mat_roughness = clamp(texture(roughnessMap, TexCoord).r, 0.001, 1.0);
+    } else if (hasMetallicRoughnessMap != 0 && useMaterialOverride == 0) {
+        mat_roughness = clamp(texture(metallicRoughnessMap, TexCoord).g, 0.001, 1.0);
+    } else {
+        mat_roughness = roughness;
+    }
+
+    if (hasMetallicMap != 0 && useMaterialOverride == 0) {
+        mat_metallic = clamp(texture(metallicMap, TexCoord).r, 0.0, 1.0);
+    } else if (hasMetallicRoughnessMap != 0 && useMaterialOverride == 0) {
+        mat_metallic = clamp(texture(metallicRoughnessMap, TexCoord).b, 0.0, 1.0);
+    } else {
+        mat_metallic = metallic;
     }
 
     // ---- AO ----
@@ -159,6 +184,15 @@ void main() {
 
     // ---- F0 ----
     vec3 F0 = mix(vec3(0.04), albedo, mat_metallic);
+    // OBJ Phong→PBR 近似：当材质带 map_Ks 且无 PBR 贴图时
+    vec3 specTint = vec3(1.0);
+    if (hasSpecularMap != 0 && useSpecularWorkflow == 1) {
+        specTint = texture(specularMap, TexCoord).rgb;
+        float specStrength = max(max(specTint.r, specTint.g), specTint.b);
+        float roughFromNs = sqrt(2.0 / (max(shininess, 1.0) + 2.0));
+        mat_roughness = clamp(min(roughFromNs, 1.0 - specStrength * 0.75), 0.05, 1.0);
+        F0 = mix(F0, specTint, 0.5);   // 部分混合，避免过亮
+    }
 
     // ---- Direct Lighting (Cook-Torrance, specular only) ----
     vec3 Lo = vec3(0.0);
@@ -174,14 +208,16 @@ void main() {
             shadow = 1.0 - ShadowCalculation(WorldPos, N, L);
         }
 
-        float D = DistributionGGX(N, H, mat_roughness);
-        float G = GeometrySmith(N, V, L, mat_roughness);
-        vec3  F = fresnelSchlick(max(dot(H, V), 0.0), F0);
+        if (shadow > 0.0) {
+            float D = DistributionGGX(N, H, mat_roughness);
+            float G = GeometrySmith(N, V, L, mat_roughness);
+            vec3  F = fresnelSchlick(max(dot(H, V), 0.0), F0);
 
-        vec3 kD = (vec3(1.0) - F) * (1.0 - mat_metallic);
-        kD = max(kD, vec3(0.15));
-        vec3 specular = (D * G * F) / (4.0 * max(dot(N, V), 0.0) * NdotL + 0.0001);
-        Lo += (kD * albedo / PI + specular) * radiance * NdotL * shadow;
+            vec3 kD = (vec3(1.0) - F) * (1.0 - mat_metallic);
+            kD = max(kD, vec3(0.15));
+            vec3 specular = (D * G * F) / (4.0 * max(dot(N, V), 0.0) * NdotL + 0.0001);
+            Lo += (kD * albedo / PI + specular) * radiance * NdotL * shadow;
+        }
     }
 
     // ---- IBL or Ambient ----
@@ -211,24 +247,37 @@ void main() {
         emissive = albedo * emissiveIntensity;
     }
 
-    // Rim light: brighten edges to prevent silhouette against skybox
+    // Subtle rim fill: keeps silhouettes readable without washing out material color.
     float rim = 1.0 - max(dot(N, V), 0.0);
-    rim = pow(rim, 3.0) * 0.8;
+    rim = pow(rim, 4.0) * 0.08;
 
     vec3 color = ambient + Lo + emissive + albedo * rim;
 
     // ---- Fog ----
     if (fogMode == 1) {
-        float dist = length(camPos - WorldPos);
-        float fogFactor = exp(-dist * fogDensity);
+        float camDist = length(camPos - WorldPos);
+        float fogFactor = exp(-camDist * fogDensity);
         color = mix(fogColor, color, clamp(fogFactor, 0.0, 1.0));
     } else if (fogMode == 2) {
-        float dist = length(camPos - WorldPos);
+        float camDist = length(camPos - WorldPos);
         float heightFactor = exp(-WorldPos.y * fogHeightFalloff);
-        float fogFactor = exp(-dist * fogDensity * heightFactor);
+        float fogFactor = exp(-camDist * fogDensity * heightFactor);
         color = mix(fogColor, color, clamp(fogFactor, 0.0, 1.0));
     }
 
-    color = pow(color, vec3(1.0 / 2.2));
-    FragColor = vec4(color, 1.0);
+    if (outputLinear == 0) {
+        color = pow(color, vec3(1.0 / 2.2));
+    }
+
+    // Alpha from opacity map and factor
+    float alpha = 1.0;
+    if (hasOpacityMap != 0) alpha = texture(opacityMap, TexCoord).r;
+    alpha *= opacityFactor;
+
+    // 漫反射纹理的 alpha 通道也参与（复用 diffuseSample）
+    if (useTexture == 1) {
+        alpha *= diffuseSample.a;
+    }
+
+    FragColor = vec4(color, alpha);
 }

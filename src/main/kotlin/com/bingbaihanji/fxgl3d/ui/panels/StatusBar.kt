@@ -10,9 +10,16 @@ class StatusBar(private val sceneManager: SceneManager) : HBox(16.0) {
     private val objectsLabel = Label("对象: 0")
     private val trisLabel = Label("三角面: 0")
 
+    private val msgLabel = Label("")
+
     init {
         style = "-fx-padding: 4 8; -fx-background-color: #e0e0e0; -fx-font-size: 11px;"
-        children.addAll(fpsLabel, objectsLabel, trisLabel)
+        children.addAll(fpsLabel, objectsLabel, trisLabel, msgLabel)
+        com.bingbaihanji.fxgl3d.util.EventBus.subscribe<com.bingbaihanji.fxgl3d.scene.StatusMessageEvent> { event ->
+            javafx.application.Platform.runLater {
+                msgLabel.text = event.text
+            }
+        }
     }
 
     fun updateFps(fps: Double) {

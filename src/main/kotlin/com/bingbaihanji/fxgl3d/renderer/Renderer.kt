@@ -34,6 +34,7 @@ class Renderer(
     private val trackball = TrackballSphere()
     private val trackballRenderer = TrackballRenderer(trackball)
     private val frustumCuller = FrustumCuller()
+    private val occlusionCuller = OcclusionCuller()
     var modelCenter = Vector3f(0f, 0f, 0f)
     var trackballRadius: Float = 1.0f
 
@@ -41,6 +42,13 @@ class Renderer(
     private var gridIndexCount = 0
     private var axesVao = 0;
     private var axesIndexCount = 0
+
+    // 可复用列表，避免每帧分配（仅 GL 线程访问，无需同步）
+    private val reusableObjects = mutableListOf<SceneObject>()
+    private val reusableVisible = mutableListOf<SceneObject>()
+    private val reusableOccluded = mutableListOf<SceneObject>()
+    private val reusableOpaque = mutableListOf<SceneObject>()
+    private val reusableTransparent = mutableListOf<SceneObject>()
 
     /** 初始化 OpenGL 状态、阴影映射、后处理管线及平移操纵杆。 */
     fun init() {
@@ -55,6 +63,7 @@ class Renderer(
         trackball.init()
 
         postPipeline.addEffect(SSAOEffect().apply { init() })
+        postPipeline.addEffect(SSREffect().apply { init() })
         postPipeline.addEffect(BloomEffect().apply { init() })
         postPipeline.addEffect(FXAAEffect().apply { init() })
         postPipeline.addEffect(ACESToneMapEffect().apply { init() })
@@ -92,45 +101,57 @@ class Renderer(
             skyboxRenderer.render(viewMatrix, projMatrix, 0, envMap.hdrEquirectTex, Config.render.skyboxMode, skyScale)
         }
 
-        val objects = sceneGraph.getVisibleObjects()
+        sceneGraph.getVisibleObjectsInto(reusableObjects)
 
         // Frustum culling
         val vpMatrix = projMatrix.mul(viewMatrix, org.joml.Matrix4f())
-        val visibleObjects = frustumCuller.cull(objects, vpMatrix)
+        frustumCuller.cullInto(reusableObjects, vpMatrix, reusableVisible)
+
+        // Occlusion culling (hardware — after frustum, before shadow pass)
+        val workingSet: List<SceneObject> = if (Config.render.occlusionCulling) {
+            occlusionCuller.cull(reusableVisible, viewMatrix, projMatrix, reusableOccluded)
+            reusableOccluded
+        } else {
+            reusableVisible
+        }
 
         // Shadow depth pre-pass (CSM)
         val dirLights = lightManager.directionalLights
         if (Config.render.usePBR && dirLights.any { it.castsShadows }) {
-            shadowPrePass(objects, dirLights, cameraPos, viewportW, viewportH)
+            shadowPrePass(reusableObjects, dirLights, cameraPos, viewportW, viewportH)
         }
 
-        // Split into opaque and transparent groups
-        val opaque = visibleObjects.filter { !it.isTransparent }
-        val transparent = visibleObjects.filter { it.isTransparent }
-            .sortedByDescending { obj ->
-                val m = obj.transform.getMatrix()
-                val dx = m.m30() - cameraPos.x
-                val dy = m.m31() - cameraPos.y
-                val dz = m.m32() - cameraPos.z
-                dx * dx + dy * dy + dz * dz
-            }
+        // Split into opaque and transparent groups (in-place, no allocation)
+        reusableOpaque.clear()
+        reusableTransparent.clear()
+        val sortMat = Matrix4f()
+        for (obj in workingSet) {
+            if (obj.isTransparent) reusableTransparent.add(obj) else reusableOpaque.add(obj)
+        }
+        reusableTransparent.sortByDescending { obj ->
+            obj.transform.getMatrix(sortMat)
+            val dx = sortMat.m30() - cameraPos.x
+            val dy = sortMat.m31() - cameraPos.y
+            val dz = sortMat.m32() - cameraPos.z
+            dx * dx + dy * dy + dz * dz
+        }
 
         try {
             if (Config.render.usePBR) {
                 glDepthMask(true)
-                pbrPass.render(opaque, viewMatrix, projMatrix, cameraPos)
+                pbrPass.render(reusableOpaque, viewMatrix, projMatrix, cameraPos)
                 glDepthMask(false)
                 try {
-                    pbrPass.render(transparent, viewMatrix, projMatrix, cameraPos)
+                    pbrPass.render(reusableTransparent, viewMatrix, projMatrix, cameraPos)
                 } finally {
                     glDepthMask(true)
                 }
             } else {
                 glDepthMask(true)
-                geometryPass.render(opaque, viewMatrix, projMatrix, cameraPos)
+                geometryPass.render(reusableOpaque, viewMatrix, projMatrix, cameraPos)
                 glDepthMask(false)
                 try {
-                    geometryPass.render(transparent, viewMatrix, projMatrix, cameraPos)
+                    geometryPass.render(reusableTransparent, viewMatrix, projMatrix, cameraPos)
                 } finally {
                     glDepthMask(true)
                 }
@@ -150,28 +171,38 @@ class Renderer(
 
         if (Config.render.showWireframe)
             try {
-                wireframePass.render(objects, viewMatrix, projMatrix)
+                wireframePass.render(reusableObjects, viewMatrix, projMatrix)
             } catch (e: Exception) {
                 logger.error("Wireframe pass error: {}", e.message)
             }
 
         if (Config.render.showNormals)
             try {
-                normalPass.render(objects, viewMatrix, projMatrix)
+                normalPass.render(reusableObjects, viewMatrix, projMatrix)
             } catch (e: Exception) {
                 logger.error("Normal pass error: {}", e.message)
             }
 
         try {
+            // Snapshot measurement data (volatile fields read once for frame consistency)
+            val measSnapshot = sceneGraph.measurements
+            val pendSnapshot = sceneGraph.pendingMeasurePoints
+            val prevSnapshot = sceneGraph.previewPoint
+            val snapSnapshot = sceneGraph.measureSnapPoints
+
             overlayPass.render(
-                objects,
+                reusableObjects,
                 viewMatrix,
                 projMatrix,
                 gridVao,
                 gridIndexCount,
                 axesVao,
                 axesIndexCount,
-                cameraTarget
+                cameraTarget,
+                measSnapshot,
+                pendSnapshot,
+                prevSnapshot,
+                snapSnapshot
             )
         } catch (e: Exception) {
             logger.error("Overlay pass error: {}", e.message)
@@ -199,6 +230,9 @@ class Renderer(
             val projArr = FloatArray(16)
             projMatrix.get(projArr)
             postPipeline.projectionMatrix = projArr
+            val viewArr = FloatArray(16)
+            viewMatrix.get(viewArr)
+            postPipeline.viewMatrix = viewArr
             postPipeline.apply()
             postPipeline.blitToScreen(prevFBO)
         }
@@ -235,5 +269,6 @@ class Renderer(
         shadowMap.dispose()
         envMap.dispose()
         postPipeline.dispose()
+        occlusionCuller.dispose()
     }
 }

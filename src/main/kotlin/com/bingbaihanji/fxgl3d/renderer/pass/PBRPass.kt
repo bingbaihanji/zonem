@@ -30,6 +30,11 @@ class PBRPass(
     private val ptCols = FloatArray(32)
     private val shadowFlagVec4 = FloatArray(16)
 
+    private fun bindDummy(unit: Int) {
+        glActiveTexture(GL_TEXTURE0 + unit)
+        glBindTexture(GL_TEXTURE_2D, dummyTex2D)
+    }
+
     private fun ensureDummyTextures() {
         if (dummiesCreated) return
         // 1x1 black cubemap (must use sized internal format for core profile)
@@ -69,6 +74,7 @@ class PBRPass(
         shader.use()
         val cfg = Config.render
         shader.setFloat("uPointSize", cfg.pointSize)
+        shader.setInt("outputLinear", if (cfg.postProcessing) 1 else 0)
 
         // Camera
         shader.setVec3("camPos", cameraPos.x, cameraPos.y, cameraPos.z)
@@ -83,7 +89,8 @@ class PBRPass(
         )
 
         // Ambient
-        shader.setVec3("ambientColor", 0.5f, 0.5f, 0.5f)
+        val ambient = lightManager.ambientColor
+        shader.setVec3("ambientColor", ambient.x, ambient.y, ambient.z)
         shader.setFloat("ambientIntensity", cfg.ambientStrength)
         shader.setFloat("emissiveIntensity", cfg.emissiveIntensity)
 
@@ -145,7 +152,7 @@ class PBRPass(
         val hasIBL = envMap?.isLoaded == true
         shader.setInt("useIBL", if (hasIBL) 1 else 0)
         glActiveTexture(GL_TEXTURE3)
-        glBindTexture(GL_TEXTURE_CUBE_MAP, if (hasIBL) envMap!!.irradianceMap else dummyCubemap)
+        glBindTexture(GL_TEXTURE_CUBE_MAP, if (hasIBL) envMap.irradianceMap else dummyCubemap)
         shader.setInt("irradianceMap", 3)
         glActiveTexture(GL_TEXTURE4)
         glBindTexture(GL_TEXTURE_CUBE_MAP, if (hasIBL) envMap.prefilterMap else dummyCubemap)
@@ -164,23 +171,39 @@ class PBRPass(
         shader.setMat4("view", viewMatrix.toFloatArray())
         shader.setMat4("projection", projMatrix.toFloatArray())
 
+        // 一次性绑定 dummy 并设置所有可选纹理单元的 sampler uniform
+        bindDummy(6); shader.setInt("normalMap", 6)
+        bindDummy(7); shader.setInt("metallicRoughnessMap", 7)
+        bindDummy(8); shader.setInt("aoMap", 8)
+        bindDummy(9); shader.setInt("emissiveMap", 9)
+        bindDummy(10); shader.setInt("specularMap", 10)
+        bindDummy(11); shader.setInt("opacityMap", 11)
+        bindDummy(12); shader.setInt("roughnessMap", 12)
+        bindDummy(13); shader.setInt("metallicMap", 13)
+
+        val modelArr = FloatArray(16)
         for (obj in visible) {
             shader.setInt("useMaterialOverride", if (obj.materialOverride) 1 else 0)
-            shader.setMat4("model", obj.transform.getMatrix().toFloatArray())
+            obj.transform.getMatrix().get(modelArr)
+            shader.setMat4("model", modelArr)
             shader.setVec3(
                 "baseColor",
                 cfg.baseColor.red.toFloat(),
                 cfg.baseColor.green.toFloat(),
                 cfg.baseColor.blue.toFloat()
             )
-            shader.setFloat("metallic", 0.0f)
-            shader.setFloat("roughness", 0.5f)
-            shader.setFloat("ao", 1.0f)
 
             val mat = obj.model.materials.firstOrNull()
 
+            // Select LOD level
+            if (Config.render.lodEnabled && obj.entries.any { it.lodBuffers != null }) {
+                val radius = obj.boundingRadius
+                val lodLevel = com.bingbaihanji.fxgl3d.renderer.LODSelector.selectLOD(obj.transform, cameraPos, radius)
+                for (entry in obj.entries) entry.activeLOD = lodLevel
+            }
+
             for (entry in obj.entries) {
-                val gpuBuf = entry.buffer
+                val gpuBuf = entry.getActiveBuffer()
 
                 // Diffuse (unit 0)
                 val diffTex = entry.diffuseTexture
@@ -194,43 +217,78 @@ class PBRPass(
                     glBindTexture(GL_TEXTURE_2D, dummyTex2D)
                 }
 
-                // Normal map (unit 6)
-                shader.setInt("hasNormalMap", if (entry.normalTexture != null) 1 else 0)
-                glActiveTexture(GL_TEXTURE6)
-                glBindTexture(GL_TEXTURE_2D, entry.normalTexture?.id ?: dummyTex2D)
-                shader.setInt("normalMap", 6)
+                // Normal map (unit 6) — sampler already set, only override if present
+                val nTex = entry.normalTexture
+                shader.setInt("hasNormalMap", if (nTex != null) 1 else 0)
+                if (nTex != null) { glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, nTex.id) }
 
                 // MetallicRoughness (unit 7)
-                shader.setInt("hasMetallicRoughnessMap", if (entry.metallicRoughnessTexture != null) 1 else 0)
-                glActiveTexture(GL_TEXTURE7)
-                glBindTexture(GL_TEXTURE_2D, entry.metallicRoughnessTexture?.id ?: dummyTex2D)
-                shader.setInt("metallicRoughnessMap", 7)
+                val mrTex = entry.metallicRoughnessTexture
+                shader.setInt("hasMetallicRoughnessMap", if (mrTex != null) 1 else 0)
+                if (mrTex != null) { glActiveTexture(GL_TEXTURE7); glBindTexture(GL_TEXTURE_2D, mrTex.id) }
 
                 // AO (unit 8)
-                shader.setInt("hasAoMap", if (entry.aoTexture != null) 1 else 0)
-                glActiveTexture(GL_TEXTURE8)
-                glBindTexture(GL_TEXTURE_2D, entry.aoTexture?.id ?: dummyTex2D)
-                shader.setInt("aoMap", 8)
+                val aoTex = entry.aoTexture
+                shader.setInt("hasAoMap", if (aoTex != null) 1 else 0)
+                if (aoTex != null) { glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, aoTex.id) }
 
                 // Emissive (unit 9)
-                shader.setInt("hasEmissiveMap", if (entry.emissiveTexture != null) 1 else 0)
-                glActiveTexture(GL_TEXTURE9)
-                glBindTexture(GL_TEXTURE_2D, entry.emissiveTexture?.id ?: dummyTex2D)
-                shader.setInt("emissiveMap", 9)
+                val emTex = entry.emissiveTexture
+                shader.setInt("hasEmissiveMap", if (emTex != null) 1 else 0)
+                if (emTex != null) { glActiveTexture(GL_TEXTURE9); glBindTexture(GL_TEXTURE_2D, emTex.id) }
 
                 // Emissive factor from material
                 val ef = mat?.emissiveFactor ?: org.joml.Vector3f(1f, 1f, 1f)
                 shader.setVec3("emissiveFactor", ef.x, ef.y, ef.z)
+
+                // Specular (unit 10)
+                val specTex = entry.specularTexture
+                shader.setInt("hasSpecularMap", if (specTex != null) 1 else 0)
+                if (specTex != null) { glActiveTexture(GL_TEXTURE10); glBindTexture(GL_TEXTURE_2D, specTex.id) }
+
+                // Opacity (unit 11)
+                val opTex = entry.opacityTexture
+                shader.setInt("hasOpacityMap", if (opTex != null) 1 else 0)
+                if (opTex != null) { glActiveTexture(GL_TEXTURE11); glBindTexture(GL_TEXTURE_2D, opTex.id) }
+
+                // Roughness (unit 12)
+                val roughTex = entry.roughnessTexture
+                shader.setInt("hasRoughnessMap", if (roughTex != null) 1 else 0)
+                if (roughTex != null) { glActiveTexture(GL_TEXTURE12); glBindTexture(GL_TEXTURE_2D, roughTex.id) }
+
+                // Metallic (unit 13)
+                val metTex = entry.metallicTexture
+                shader.setInt("hasMetallicMap", if (metTex != null) 1 else 0)
+                if (metTex != null) { glActiveTexture(GL_TEXTURE13); glBindTexture(GL_TEXTURE_2D, metTex.id) }
+
+                // 材质标量
+                shader.setFloat("opacityFactor", entry.opacity)
+                shader.setFloat("shininess", entry.shininess)
+                shader.setFloat("normalScale", entry.normalBumpMultiplier)
+                shader.setInt("useSpecularWorkflow", if (entry.hasSpecularSourceMaterial) 1 else 0)
 
                 // PBR scalar params (fallback when no texture)
                 shader.setFloat("metallic", mat?.metallic ?: 0.0f)
                 shader.setFloat("roughness", mat?.roughness ?: 0.5f)
                 shader.setFloat("ao", mat?.ao ?: 1.0f)
 
+                // 透明混合
+                val needsBlend = entry.opacity < 0.999f || entry.opacityTexture != null
+                if (needsBlend) {
+                    glEnable(GL_BLEND)
+                    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+                    glDepthMask(false)
+                }
+
                 if (gpuBuf.renderMode == GL_POINTS) {
                     glPointSize(cfg.pointSize)
                 }
                 gpuBuf.draw()
+
+                if (needsBlend) {
+                    glDepthMask(true)
+                    glDisable(GL_BLEND)
+                }
             }
         }
 

@@ -57,15 +57,18 @@ class ViewingAxes(size: Double) {
         draw()
     }
 
+    private val rotMatrix = org.joml.Matrix4f()
+    private val rotArray = FloatArray(16)
+
     /** 用相机旋转四元数更新坐标轴朝向。 */
     fun update(rot: Quaternionf) {
-        val rotMatrix = org.joml.Matrix4f().rotation(rot)
-        val m = FloatArray(16); rotMatrix.get(m)
+        rotMatrix.identity().rotation(rot)
+        rotMatrix.get(rotArray)
         currentTransform.setToTransform(
             Affine(
-                m[0].toDouble(), m[1].toDouble(), m[2].toDouble(), 0.0,
-                m[4].toDouble(), m[5].toDouble(), m[6].toDouble(), 0.0,
-                m[8].toDouble(), m[9].toDouble(), m[10].toDouble(), 0.0,
+                rotArray[0].toDouble(), rotArray[1].toDouble(), rotArray[2].toDouble(), 0.0,
+                rotArray[4].toDouble(), rotArray[5].toDouble(), rotArray[6].toDouble(), 0.0,
+                rotArray[8].toDouble(), rotArray[9].toDouble(), rotArray[10].toDouble(), 0.0,
             )
         )
         draw()

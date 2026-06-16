@@ -1,0 +1,10 @@
+newmtl PBRSphere
+Kd 1.0 1.0 1.0
+Pr 0.3
+Pm 0.7
+map_Kd sphere_albedo.png
+map_Pr sphere_roughness.png
+map_Pm sphere_metallic.png
+map_Ao sphere_ao.png
+map_Ke sphere_emissive.png
+map_Bump sphere_normal.png

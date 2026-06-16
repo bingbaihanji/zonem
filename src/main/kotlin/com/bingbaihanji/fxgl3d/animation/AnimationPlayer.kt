@@ -141,6 +141,7 @@ class AnimationPlayer {
                         )
                     )
                 }
+                obj.transform.markDirty()
             }
         }
     }

@@ -17,11 +17,13 @@ class WireframePass {
         glEnable(GL_POLYGON_OFFSET_LINE)
         glPolygonOffset(-1.0f, -1.0f)
         shader.setVec3("wireframeColor", 0f, 0f, 0f)
+        shader.setMat4("view", viewMatrix.toFloatArray())
+        shader.setMat4("projection", projMatrix.toFloatArray())
 
+        val modelArr = FloatArray(16)
         for (obj in objects.filter { it.visible }) {
-            shader.setMat4("model", obj.transform.getMatrix().toFloatArray())
-            shader.setMat4("view", viewMatrix.toFloatArray())
-            shader.setMat4("projection", projMatrix.toFloatArray())
+            obj.transform.getMatrix().get(modelArr)
+            shader.setMat4("model", modelArr)
             for (entry in obj.entries) {
                 val gpuBuf = entry.buffer
                 gpuBuf.draw()

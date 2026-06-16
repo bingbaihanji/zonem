@@ -46,13 +46,14 @@ class ShaderProgram private constructor(val id: Int) : Disposable {
         glUniformMatrix4fv(getUniform(name), false, value)
     }
 
-    /** 设置 vec4 数组类型 uniform（索引风格命名）。 */
+    /** 设置 vec4 数组类型 uniform（索引风格命名），复用 base location 避免逐元素字符串拼接 */
     fun setVec4Array(name: String, values: FloatArray) {
-        for (i in 0 until values.size / 4) {
-            glUniform4f(
-                getUniform(name + "[$i]"),
-                values[i * 4], values[i * 4 + 1], values[i * 4 + 2], values[i * 4 + 3]
-            )
+        val count = values.size / 4
+        if (count == 0) return
+        val baseLoc = getUniform("$name[0]")
+        for (i in 0 until count) {
+            val off = i * 4
+            glUniform4f(baseLoc + i, values[off], values[off + 1], values[off + 2], values[off + 3])
         }
     }
 

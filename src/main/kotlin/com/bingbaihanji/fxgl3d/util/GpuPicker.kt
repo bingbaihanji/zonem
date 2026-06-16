@@ -17,6 +17,8 @@ class GpuPicker {
     private var fbo = 0
     private var colorTex = 0
     private var depthRbo = 0
+    private var fbWidth = 0
+    private var fbHeight = 0
     private val shader by lazy { ShaderManager.get("picking") }
 
     @Volatile
@@ -98,9 +100,12 @@ class GpuPicker {
     fun init() { /* lazy init on first use */ }
 
     private fun ensureResources(w: Int, h: Int) {
+        if (fbo != 0 && w == fbWidth && h == fbHeight) return
         if (fbo != 0) {
             disposeResources(); // recreate to match size
         }
+        fbWidth = w
+        fbHeight = h
         fbo = glGenFramebuffers()
         colorTex = glGenTextures()
         glBindTexture(GL_TEXTURE_2D, colorTex)
@@ -122,6 +127,7 @@ class GpuPicker {
         if (fbo != 0) { glDeleteFramebuffers(fbo); fbo = 0 }
         if (colorTex != 0) { glDeleteTextures(colorTex); colorTex = 0 }
         if (depthRbo != 0) { glDeleteRenderbuffers(depthRbo); depthRbo = 0 }
+        fbWidth = 0; fbHeight = 0
     }
 
     fun dispose() = disposeResources()

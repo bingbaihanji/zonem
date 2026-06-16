@@ -19,6 +19,8 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
     private val effects = mutableListOf<PostProcessEffect>()
     var enabled: Boolean = true
     var projectionMatrix: FloatArray = FloatArray(16)
+    var viewMatrix: FloatArray = FloatArray(16)
+    private var finalOutputLinear: Boolean = true
 
     private var _msaaFBO = 0
     private var msaaColorRBO = 0
@@ -58,6 +60,7 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
     /** 依次应用所有已注册的后处理特效，使用双 FBO 乒乓传递纹理。 */
     fun apply() {
         if (!enabled || effects.isEmpty()) return
+        finalOutputLinear = true
         var srcTex = texA
         var dstFBO = fboB
         var effectCount = 0
@@ -66,6 +69,7 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
             val skip = when (effect) {
                 // SSAO needs depthTexA populated; with MSAA active only color is resolved, depth is not
                 is SSAOEffect -> !Config.render.ssaoEnabled || _msaaFBO != 0
+                is SSREffect -> !Config.render.ssrEnabled || _msaaFBO != 0
                 is BloomEffect -> !Config.render.bloomEnabled
                 is FXAAEffect -> !Config.render.fxaaEnabled
                 is ACESToneMapEffect -> !Config.render.tonemapEnabled
@@ -75,8 +79,13 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
 
             if (effect is SSAOEffect) {
                 effect.apply(srcTex, depthTexA, projectionMatrix, dstFBO, width, height)
+            } else if (effect is SSREffect) {
+                effect.apply(srcTex, depthTexA, projectionMatrix, viewMatrix, dstFBO, width, height)
             } else {
                 effect.apply(srcTex, dstFBO, width, height)
+            }
+            if (effect is ACESToneMapEffect) {
+                finalOutputLinear = false
             }
             effectCount++
             // Ping-pong: result is in dstFBO, make it the source for next effect
@@ -106,6 +115,7 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
         blitShader.use()
         blitShader.setInt("source", 0)
+        blitShader.setInt("sourceLinear", if (finalOutputLinear) 1 else 0)
         glActiveTexture(GL_TEXTURE0)
         ScreenQuad.draw()
         glBindTexture(GL_TEXTURE_2D, 0)

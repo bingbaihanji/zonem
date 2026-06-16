@@ -54,6 +54,12 @@ class ModelImporter(
         camera.updateProjection()
         camera.setDistance(size * 1.5f)
 
+        // 自动检测透明：任意材质 opacity < 1 或有 opacity 贴图
+        val hasTransparency = model.materials.any { m ->
+            m.opacity < 0.999f || m.opacityTexturePath != null
+        }
+        obj.isTransparent = hasTransparency
+
         return ModelImportResult(obj, tbRadius, size, center)
     }
 }

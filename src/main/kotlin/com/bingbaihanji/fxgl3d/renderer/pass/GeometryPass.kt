@@ -27,6 +27,11 @@ class GeometryPass(
     private val ptCols = FloatArray(32)
     private val shadowFlagVec4 = FloatArray(16)
 
+    private fun bindDummy(unit: Int) {
+        glActiveTexture(GL_TEXTURE0 + unit)
+        glBindTexture(GL_TEXTURE_2D, dummyTex2D)
+    }
+
     private fun ensureDummy() {
         if (dummyCreated) return
         dummyTex2D = glGenTextures()
@@ -51,6 +56,7 @@ class GeometryPass(
         shader.setFloat("ambientStrength", cfg.ambientStrength)
         shader.setFloat("emissiveIntensity", cfg.emissiveIntensity)
         shader.setFloat("uPointSize", cfg.pointSize)
+        shader.setInt("outputLinear", if (cfg.postProcessing) 1 else 0)
         shader.setVec3("camPos", cameraPos.x, cameraPos.y, cameraPos.z)
 
         // Fog
@@ -106,15 +112,28 @@ class GeometryPass(
         shader.setMat4("view", viewMatrix.toFloatArray())
         shader.setMat4("projection", projMatrix.toFloatArray())
 
+        // 一次性绑定 dummy 并设置 sampler uniform（后续仅在实际有纹理时覆盖绑定）
+        bindDummy(6); shader.setInt("normalMap", 6)
+        bindDummy(10); shader.setInt("specularMap", 10)
+        bindDummy(11); shader.setInt("opacityMap", 11)
+
+        val modelArr = FloatArray(16)
         for (obj in visible) {
-            shader.setMat4("model", obj.transform.getMatrix().toFloatArray())
+            obj.transform.getMatrix().get(modelArr)
+            shader.setMat4("model", modelArr)
             shader.setVec3(
                 "baseColor",
                 cfg.baseColor.red.toFloat(), cfg.baseColor.green.toFloat(), cfg.baseColor.blue.toFloat()
             )
 
+            // Select LOD level
+            if (com.bingbaihanji.fxgl3d.util.Config.render.lodEnabled && obj.entries.any { it.lodBuffers != null }) {
+                val lodLevel = com.bingbaihanji.fxgl3d.renderer.LODSelector.selectLOD(obj.transform, cameraPos, obj.boundingRadius)
+                for (entry in obj.entries) entry.activeLOD = lodLevel
+            }
+
             for (entry in obj.entries) {
-                val gpuBuf = entry.buffer;
+                val gpuBuf = entry.getActiveBuffer();
                 val texture = entry.diffuseTexture
                 if (cfg.showTexture && texture != null) {
                     shader.setInt("useTexture", 1)
@@ -124,16 +143,48 @@ class GeometryPass(
                     shader.setInt("useTexture", 0)
                 }
 
-                // Normal map
-                shader.setInt("hasNormalMap", if (entry.normalTexture != null) 1 else 0)
-                glActiveTexture(GL_TEXTURE6)
-                glBindTexture(GL_TEXTURE_2D, entry.normalTexture?.id ?: dummyTex2D)
-                shader.setInt("normalMap", 6)
+                // Normal map (unit 6)
+                val nTex = entry.normalTexture
+                shader.setInt("hasNormalMap", if (nTex != null) 1 else 0)
+                if (nTex != null) { glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, nTex.id) }
+
+                // Specular (unit 10)
+                val specTex = entry.specularTexture
+                shader.setInt("hasSpecularMap", if (specTex != null) 1 else 0)
+                if (specTex != null) { glActiveTexture(GL_TEXTURE10); glBindTexture(GL_TEXTURE_2D, specTex.id) }
+
+                // Opacity (unit 11)
+                val opTex = entry.opacityTexture
+                shader.setInt("hasOpacityMap", if (opTex != null) 1 else 0)
+                if (opTex != null) { glActiveTexture(GL_TEXTURE11); glBindTexture(GL_TEXTURE_2D, opTex.id) }
+
+                val mat = obj.model.materials.firstOrNull()
+                shader.setFloat("opacityFactor", entry.opacity)
+                shader.setFloat("shininessFactor", entry.shininess)
+                shader.setVec3("specularColor",
+                    mat?.specularColor?.x ?: 1f,
+                    mat?.specularColor?.y ?: 1f,
+                    mat?.specularColor?.z ?: 1f
+                )
+                shader.setFloat("normalScale", entry.normalBumpMultiplier)
+
+                // 透明混合
+                val needsBlend = entry.opacity < 0.999f || entry.opacityTexture != null
+                if (needsBlend) {
+                    glEnable(GL_BLEND)
+                    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+                    glDepthMask(false)
+                }
 
                 if (gpuBuf.renderMode == GL_POINTS) {
                     glPointSize(cfg.pointSize)
                 }
                 gpuBuf.draw()
+
+                if (needsBlend) {
+                    glDepthMask(true)
+                    glDisable(GL_BLEND)
+                }
             }
         }
 

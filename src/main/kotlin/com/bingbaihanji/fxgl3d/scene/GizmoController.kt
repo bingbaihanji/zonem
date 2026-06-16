@@ -32,6 +32,7 @@ class GizmoController {
         }
         val delta = dir.dot(axisVec) * 10f
         obj.transform.position.set(startPos).add(axisVec.mul(delta, Vector3f()))
+        obj.transform.markDirty()
     }
 
     fun endDrag() {

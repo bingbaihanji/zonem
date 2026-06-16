@@ -18,6 +18,8 @@ data class RenderConfig(
     val showGrid: Boolean = true,
 
     // ---- 几何渲染 ----
+    /** 硬件遮挡剔除（GL_ANY_SAMPLES_PASSED 查询，1 帧延迟） */
+    val occlusionCulling: Boolean = true,
     /** 背面剔除 */
     val cullFace: Boolean = true,
     /** 显示纹理 */
@@ -33,7 +35,7 @@ data class RenderConfig(
 
     // ---- 光照 ----
     /** 环境光强度（0=全黑, 1=全亮） */
-    val ambientStrength: Float = 0.5f,
+    val ambientStrength: Float = 0.35f,
     /** 自发光颜色 */
     val emissiveColor: Color = Color.BLACK,
     /** 自发光强度（模型自身发光倍率） */
@@ -41,9 +43,23 @@ data class RenderConfig(
 
     // ---- 渲染管线 ----
     /** 启用 PBR 渲染（关闭则使用 Phong） */
-    val usePBR: Boolean = false,
+    val usePBR: Boolean = true,
     /** 启用后处理管线（SSAO/Bloom/FXAA/Tonemap） */
     val postProcessing: Boolean = true,
+
+    // ---- SSR 屏幕空间反射 ----
+    /** 启用 SSR */
+    val ssrEnabled: Boolean = false,
+    /** SSR 最大光线步进距离（世界单位） */
+    val ssrMaxDistance: Float = 50f,
+    /** SSR 步进长度 */
+    val ssrStepSize: Float = 0.5f,
+    /** SSR 深度容差 */
+    val ssrThickness: Float = 0.5f,
+    /** SSR 最大步进次数 */
+    val ssrMaxSteps: Int = 64,
+    /** SSR 屏幕边缘淡化距离 */
+    val ssrFadeEdge: Float = 0.1f,
 
     // ---- SSAO 屏幕空间环境光遮蔽 ----
     /** 启用 SSAO（MSAA 开启时自动跳过） */
@@ -71,9 +87,15 @@ data class RenderConfig(
     /** 高度雾衰减系数 */
     val fogHeightFalloff: Float = 0.01f,
 
+    // ---- LOD 层级细节 ----
+    /** 启用 LOD（距离-based 网格简化） */
+    val lodEnabled: Boolean = false,
+    /** LOD 切换距离（乘以包围球半径） */
+    val lodDistances: FloatArray = floatArrayOf(15f, 30f, 60f),
+
     // ---- 后处理特效开关 ----
     /** 启用 Bloom 泛光 */
-    val bloomEnabled: Boolean = true,
+    val bloomEnabled: Boolean = false,
     /** 启用 FXAA 抗锯齿 */
     val fxaaEnabled: Boolean = true,
     /** 启用 ACES 色调映射 */
@@ -86,6 +108,8 @@ data class RenderConfig(
     val autoRotate: Boolean = false,
     /** 自动旋转速度 */
     val autoRotateSpeed: Float = 0.005f,
+    /** 显示测量工具 */
+    val showMeasurements: Boolean = true,
     /** 显示轨迹球（选中对象周围的参考环） */
     val showTrackball: Boolean = true,
     /** 显示性能统计叠加层 */
