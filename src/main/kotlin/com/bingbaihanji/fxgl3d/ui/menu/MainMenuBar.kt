@@ -277,14 +277,36 @@ class MainMenuBar(
         val bprItem = MenuItem("曲面重建 (Ball Pivoting)").apply {
             setOnAction { sceneManager.reconstructSurface() }
         }
-        pcMenu.items.addAll(estNormalsItem, smoothNormsItem, cleanCloudItem, sampleCloudItem, SeparatorMenuItem(), bprItem)
+        val poissonItem = MenuItem("曲面重建 (Poisson)").apply {
+            setOnAction { sceneManager.reconstructSurfacePoisson() }
+        }
+        val dbscanItem = MenuItem("DBSCAN 聚类").apply {
+            setOnAction { sceneManager.clusterSelectedCloud() }
+        }
+        val issKeypointsItem = MenuItem("ISS 关键点").apply { setOnAction { sceneManager.detectKeypoints() } }
+        val ransacPlaneItem = MenuItem("RANSAC 平面检测").apply { setOnAction { sceneManager.detectPlanes() } }
+        pcMenu.items.addAll(estNormalsItem, smoothNormsItem, cleanCloudItem, sampleCloudItem,
+            SeparatorMenuItem(), dbscanItem, issKeypointsItem, ransacPlaneItem,
+            SeparatorMenuItem(), bprItem, poissonItem)
 
         // Mesh processing
         val meshMenu = Menu("网格处理")
         val smoothLapItem = MenuItem("Laplacian 平滑").apply { setOnAction { sceneManager.processSelectedMeshSmooth("laplacian") } }
         val smoothTaubinItem = MenuItem("Taubin 平滑").apply { setOnAction { sceneManager.processSelectedMeshSmooth("taubin") } }
         val recomputeNormsItem = MenuItem("重新计算法线").apply { setOnAction { sceneManager.processSelectedMeshRecalcNormals() } }
-        meshMenu.items.addAll(smoothLapItem, smoothTaubinItem, recomputeNormsItem)
+        val qemSimplifyItem = MenuItem("QEM 简化 (50%)").apply { setOnAction { sceneManager.simplifySelectedMesh(0.5f) } }
+        val splitCompItem = MenuItem("分离连通分量").apply { setOnAction { sceneManager.splitSelectedByComponents() } }
+        val loopSubdiv1Item = MenuItem("Loop 细分 (×1)").apply { setOnAction { sceneManager.subdivideSelectedMesh(1) } }
+        val convexHullItem = MenuItem("凸包 (QuickHull)").apply { setOnAction { sceneManager.computeConvexHull() } }
+        meshMenu.items.addAll(smoothLapItem, smoothTaubinItem, recomputeNormsItem,
+            SeparatorMenuItem(), qemSimplifyItem, splitCompItem, SeparatorMenuItem(), loopSubdiv1Item, convexHullItem)
+
+        // Registration
+        val regMenu = Menu("配准")
+        val icpPlaneItem = MenuItem("Point-to-Plane ICP").apply { setOnAction { sceneManager.registerSelectedICPPlane() } }
+        val fgrItem = MenuItem("Fast Global Registration").apply { setOnAction { sceneManager.registerFastGlobal() } }
+        val poseGraphItem = MenuItem("位姿图优化").apply { setOnAction { sceneManager.optimizePoseGraph() } }
+        regMenu.items.addAll(icpPlaneItem, fgrItem, SeparatorMenuItem(), poseGraphItem)
 
         // Analysis
         val analysisMenu = Menu("分析")
@@ -298,7 +320,7 @@ class MainMenuBar(
         tools.items.addAll(
             gpuProfilerItem, SeparatorMenuItem(),
             measureDistItem, measureAngleItem, measureOffItem, clearMeasuresItem,
-            SeparatorMenuItem(), pcMenu, meshMenu, analysisMenu
+            SeparatorMenuItem(), pcMenu, meshMenu, regMenu, analysisMenu
         )
         return tools
     }

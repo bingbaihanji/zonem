@@ -8,8 +8,20 @@ import com.bingbaihanji.fxgl3d.model.Mesh
 import com.bingbaihanji.fxgl3d.model.Model
 import com.bingbaihanji.fxgl3d.model.Vertex
 import com.bingbaihanji.fxgl3d.processing.BallPivoting
+import com.bingbaihanji.fxgl3d.processing.CloudClustering
+import com.bingbaihanji.fxgl3d.processing.ConnectedComponents
+import com.bingbaihanji.fxgl3d.processing.FastGlobalRegistration
+import com.bingbaihanji.fxgl3d.processing.IcpPlane
+import com.bingbaihanji.fxgl3d.processing.IssKeypoints
 import com.bingbaihanji.fxgl3d.processing.KdTree
+import com.bingbaihanji.fxgl3d.processing.LaplacianDeformation
+import com.bingbaihanji.fxgl3d.processing.LoopSubdivision
+import com.bingbaihanji.fxgl3d.processing.MeshSimplification
 import com.bingbaihanji.fxgl3d.processing.PointCloudNormals
+import com.bingbaihanji.fxgl3d.processing.PoissonReconstruction
+import com.bingbaihanji.fxgl3d.processing.PoseGraph
+import com.bingbaihanji.fxgl3d.processing.QuickHull
+import com.bingbaihanji.fxgl3d.processing.RansacPlane
 import com.bingbaihanji.fxgl3d.renderer.Renderer
 import com.bingbaihanji.fxgl3d.scene.project.ProjectFile
 import com.bingbaihanji.fxgl3d.util.Disposable
@@ -17,6 +29,8 @@ import com.bingbaihanji.fxgl3d.util.EventBus
 import com.bingbaihanji.fxgl3d.util.GpuPicker
 import com.bingbaihanji.fxgl3d.util.RayPicker
 import javafx.application.Platform
+import org.joml.Matrix4f
+import org.joml.Quaternionf
 import org.joml.Vector3f
 import java.io.File
 import java.util.concurrent.ExecutorService
@@ -279,7 +293,7 @@ class SceneManager(
         runProcessing("采样点云中...") {
             val sampled = com.bingbaihanji.fxgl3d.processing.CloudSampling.voxelGridSample(positions, 0.05f)
             val sampledNorms = norms.take(sampled.size)
-            javafx.application.Platform.runLater { addPointCloudResult(obj, sampled, sampledNorms, "sampled") }
+            Platform.runLater { addPointCloudResult(obj, sampled, sampledNorms, "sampled") }
         }
     }
 
@@ -318,6 +332,170 @@ class SceneManager(
                 }
             } catch (e: Exception) {
                 publishStatus("BPA failed: ${e.message}")
+            }
+        }
+    }
+
+    fun reconstructSurfacePoisson() {
+        val obj = selectedObject ?: return
+        val (positions, sourceNormals) = extractPointCloud(obj)
+        if (positions.size < 10) {
+            publishStatus("Poisson: need ≥10 points")
+            return
+        }
+        val sourceDir = obj.sourceDir
+        val baseName = obj.name
+        val graph = sceneGraph
+
+        runProcessing("Poisson 重建准备中...") {
+            try {
+                publishStatus("Poisson: ${positions.size} pts, 估算法线中...")
+                val normals = if (hasValidNormals(sourceNormals)) sourceNormals
+                else PointCloudNormals.estimateNormals(positions)
+                val depth = PoissonReconstruction.suggestDepth(positions)
+                publishStatus("Poisson: octree depth=$depth, 求解中...")
+                val (verts, indices) = PoissonReconstruction.reconstruct(positions, normals, depth)
+                val triCount = indices.size / 3
+                if (triCount == 0) {
+                    publishStatus("Poisson: 0 triangles — try estimating normals first")
+                    return@runProcessing
+                }
+                Platform.runLater {
+                    val vertexList = (0 until verts.size / 3).map { i ->
+                        Vertex(position = Vector3f(verts[i * 3], verts[i * 3 + 1], verts[i * 3 + 2]))
+                    }
+                    val newMesh = Mesh(vertices = vertexList, indices = indices.toList())
+                    // Recompute per-vertex normals from face normals
+                    val allPos = vertexList.map { it.position }
+                    val recalcNorms = com.bingbaihanji.fxgl3d.processing.MeshSmoothing.recomputeNormals(
+                        allPos, indices.toList()
+                    )
+                    val finalVerts = vertexList.mapIndexed { i, v -> Vertex(position = v.position, normal = recalcNorms[i]) }
+                    val finalMesh = Mesh(vertices = finalVerts, indices = indices.toList())
+                    val model = Model(name = "${baseName}_poisson", meshes = listOf(finalMesh))
+                    val newObj = SceneObject(model).also { it.sourceDir = sourceDir; it.prepareGPUData() }
+                    graph.add(newObj)
+                    selectObject(newObj)
+                    EventBus.publish(ModelLoadedEvent(newObj))
+                    publishStatus("Poisson: $triCount triangles (depth=$depth)")
+                }
+            } catch (e: Exception) {
+                publishStatus("Poisson failed: ${e.message}")
+            }
+        }
+    }
+
+    fun simplifySelectedMesh(targetRatio: Float = 0.5f) {
+        val obj = selectedObject ?: return
+        if (obj.model.meshes.any { it.renderMode == com.bingbaihanji.fxgl3d.model.RenderMode.POINTS }) {
+            publishStatus("简化仅支持三角网格")
+            return
+        }
+        val positions = obj.model.meshes.flatMap { m -> m.vertices.map { Vector3f(it.position) } }
+        val indices = collectWorldIndices(obj)
+        if (indices.size < 6) return
+        val srcTriCount = indices.size / 3
+        runProcessing("QEM 简化中...") {
+            try {
+                val vertArr = FloatArray(positions.size * 3) { i -> positions[i / 3].let { when (i % 3) { 0 -> it.x; 1 -> it.y; else -> it.z } } }
+                val (newVerts, newIdx) = MeshSimplification.simplify(vertArr, indices.toIntArray(), targetRatio)
+                val triCount = newIdx.size / 3
+                if (triCount < 1) { publishStatus("QEM: 0 triangles"); return@runProcessing }
+                Platform.runLater {
+                    val vertList = (0 until newVerts.size / 3).map { i ->
+                        Vertex(position = Vector3f(newVerts[i * 3], newVerts[i * 3 + 1], newVerts[i * 3 + 2]))
+                    }
+                    val recalcNorms = com.bingbaihanji.fxgl3d.processing.MeshSmoothing.recomputeNormals(
+                        vertList.map { it.position }, newIdx.toList()
+                    )
+                    val finalVerts = vertList.mapIndexed { i, v -> Vertex(position = v.position, normal = recalcNorms[i]) }
+                    val mesh = Mesh(vertices = finalVerts, indices = newIdx.toList())
+                    addMeshResult(obj, mesh, "simplified_%.0f".format(targetRatio * 100))
+                    publishStatus("QEM: $srcTriCount → $triCount triangles (${"%.0f".format(targetRatio * 100)}%)")
+                }
+            } catch (e: Exception) {
+                publishStatus("QEM failed: ${e.message}")
+            }
+        }
+    }
+
+    fun splitSelectedByComponents() {
+        val obj = selectedObject ?: return
+        if (obj.model.meshes.any { it.renderMode == com.bingbaihanji.fxgl3d.model.RenderMode.POINTS }) {
+            publishStatus("连通分量仅支持三角网格")
+            return
+        }
+        val positions = obj.model.meshes.flatMap { m -> m.vertices.map { Vector3f(it.position) } }
+        val indices = collectWorldIndices(obj)
+        if (indices.size < 3) return
+        val srcDir = obj.sourceDir; val baseName = obj.name; val graph = sceneGraph
+        runProcessing("分离连通分量中...") {
+            try {
+                val vertArr = FloatArray(positions.size * 3) { i -> positions[i / 3].let { when (i % 3) { 0 -> it.x; 1 -> it.y; else -> it.z } } }
+                val components = ConnectedComponents.splitByComponents(vertArr, indices.toIntArray())
+                if (components.size <= 1) { publishStatus("连通分量: 1 component (already connected)"); return@runProcessing }
+                Platform.runLater {
+                    for (ci in components.indices) {
+                        val (cVerts, cIdx) = components[ci]
+                        val vList = (0 until cVerts.size / 3).map { i ->
+                            Vertex(position = Vector3f(cVerts[i * 3], cVerts[i * 3 + 1], cVerts[i * 3 + 2]))
+                        }
+                        val norms = com.bingbaihanji.fxgl3d.processing.MeshSmoothing.recomputeNormals(
+                            vList.map { it.position }, cIdx.toList()
+                        )
+                        val fVerts = vList.mapIndexed { i, v -> Vertex(position = v.position, normal = norms[i]) }
+                        val mesh = Mesh(vertices = fVerts, indices = cIdx.toList())
+                        val model = Model(name = "${baseName}_comp$ci", meshes = listOf(mesh))
+                        val newObj = SceneObject(model).also { it.sourceDir = srcDir; it.prepareGPUData() }
+                        graph.add(newObj)
+                        if (ci == 0) selectObject(newObj)
+                        EventBus.publish(ModelLoadedEvent(newObj))
+                    }
+                    publishStatus("连通分量: ${components.size} components")
+                }
+            } catch (e: Exception) {
+                publishStatus("连通分量失败: ${e.message}")
+            }
+        }
+    }
+
+    fun clusterSelectedCloud(eps: Float = 0.05f, minPts: Int = 10) {
+        val obj = selectedObject ?: return
+        val (positions, _) = extractPointCloud(obj)
+        if (positions.isEmpty()) return
+        val srcDir = obj.sourceDir; val baseName = obj.name; val graph = sceneGraph
+        val pointsList = positions.toList()
+        runProcessing("DBSCAN 聚类中...") {
+            try {
+                val (clusters, noise) = CloudClustering.dbscan(pointsList, eps, minPts)
+                Platform.runLater {
+                    // Noise cluster
+                    if (noise.isNotEmpty()) {
+                        val noiseVerts = noise.map { i ->
+                            Vertex(position = Vector3f(pointsList[i]), color = floatArrayOf(1f, 0f, 0f, 1f))
+                        }
+                        val noiseMesh = Mesh(vertices = noiseVerts, indices = noiseVerts.indices.toList(), renderMode = com.bingbaihanji.fxgl3d.model.RenderMode.POINTS)
+                        val noiseModel = Model(name = "${baseName}_noise", meshes = listOf(noiseMesh))
+                        val noiseObj = SceneObject(noiseModel).also { it.sourceDir = srcDir; it.prepareGPUData() }
+                        graph.add(noiseObj)
+                        EventBus.publish(ModelLoadedEvent(noiseObj))
+                    }
+                    for ((ci, cluster) in clusters.withIndex()) {
+                        val cVerts = cluster.map { i ->
+                            Vertex(position = Vector3f(pointsList[i]))
+                        }
+                        val cMesh = Mesh(vertices = cVerts, indices = cVerts.indices.toList(), renderMode = com.bingbaihanji.fxgl3d.model.RenderMode.POINTS)
+                        val cModel = Model(name = "${baseName}_cluster$ci", meshes = listOf(cMesh))
+                        val cObj = SceneObject(cModel).also { it.sourceDir = srcDir; it.prepareGPUData() }
+                        graph.add(cObj)
+                        if (ci == 0) selectObject(cObj)
+                        EventBus.publish(ModelLoadedEvent(cObj))
+                    }
+                    val noiseText = if (noise.isNotEmpty()) " + ${noise.size} noise" else ""
+                    publishStatus("DBSCAN: ${clusters.size} clusters$noiseText (eps=$eps)")
+                }
+            } catch (e: Exception) {
+                publishStatus("DBSCAN failed: ${e.message}")
             }
         }
     }
@@ -518,6 +696,208 @@ class SceneManager(
                 publishStatus("处理失败: ${e.message}")
             }
         }
+    }
+
+    // ---- Registration (Batch 2) ----
+
+    private fun findTargetObject(): SceneObject? {
+        val sel = selectedObject ?: return null
+        return sceneGraph.allObjects.filter { it !== sel && it.visible }.firstOrNull()
+    }
+
+    fun registerSelectedICPPlane() {
+        val srcObj = selectedObject ?: return
+        val tgtObj = findTargetObject() ?: run { publishStatus("ICP: need a second model as target"); return }
+        val srcPositions = srcObj.model.meshes.flatMap { m -> m.vertices.map { Vector3f(it.position) } }
+        val tgtPositions = tgtObj.model.meshes.flatMap { m -> m.vertices.map { Vector3f(it.position) } }
+        // Estimate target normals
+        val tgtNormals = PointCloudNormals.estimateNormals(tgtPositions)
+        if (srcPositions.size < 10 || tgtPositions.size < 10) {
+            publishStatus("ICP: need ≥10 points each"); return
+        }
+        runProcessing("Point-to-Plane ICP...") {
+            val result = IcpPlane.align(srcPositions, tgtPositions, tgtNormals)
+            Platform.runLater {
+                applyTransform(srcObj.transform, result.transform)
+                publishStatus("ICP-P2Plane: RMSE=%.4f in %d iter".format(result.rmse, result.iterations))
+            }
+        }
+    }
+
+    fun registerFastGlobal() {
+        val srcObj = selectedObject ?: return
+        val tgtObj = findTargetObject() ?: run { publishStatus("FGR: need a second model as target"); return }
+        val srcPositions = srcObj.model.meshes.flatMap { m -> m.vertices.map { Vector3f(it.position) } }
+        val tgtPositions = tgtObj.model.meshes.flatMap { m -> m.vertices.map { Vector3f(it.position) } }
+        if (srcPositions.size < 10 || tgtPositions.size < 10) {
+            publishStatus("FGR: need ≥10 points each"); return
+        }
+        runProcessing("Fast Global Registration...") {
+            val srcNormals = PointCloudNormals.estimateNormals(srcPositions)
+            val tgtNormals = PointCloudNormals.estimateNormals(tgtPositions)
+            // Compute voxel size from bounding box
+            val bboxSize = maxOf(
+                srcPositions.maxOf { it.x } - srcPositions.minOf { it.x },
+                srcPositions.maxOf { it.y } - srcPositions.minOf { it.y },
+                srcPositions.maxOf { it.z } - srcPositions.minOf { it.z },
+            )
+            val voxelSize = bboxSize * 0.05f
+            val result = FastGlobalRegistration.register(srcPositions, tgtPositions, srcNormals, tgtNormals, voxelSize)
+            // Refine with P2Plane ICP
+            publishStatus("FGR: refining with ICP...")
+            val refined = IcpPlane.align(srcPositions, tgtPositions, tgtNormals, kernel = null, maxIter = 30)
+            Platform.runLater {
+                applyTransform(srcObj.transform, refined.transform.mul(result.transform))
+                publishStatus("FGR+ICP: ${result.correspondences} pairs, RMSE=%.4f".format(refined.rmse))
+            }
+        }
+    }
+
+    fun optimizePoseGraph() {
+        val allObjs = sceneGraph.allObjects.filter { it.visible }
+        if (allObjs.size < 2) { publishStatus("PoseGraph: need ≥2 models"); return }
+        runProcessing("位姿图优化...") {
+            val graph = PoseGraph()
+            for ((idx, obj) in allObjs.withIndex()) {
+                graph.addNode(idx, Matrix4f(obj.transform.getMatrix()))
+            }
+            // Add edges between consecutive objects using ICP
+            for (i in 0 until allObjs.size - 1) {
+                val srcPos = allObjs[i].model.meshes.flatMap { m -> m.vertices.map { Vector3f(it.position) } }
+                val tgtPos = allObjs[i + 1].model.meshes.flatMap { m -> m.vertices.map { Vector3f(it.position) } }
+                if (srcPos.size < 6 || tgtPos.size < 6) continue
+                val tgtNorms = PointCloudNormals.estimateNormals(tgtPos)
+                val result = IcpPlane.align(srcPos, tgtPos, tgtNorms, maxIter = 40)
+                graph.addEdge(i, i + 1, result.transform, 1f / maxOf(result.rmse, 1e-4f))
+            }
+            val optimized = graph.optimize()
+            Platform.runLater {
+                for ((idx, obj) in allObjs.withIndex()) {
+                    optimized[idx]?.let { setTransformFromMatrix(obj.transform, it) }
+                }
+                publishStatus("PoseGraph: optimized ${allObjs.size} poses")
+            }
+        }
+    }
+
+    // ---- Mesh operations (Batch 3) ----
+
+    fun subdivideSelectedMesh(iterations: Int = 1) {
+        val obj = selectedObject ?: return
+        if (obj.model.meshes.any { it.renderMode == com.bingbaihanji.fxgl3d.model.RenderMode.POINTS }) {
+            publishStatus("细分仅支持三角网格"); return
+        }
+        val positions = obj.model.meshes.flatMap { m -> m.vertices.map { Vector3f(it.position) } }
+        val indices = collectWorldIndices(obj)
+        if (indices.size < 3) return
+        runProcessing("Loop 细分中...") {
+            val vertArr = FloatArray(positions.size * 3) { i -> positions[i / 3].let { when (i % 3) { 0 -> it.x; 1 -> it.y; else -> it.z } } }
+            val (newVerts, newIdx) = LoopSubdivision.subdivide(vertArr, indices.toIntArray(), iterations)
+            val triCount = newIdx.size / 3
+            Platform.runLater {
+                val vList = (0 until newVerts.size / 3).map { i ->
+                    com.bingbaihanji.fxgl3d.model.Vertex(position = Vector3f(newVerts[i * 3], newVerts[i * 3 + 1], newVerts[i * 3 + 2]))
+                }
+                val norms = com.bingbaihanji.fxgl3d.processing.MeshSmoothing.recomputeNormals(
+                    vList.map { it.position }, newIdx.toList()
+                )
+                val fVerts = vList.mapIndexed { i, v -> com.bingbaihanji.fxgl3d.model.Vertex(position = v.position, normal = norms[i]) }
+                val mesh = com.bingbaihanji.fxgl3d.model.Mesh(vertices = fVerts, indices = newIdx.toList())
+                addMeshResult(obj, mesh, "subdiv${iterations}")
+                publishStatus("Loop: $triCount triangles")
+            }
+        }
+    }
+
+    fun computeConvexHull() {
+        val obj = selectedObject ?: return
+        val positions = obj.model.meshes.flatMap { m -> m.vertices.map { Vector3f(it.position) } }
+        if (positions.size < 4) { publishStatus("凸包: need ≥4 points"); return }
+        runProcessing("QuickHull 中...") {
+            val (verts, indices) = QuickHull.convexHull(positions)
+            val triCount = indices.size / 3
+            Platform.runLater {
+                val vList = (0 until verts.size / 3).map { i ->
+                    com.bingbaihanji.fxgl3d.model.Vertex(position = Vector3f(verts[i * 3], verts[i * 3 + 1], verts[i * 3 + 2]))
+                }
+                val norms = com.bingbaihanji.fxgl3d.processing.MeshSmoothing.recomputeNormals(
+                    vList.map { it.position }, indices.toList()
+                )
+                val fVerts = vList.mapIndexed { i, v -> com.bingbaihanji.fxgl3d.model.Vertex(position = v.position, normal = norms[i]) }
+                val mesh = com.bingbaihanji.fxgl3d.model.Mesh(vertices = fVerts, indices = indices.toList())
+                addMeshResult(obj, mesh, "convex_hull")
+                publishStatus("凸包: $triCount triangles")
+            }
+        }
+    }
+
+    fun detectKeypoints() {
+        val obj = selectedObject ?: return
+        val (positions, _) = extractPointCloud(obj)
+        if (positions.size < 10) return
+        runProcessing("ISS 关键点检测...") {
+            val bboxSize = maxOf(
+                positions.maxOf { it.x } - positions.minOf { it.x },
+                positions.maxOf { it.y } - positions.minOf { it.y },
+                positions.maxOf { it.z } - positions.minOf { it.z },
+            )
+            val salientR = bboxSize * 0.05f
+            val nonMaxR = bboxSize * 0.08f
+            val keypoints = IssKeypoints.detect(positions, salientR, nonMaxR)
+            Platform.runLater {
+                val kpVerts = keypoints.map { i ->
+                    com.bingbaihanji.fxgl3d.model.Vertex(position = Vector3f(positions[i]), color = floatArrayOf(0f, 1f, 0f, 1f))
+                }
+                val kpMesh = com.bingbaihanji.fxgl3d.model.Mesh(
+                    vertices = kpVerts, indices = kpVerts.indices.toList(),
+                    renderMode = com.bingbaihanji.fxgl3d.model.RenderMode.POINTS
+                )
+                val model = com.bingbaihanji.fxgl3d.model.Model(name = "${obj.name}_keypoints", meshes = listOf(kpMesh))
+                val newObj = SceneObject(model).also { it.sourceDir = obj.sourceDir; it.prepareGPUData() }
+                sceneGraph.add(newObj)
+                selectObject(newObj)
+                EventBus.publish(ModelLoadedEvent(newObj))
+                publishStatus("ISS: ${keypoints.size} keypoints")
+            }
+        }
+    }
+
+    fun detectPlanes() {
+        val obj = selectedObject ?: return
+        val (positions, _) = extractPointCloud(obj)
+        if (positions.size < 20) return
+        runProcessing("RANSAC 平面检测...") {
+            val planes = RansacPlane.detectPlanes(positions)
+            Platform.runLater {
+                for ((pi, plane) in planes.withIndex()) {
+                    val inlierVerts = plane.inliers.map { i ->
+                        com.bingbaihanji.fxgl3d.model.Vertex(position = Vector3f(positions[i]))
+                    }
+                    val inlierMesh = com.bingbaihanji.fxgl3d.model.Mesh(
+                        vertices = inlierVerts, indices = inlierVerts.indices.toList(),
+                        renderMode = com.bingbaihanji.fxgl3d.model.RenderMode.POINTS
+                    )
+                    val model = com.bingbaihanji.fxgl3d.model.Model(name = "${obj.name}_plane$pi", meshes = listOf(inlierMesh))
+                    val newObj = SceneObject(model).also { it.sourceDir = obj.sourceDir; it.prepareGPUData() }
+                    sceneGraph.add(newObj)
+                    if (pi == 0) selectObject(newObj)
+                    EventBus.publish(ModelLoadedEvent(newObj))
+                }
+                publishStatus("RANSAC: ${planes.size} planes detected")
+            }
+        }
+    }
+
+    private fun applyTransform(t: com.bingbaihanji.fxgl3d.model.Transform, delta: Matrix4f) {
+        val newMat = Matrix4f(delta).mul(t.getMatrix())
+        setTransformFromMatrix(t, newMat)
+    }
+
+    private fun setTransformFromMatrix(t: com.bingbaihanji.fxgl3d.model.Transform, m: Matrix4f) {
+        t.position.set(m.getTranslation(Vector3f()))
+        t.rotation.set(m.getUnnormalizedRotation(Quaternionf()))
+        t.scale.set(m.getScale(Vector3f()))
+        t.markDirty()
     }
 
     private fun publishStatus(text: String) {
