@@ -58,17 +58,18 @@ class TextureCanvas {
     init {
         val tg = ToggleGroup()
         val btnRGB = makeChannelBtn("RGB", Channel.RGB, tg, selected = true)
-        val btnR   = makeChannelBtn("R", Channel.R, tg)
-        val btnG   = makeChannelBtn("G", Channel.G, tg)
-        val btnB   = makeChannelBtn("B", Channel.B, tg)
-        val btnA   = makeChannelBtn("A", Channel.A, tg)
+        val btnR = makeChannelBtn("R", Channel.R, tg)
+        val btnG = makeChannelBtn("G", Channel.G, tg)
+        val btnB = makeChannelBtn("B", Channel.B, tg)
+        val btnA = makeChannelBtn("A", Channel.A, tg)
 
-        val btnFit  = Button("Fit").apply  { setOnAction { zoomFit() } }
+        val btnFit = Button("Fit").apply { setOnAction { zoomFit() } }
         val btnReal = Button("100%").apply { setOnAction { setZoom(1.0) } }
-        val btnPlus = Button("+").apply    { setOnAction { setZoom(zoom * 1.25) } }
-        val btnMinus= Button("-").apply    { setOnAction { setZoom(zoom / 1.25) } }
+        val btnPlus = Button("+").apply { setOnAction { setZoom(zoom * 1.25) } }
+        val btnMinus = Button("-").apply { setOnAction { setZoom(zoom / 1.25) } }
 
-        toolbar = HBox(6.0,
+        toolbar = HBox(
+            6.0,
             Label("通道:").apply { style = "-fx-text-fill: #ddd; -fx-padding: 0 4 0 8;" },
             btnRGB, btnR, btnG, btnB, btnA,
             Label("|").apply { style = "-fx-text-fill: #555; -fx-padding: 0 8;" },
@@ -107,7 +108,12 @@ class TextureCanvas {
         }
     }
 
-    private fun makeChannelBtn(label: String, channel: Channel, tg: ToggleGroup, selected: Boolean = false): ToggleButton {
+    private fun makeChannelBtn(
+        label: String,
+        channel: Channel,
+        tg: ToggleGroup,
+        selected: Boolean = false
+    ): ToggleButton {
         return ToggleButton(label).apply {
             toggleGroup = tg
             isSelected = selected

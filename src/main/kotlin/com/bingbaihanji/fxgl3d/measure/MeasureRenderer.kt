@@ -13,7 +13,8 @@ import org.lwjgl.opengl.GL30.*
 object MeasureRenderer {
 
     private val shader by lazy { ShaderManager.get("overlay_simple") }
-    private var vao = 0; private var vbo = 0
+    private var vao = 0;
+    private var vbo = 0
     private var inited = false
 
     fun render(
@@ -37,7 +38,9 @@ object MeasureRenderer {
 
         // 已确认测量
         for (m in measurements) {
-            val r = m.color[0]; val g = m.color[1]; val b = m.color[2]
+            val r = m.color[0];
+            val g = m.color[1];
+            val b = m.color[2]
             // 线段
             for (i in 0 until m.points.size - 1) {
                 lineVerts.addAll(m.points[i].toFloats(r, g, b))
@@ -111,5 +114,9 @@ object MeasureRenderer {
         glBindVertexArray(0)
     }
 
-    fun dispose() { if (vao != 0) { glDeleteVertexArrays(vao); glDeleteBuffers(vbo); vao = 0; vbo = 0; inited = false } }
+    fun dispose() {
+        if (vao != 0) {
+            glDeleteVertexArrays(vao); glDeleteBuffers(vbo); vao = 0; vbo = 0; inited = false
+        }
+    }
 }

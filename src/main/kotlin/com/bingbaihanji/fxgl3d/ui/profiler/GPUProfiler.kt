@@ -5,19 +5,11 @@ import javafx.animation.AnimationTimer
 import javafx.geometry.Insets
 import javafx.geometry.Pos
 import javafx.scene.Scene
-import javafx.scene.chart.AreaChart
-import javafx.scene.chart.BarChart
-import javafx.scene.chart.CategoryAxis
-import javafx.scene.chart.NumberAxis
-import javafx.scene.chart.XYChart
+import javafx.scene.chart.*
 import javafx.scene.control.Label
-import javafx.scene.layout.BorderPane
-import javafx.scene.layout.GridPane
-import javafx.scene.layout.HBox
-import javafx.scene.layout.Priority
-import javafx.scene.layout.VBox
+import javafx.scene.layout.*
 import javafx.stage.Stage
-import java.util.ArrayDeque
+import java.util.*
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.math.max
 
@@ -58,6 +50,7 @@ class GPUProfiler private constructor() {
     private val healthValue = metricValue("No data")
 
     private val subscriber: (GpuStatsEvent) -> Unit = { dataQueue.add(it) }
+    private var subscription: EventBus.Subscription? = null
     private val timer = object : AnimationTimer() {
         override fun handle(now: Long) {
             drainQueue()
@@ -124,11 +117,12 @@ class GPUProfiler private constructor() {
         }
         stage.setOnCloseRequest {
             timer.stop()
-            EventBus.unsubscribe(subscriber)
+            subscription?.close()
+            subscription = null
             instance = null
         }
 
-        EventBus.subscribe(subscriber)
+        subscription = EventBus.subscribe(subscriber)
         timer.start()
         stage.show()
     }
@@ -232,7 +226,8 @@ class GPUProfiler private constructor() {
 
     private fun updateMetricCards(e: GpuStatsEvent) {
         val frameTimes = history.map { it.frameTimeMs.toDouble() }.sorted()
-        val p95 = if (frameTimes.isEmpty()) 0.0 else frameTimes[(frameTimes.size * 95 / 100).coerceAtMost(frameTimes.lastIndex)]
+        val p95 =
+            if (frameTimes.isEmpty()) 0.0 else frameTimes[(frameTimes.size * 95 / 100).coerceAtMost(frameTimes.lastIndex)]
         val avgFrame = if (history.isEmpty()) e.frameTimeMs.toDouble() else history.map { it.frameTimeMs }.average()
 
         fpsValue.text = "%.0f".format(e.fps)

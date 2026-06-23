@@ -24,12 +24,14 @@ object FpfhFeature {
         // Step 1: compute SPFH
         val spfh = Array(points.size) { FloatArray(DIM) }
         for (i in points.indices) {
-            val p = points[i]; val np = normals[i]
+            val p = points[i];
+            val np = normals[i]
             val nbrs = kd.kNearest(p, minOf(kNeighbors + 1, points.size))
             for (pair in nbrs) {
                 val nbrIdx = pair.first
                 if (nbrIdx == i) continue
-                val q = points[nbrIdx]; val nq = normals[nbrIdx]
+                val q = points[nbrIdx];
+                val nq = normals[nbrIdx]
                 val (alpha, phi, theta) = computeAngles(p, np, q, nq)
                 spfh[i][binIndex(0, alpha, -1f, 1f)]++
                 spfh[i][binIndex(1, phi, -1f, 1f)]++
@@ -41,7 +43,8 @@ object FpfhFeature {
         // Step 2: FPFH = SPFH(p) + Σ (1/d_k * SPFH(q_k))
         val fpfh = Array(points.size) { FloatArray(DIM) }
         for (i in points.indices) {
-            val p = points[i]; val nbrs = kd.kNearest(p, minOf(kNeighbors + 1, points.size))
+            val p = points[i];
+            val nbrs = kd.kNearest(p, minOf(kNeighbors + 1, points.size))
             spfh[i].copyInto(fpfh[i])
             var wSum = 0f
             for (pair in nbrs) {
@@ -89,11 +92,15 @@ object FpfhFeature {
 
     private fun normalize(hist: FloatArray) {
         var sum = 0f; for (v in hist) sum += v
-        if (sum > 1e-10f) { val inv = 1f / sum; for (i in hist.indices) hist[i] *= inv }
+        if (sum > 1e-10f) {
+            val inv = 1f / sum; for (i in hist.indices) hist[i] *= inv
+        }
     }
 
     fun distance(a: FloatArray, b: FloatArray): Float {
-        var d = 0f; for (i in a.indices) { val diff = a[i] - b[i]; d += diff * diff }
+        var d = 0f; for (i in a.indices) {
+            val diff = a[i] - b[i]; d += diff * diff
+        }
         return sqrt(d)
     }
 }

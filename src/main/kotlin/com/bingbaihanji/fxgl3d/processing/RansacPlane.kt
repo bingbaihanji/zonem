@@ -31,13 +31,17 @@ object RansacPlane {
         val planes = ArrayList<PlaneModel>()
 
         while (remainingCount >= minPoints && (maxPlanes == 0 || planes.size < maxPlanes)) {
-            val model = findBestPlane(points, remaining, remainingCount, distanceThreshold,
-                minOf(maxIterations, remainingCount * 2), minPoints)
+            val model = findBestPlane(
+                points, remaining, remainingCount, distanceThreshold,
+                minOf(maxIterations, remainingCount * 2), minPoints
+            )
             if (model == null || model.inliers.size < minPoints) break
 
             planes.add(model)
             for (idx in model.inliers) {
-                if (remaining[idx]) { remaining[idx] = false; remainingCount-- }
+                if (remaining[idx]) {
+                    remaining[idx] = false; remainingCount--
+                }
             }
         }
 
@@ -62,13 +66,21 @@ object RansacPlane {
         for (iter in 0 until maxIter) {
             // Random 3 points
             val i1 = activeIdx[Random.nextInt(activeIdx.size)]
-            var i2: Int; var i3: Int
-            do { i2 = activeIdx[Random.nextInt(activeIdx.size)] } while (i2 == i1)
-            do { i3 = activeIdx[Random.nextInt(activeIdx.size)] } while (i3 == i1 || i3 == i2)
+            var i2: Int;
+            var i3: Int
+            do {
+                i2 = activeIdx[Random.nextInt(activeIdx.size)]
+            } while (i2 == i1)
+            do {
+                i3 = activeIdx[Random.nextInt(activeIdx.size)]
+            } while (i3 == i1 || i3 == i2)
 
-            val p1 = points[i1]; val p2 = points[i2]; val p3 = points[i3]
+            val p1 = points[i1];
+            val p2 = points[i2];
+            val p3 = points[i3]
 
-            val v12 = Vector3f(p2).sub(p1); val v13 = Vector3f(p3).sub(p1)
+            val v12 = Vector3f(p2).sub(p1);
+            val v13 = Vector3f(p3).sub(p1)
             val cross = Vector3f(v12).cross(v13)
             if (cross.length() < 1e-10f) continue
             val normal = cross.normalize()
@@ -91,11 +103,17 @@ object RansacPlane {
                 val cy = inliers.map { points[it].y }.average().toFloat()
                 val cz = inliers.map { points[it].z }.average().toFloat()
 
-                var cov00 = 0f; var cov01 = 0f; var cov02 = 0f
-                var cov11 = 0f; var cov12 = 0f; var cov22 = 0f
+                var cov00 = 0f;
+                var cov01 = 0f;
+                var cov02 = 0f
+                var cov11 = 0f;
+                var cov12 = 0f;
+                var cov22 = 0f
                 for (idx in inliers) {
                     val p = points[idx]
-                    val dx = p.x - cx; val dy = p.y - cy; val dz = p.z - cz
+                    val dx = p.x - cx;
+                    val dy = p.y - cy;
+                    val dz = p.z - cz
                     cov00 += dx * dx; cov01 += dx * dy; cov02 += dx * dz
                     cov11 += dy * dy; cov12 += dy * dz; cov22 += dz * dz
                 }
@@ -125,7 +143,9 @@ object RansacPlane {
         val s = trace * 3f
 
         // Build shifted matrix C - s*I (make smallest eigenvalue dominant)
-        val s00 = c00 - s; val s11 = c11 - s; val s22 = c22 - s
+        val s00 = c00 - s;
+        val s11 = c11 - s;
+        val s22 = c22 - s
 
         // Inverse power iteration
         var v = Vector3f(1f, 0f, 0f)
@@ -134,9 +154,12 @@ object RansacPlane {
             val det = s00 * (s11 * s22 - c12 * c12) - c01 * (c01 * s22 - c12 * c02) + c02 * (c01 * c12 - s11 * c02)
             if (abs(det) < 1e-12f) break
             val invDet = 1f / det
-            val wx = (v.x * (s11 * s22 - c12 * c12) + v.y * (c02 * c12 - c01 * s22) + v.z * (c01 * c12 - c02 * s11)) * invDet
-            val wy = (v.x * (c02 * c12 - c01 * s22) + v.y * (s00 * s22 - c02 * c02) + v.z * (c01 * c02 - s00 * c12)) * invDet
-            val wz = (v.x * (c01 * c12 - c02 * s11) + v.y * (c01 * c02 - s00 * c12) + v.z * (s00 * s11 - c01 * c01)) * invDet
+            val wx =
+                (v.x * (s11 * s22 - c12 * c12) + v.y * (c02 * c12 - c01 * s22) + v.z * (c01 * c12 - c02 * s11)) * invDet
+            val wy =
+                (v.x * (c02 * c12 - c01 * s22) + v.y * (s00 * s22 - c02 * c02) + v.z * (c01 * c02 - s00 * c12)) * invDet
+            val wz =
+                (v.x * (c01 * c12 - c02 * s11) + v.y * (c01 * c02 - s00 * c12) + v.z * (s00 * s11 - c01 * c01)) * invDet
             val w = Vector3f(wx, wy, wz)
             val len = w.length()
             if (len < 1e-10f) break

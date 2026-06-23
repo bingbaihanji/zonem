@@ -225,28 +225,29 @@ class PlyLoader : ModelLoader {
         val vertEl = header.elements.find { it.name == "vertex" }
         val faceEl = header.elements.find { it.name == "face" }
 
-        val channel = FileChannel.open(file.toPath(), StandardOpenOption.READ)
-        val buffer = channel.map(
-            FileChannel.MapMode.READ_ONLY,
-            header.headerEndOffset,
-            file.length() - header.headerEndOffset,
-        )
-        buffer.order(order)
+        FileChannel.open(file.toPath(), StandardOpenOption.READ).use { channel ->
+            val buffer = channel.map(
+                FileChannel.MapMode.READ_ONLY,
+                header.headerEndOffset,
+                file.length() - header.headerEndOffset,
+            )
+            buffer.order(order)
 
-        val vertices = if (vertEl != null) parseBinaryVertices(buffer, vertEl) else emptyList()
-        val (meshVertices, meshIndices) = if (faceEl != null) {
-            parseBinaryFaces(buffer, faceEl, vertices)
-        } else {
-            vertices to vertices.indices.toList()
+            val vertices = if (vertEl != null) parseBinaryVertices(buffer, vertEl) else emptyList()
+            val (meshVertices, meshIndices) = if (faceEl != null) {
+                parseBinaryFaces(buffer, faceEl, vertices)
+            } else {
+                vertices to vertices.indices.toList()
+            }
+
+            val renderMode = if (faceEl != null) RenderMode.TRIANGLES else RenderMode.POINTS
+            val mesh = Mesh(vertices = meshVertices, indices = meshIndices, renderMode = renderMode)
+            return Model(
+                name = file.nameWithoutExtension,
+                meshes = listOf(mesh),
+                boundingBox = Model.computeAABB(listOf(mesh)),
+            )
         }
-
-        val renderMode = if (faceEl != null) RenderMode.TRIANGLES else RenderMode.POINTS
-        val mesh = Mesh(vertices = meshVertices, indices = meshIndices, renderMode = renderMode)
-        return Model(
-            name = file.nameWithoutExtension,
-            meshes = listOf(mesh),
-            boundingBox = Model.computeAABB(listOf(mesh)),
-        )
     }
 
     private fun parseBinaryVertices(buffer: ByteBuffer, element: PlyElement): List<Vertex> {

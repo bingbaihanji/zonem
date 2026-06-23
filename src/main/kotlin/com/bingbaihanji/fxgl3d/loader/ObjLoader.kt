@@ -108,8 +108,9 @@ class ObjLoader : ModelLoader {
         var inToken = false
         for (c in s) {
             val ws = c == ' ' || c == '\t'
-            if (!ws && !inToken) { count++; inToken = true }
-            else if (ws) inToken = false
+            if (!ws && !inToken) {
+                count++; inToken = true
+            } else if (ws) inToken = false
         }
         return count
     }

@@ -35,11 +35,11 @@ data class RenderConfig(
 
     // ---- 光照 ----
     /** 环境光强度（0=全黑, 1=全亮） */
-    val ambientStrength: Float = 0.35f,
+    val ambientStrength: Float = 0.65f,
     /** 自发光颜色 */
     val emissiveColor: Color = Color.BLACK,
     /** 自发光强度（模型自身发光倍率） */
-    val emissiveIntensity: Float = 0.05f,
+    val emissiveIntensity: Float = 0.25f,
 
     // ---- 渲染管线 ----
     /** 启用 PBR 渲染（关闭则使用 Phong） */
@@ -63,7 +63,7 @@ data class RenderConfig(
 
     // ---- SSAO 屏幕空间环境光遮蔽 ----
     /** 启用 SSAO（MSAA 开启时自动跳过） */
-    val ssaoEnabled: Boolean = true,
+    val ssaoEnabled: Boolean = false,
     /** SSAO 采样数（越高越平滑但越慢） */
     val ssaoSamples: Int = 16,
     /** SSAO 采样半径（世界空间单位） */

@@ -10,7 +10,9 @@ object ConnectedComponents {
 
         val edgeToFaces = HashMap<Long, MutableList<Int>>()
         for (fi in 0 until triCount) {
-            val a = indices[fi * 3]; val b = indices[fi * 3 + 1]; val c = indices[fi * 3 + 2]
+            val a = indices[fi * 3];
+            val b = indices[fi * 3 + 1];
+            val c = indices[fi * 3 + 2]
             edgeToFaces.getOrPut(edgeKey(a, b)) { ArrayList(2) }.add(fi)
             edgeToFaces.getOrPut(edgeKey(b, c)) { ArrayList(2) }.add(fi)
             edgeToFaces.getOrPut(edgeKey(c, a)) { ArrayList(2) }.add(fi)
@@ -28,16 +30,21 @@ object ConnectedComponents {
             while (queue.isNotEmpty()) {
                 val fi = queue.removeFirst()
                 compTriangles.add(fi)
-                val a = indices[fi * 3]; val b = indices[fi * 3 + 1]; val c = indices[fi * 3 + 2]
+                val a = indices[fi * 3];
+                val b = indices[fi * 3 + 1];
+                val c = indices[fi * 3 + 2]
                 for (key in arrayOf(edgeKey(a, b), edgeKey(b, c), edgeKey(c, a))) {
                     for (nbr in edgeToFaces[key] ?: continue) {
-                        if (!visited[nbr]) { visited[nbr] = true; queue.add(nbr) }
+                        if (!visited[nbr]) {
+                            visited[nbr] = true; queue.add(nbr)
+                        }
                     }
                 }
             }
 
             val oldToNew = HashMap<Int, Int>()
-            val newVerts = ArrayList<Float>(); val newIdx = ArrayList<Int>()
+            val newVerts = ArrayList<Float>();
+            val newIdx = ArrayList<Int>()
             for (fi in compTriangles) {
                 for (k in 0..2) {
                     val oldIdx = indices[fi * 3 + k]

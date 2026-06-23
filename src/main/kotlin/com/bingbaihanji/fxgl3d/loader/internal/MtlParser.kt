@@ -42,41 +42,54 @@ object MtlParser {
                         "ks" -> builder?.specularColor = parseVec3(args)
                         "ke" -> builder?.emissiveFactor = parseVec3(args)
                         "ns" -> builder?.shininess = args.getOrNull(0)?.toFloatOrNull() ?: 32f
-                        "d"  -> builder?.opacity = args.getOrNull(0)?.toFloatOrNull() ?: 1f
+                        "d" -> builder?.opacity = args.getOrNull(0)?.toFloatOrNull() ?: 1f
                         "tr" -> builder?.opacity = 1f - (args.getOrNull(0)?.toFloatOrNull() ?: 0f)
-                        "ni" -> { /* 折射率，记录但不使用 */ }
+                        "ni" -> { /* 折射率，记录但不使用 */
+                        }
+
                         "illum" -> builder?.illumModel = args.getOrNull(0)?.toIntOrNull() ?: 2
 
                         // PBR 扩展（标量）
                         "pr" -> builder?.roughness = args.getOrNull(0)?.toFloatOrNull() ?: 0.5f
                         "pm" -> builder?.metallic = args.getOrNull(0)?.toFloatOrNull() ?: 0.0f
-                        "ps" -> { /* sheen，记录但不使用 */ }
-                        "pc", "pcr" -> { /* clearcoat，记录但不使用 */ }
-                        "aniso", "anisor" -> { /* 各向异性 */ }
+                        "ps" -> { /* sheen，记录但不使用 */
+                        }
+
+                        "pc", "pcr" -> { /* clearcoat，记录但不使用 */
+                        }
+
+                        "aniso", "anisor" -> { /* 各向异性 */
+                        }
 
                         // 贴图
                         "map_kd" -> builder?.diffuseTexturePath = resolveTex(mtlDir, args)
-                        "map_ka" -> { /* 环境光贴图：少用，跳过 */ }
+                        "map_ka" -> { /* 环境光贴图：少用，跳过 */
+                        }
+
                         "map_ks" -> builder?.specularTexturePath = resolveTex(mtlDir, args)
                         "map_ns" -> builder?.shininessTexturePath = resolveTex(mtlDir, args)
                         "map_ke" -> builder?.emissiveTexturePath = resolveTex(mtlDir, args)
-                        "map_d"  -> builder?.opacityTexturePath = resolveTex(mtlDir, args)
+                        "map_d" -> builder?.opacityTexturePath = resolveTex(mtlDir, args)
                         "map_bump", "bump", "norm" -> {
                             builder?.normalTexturePath = resolveTex(mtlDir, args)
                             builder?.normalBumpMultiplier = MtlTokenizer.extractBumpMultiplier(args)
                         }
+
                         "map_kn" -> {
                             if (builder?.normalTexturePath == null) {
                                 builder?.normalTexturePath = resolveTex(mtlDir, args)
                             }
                         }
+
                         "map_pr" -> builder?.roughnessTexturePath = resolveTex(mtlDir, args)
                         "map_pm" -> builder?.metallicTexturePath = resolveTex(mtlDir, args)
                         "map_ao", "map_ambient_occlusion" -> builder?.aoTexturePath = resolveTex(mtlDir, args)
                         "disp" -> builder?.displacementTexturePath = resolveTex(mtlDir, args)
-                        "decal", "refl" -> { /* 反射/贴花，记录但不渲染 */ }
+                        "decal", "refl" -> { /* 反射/贴花，记录但不渲染 */
+                        }
 
-                        else -> { /* 未知关键字静默忽略 */ }
+                        else -> { /* 未知关键字静默忽略 */
+                        }
                     }
                 }
             }

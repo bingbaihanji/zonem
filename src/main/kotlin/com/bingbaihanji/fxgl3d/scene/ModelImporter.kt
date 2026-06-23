@@ -47,8 +47,8 @@ class ModelImporter(
         camera.minDistance = size * 0.05f
         camera.maxDistance = size * 20f
         if (!camera.clipPlanesLocked) {
-            camera.nearPlane = size * 0.5f.coerceAtLeast(0.01f)
-            camera.farPlane = size * 100f.coerceAtMost(10000f)
+            camera.nearPlane = (size * 0.5f).coerceAtLeast(0.01f)
+            camera.farPlane = (size * 100f).coerceAtMost(10000f)
         }
         camera.orthographic = false
         camera.updateProjection()

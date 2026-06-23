@@ -13,18 +13,21 @@ data class ProjectData(
     var objects: List<ObjectData> = emptyList(),
 )
 
-/** 相机数据：目标点坐标和距离 */
+/** 相机数据：目标点坐标、距离和旋转 */
 data class CameraData(
     var targetX: Float = 0f, var targetY: Float = 0f, var targetZ: Float = 0f,
     var distance: Float = 5f,
+    var quatX: Float = 0f, var quatY: Float = 0f, var quatZ: Float = 0f, var quatW: Float = 1f,
 )
 
-/** 对象数据：路径、名称、可见性和变换信息 */
+/** 对象数据：路径、名称、可见性和完整变换信息 */
 data class ObjectData(
+    var id: String = "",
     var name: String = "",
     var path: String = "",
     var visible: Boolean = true,
     var posX: Float = 0f, var posY: Float = 0f, var posZ: Float = 0f,
+    var quatX: Float = 0f, var quatY: Float = 0f, var quatZ: Float = 0f, var quatW: Float = 1f,
     var scaleX: Float = 1f, var scaleY: Float = 1f, var scaleZ: Float = 1f,
 )
 
@@ -35,20 +38,27 @@ object ProjectFile {
     fun save(path: String, camera: ArcballCamera, objects: List<SceneObject>) {
         val target = camera.getTarget()
         val dist = camera.getPosition().distance(target)
+        val q = camera.getRotationQuat()
         val data = ProjectData(
             version = 1,
             camera = CameraData(
                 targetX = target.x, targetY = target.y, targetZ = target.z,
                 distance = dist,
+                quatX = q.x, quatY = q.y, quatZ = q.z, quatW = q.w,
             ),
             objects = objects.map { obj ->
                 ObjectData(
+                    id = obj.persistentId,
                     name = obj.name,
-                    path = "",
+                    path = obj.sourcePath ?: obj.sourceDir ?: "",
                     visible = obj.visible,
                     posX = obj.transform.position.x,
                     posY = obj.transform.position.y,
                     posZ = obj.transform.position.z,
+                    quatX = obj.transform.rotation.x,
+                    quatY = obj.transform.rotation.y,
+                    quatZ = obj.transform.rotation.z,
+                    quatW = obj.transform.rotation.w,
                     scaleX = obj.transform.scale.x,
                     scaleY = obj.transform.scale.y,
                     scaleZ = obj.transform.scale.z,

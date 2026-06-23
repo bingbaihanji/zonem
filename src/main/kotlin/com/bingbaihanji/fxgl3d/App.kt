@@ -2,6 +2,7 @@ package com.bingbaihanji.fxgl3d
 
 import com.bingbaihanji.fxgl3d.loader.LoaderRegistry
 import com.bingbaihanji.fxgl3d.ui.MainWindow
+import com.bingbaihanji.windows.jfx.FxWindowFactory
 import javafx.application.Application
 import javafx.scene.Scene
 import javafx.stage.Stage
@@ -9,14 +10,20 @@ import javafx.stage.Stage
 /** 应用程序入口，启动 JavaFX 窗口并初始化主界面。 */
 class App : Application() {
     override fun start(stage: Stage) {
+        FxWindowFactory.register()
+
         stage.title = "FXGL3D 模型查看器"
         stage.width = 1280.0
         stage.height = 800.0
+        stage.minWidth = 800.0
+        stage.minHeight = 500.0
+        stage.icons.add(javafx.scene.image.Image(javaClass.getResourceAsStream("/icon/logo.png")))
 
         val registry = LoaderRegistry.createWithDefaults()
         val mainWindow = MainWindow(stage, registry)
         val root = mainWindow.build()
         val scene = Scene(root)
+        scene.stylesheets.add(javaClass.getResource("/styles/dark-theme.css")?.toExternalForm())
 
         stage.scene = scene
         stage.show()
@@ -36,6 +43,6 @@ fun main(args: Array<String>) {
     System.setProperty("prism.verbose", "true") //  JavaFX 提供了调试模式，可以输出更详细的日志
     System.setProperty("prism.renderquality", "base") // # 控制渲染质量，设置为 best 可以提高渲染的质量，进而改善抗锯齿效果 [low medium high best]
     System.setProperty("prism.vsync", "true") // # 开启垂直同步，可减少画面撕裂 设置true可以 让帧数比显示器频率更高
-
     Application.launch(App::class.java, *args)
 }
+

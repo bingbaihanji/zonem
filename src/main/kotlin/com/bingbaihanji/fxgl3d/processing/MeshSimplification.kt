@@ -26,7 +26,8 @@ object MeshSimplification {
 
     // QEM: 10-float upper-triangular 4x4 symmetric: indices 0..9 map to (0,0),(0,1),(0,2),(0,3),(1,1),(1,2),(1,3),(2,2),(2,3),(3,3)
     private fun qemIdx(r: Int, c: Int): Int {
-        val ri = min(r, c); val ci = max(r, c)
+        val ri = min(r, c);
+        val ci = max(r, c)
         return ri * 4 + ci - (ri * (ri + 1)) / 2
     }
 
@@ -46,7 +47,9 @@ object MeshSimplification {
         // Build face->vertices adjacency for QEM computation
         val vtxFaceList = Array(vCount) { ArrayList<Int>() }
         for (fi in 0 until tCount) {
-            val a = srcIdx[fi * 3]; val b = srcIdx[fi * 3 + 1]; val c = srcIdx[fi * 3 + 2]
+            val a = srcIdx[fi * 3];
+            val b = srcIdx[fi * 3 + 1];
+            val c = srcIdx[fi * 3 + 2]
             vtxFaceList[a].add(fi); vtxFaceList[b].add(fi); vtxFaceList[c].add(fi)
         }
 
@@ -56,18 +59,28 @@ object MeshSimplification {
             val seen = HashSet<Int>()
             for (fi in vtxFaceList[vi]) {
                 if (!seen.add(fi)) continue
-                val a = srcIdx[fi * 3]; val b = srcIdx[fi * 3 + 1]; val c = srcIdx[fi * 3 + 2]
+                val a = srcIdx[fi * 3];
+                val b = srcIdx[fi * 3 + 1];
+                val c = srcIdx[fi * 3 + 2]
                 if (a == b || b == c || c == a) continue
 
-                val x1 = srcVert[a * 3]; val y1 = srcVert[a * 3 + 1]; val z1 = srcVert[a * 3 + 2]
-                val x2 = srcVert[b * 3]; val y2 = srcVert[b * 3 + 1]; val z2 = srcVert[b * 3 + 2]
-                val x3 = srcVert[c * 3]; val y3 = srcVert[c * 3 + 1]; val z3 = srcVert[c * 3 + 2]
+                val x1 = srcVert[a * 3];
+                val y1 = srcVert[a * 3 + 1];
+                val z1 = srcVert[a * 3 + 2]
+                val x2 = srcVert[b * 3];
+                val y2 = srcVert[b * 3 + 1];
+                val z2 = srcVert[b * 3 + 2]
+                val x3 = srcVert[c * 3];
+                val y3 = srcVert[c * 3 + 1];
+                val z3 = srcVert[c * 3 + 2]
                 val nx = (y2 - y1) * (z3 - z1) - (z2 - z1) * (y3 - y1)
                 val ny = (z2 - z1) * (x3 - x1) - (x2 - x1) * (z3 - z1)
                 val nz = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1)
                 val len = sqrt(nx * nx + ny * ny + nz * nz)
                 if (len < 1e-12f) continue
-                val rnx = nx / len; val rny = ny / len; val rnz = nz / len
+                val rnx = nx / len;
+                val rny = ny / len;
+                val rnz = nz / len
                 val d = -(rnx * x1 + rny * y1 + rnz * z1)
 
                 // Kp = (A, b, c) quadric
@@ -87,6 +100,7 @@ object MeshSimplification {
 
         // Build edge set
         data class Edge(val v0: Int, val v1: Int, val cost: Float, val bestX: Float, val bestY: Float, val bestZ: Float)
+
         val edgeSet = HashSet<Long>()
         val pq = PriorityQueue<Edge>(compareBy { it.cost })
 
@@ -106,7 +120,9 @@ object MeshSimplification {
 
         // Initial edges
         for (fi in 0 until tCount) {
-            val a = srcIdx[fi * 3]; val b = srcIdx[fi * 3 + 1]; val c = srcIdx[fi * 3 + 2]
+            val a = srcIdx[fi * 3];
+            val b = srcIdx[fi * 3 + 1];
+            val c = srcIdx[fi * 3 + 2]
             addEdge(a, b); addEdge(b, c); addEdge(c, a)
         }
 
@@ -128,7 +144,8 @@ object MeshSimplification {
                 if (fDeleted[fi]) continue
                 val (a, b, c) = Triple(faces[fi][0], faces[fi][1], faces[fi][2])
                 if ((a == edge.v0 && b == edge.v1) || (b == edge.v0 && c == edge.v1) || (c == edge.v0 && a == edge.v1) ||
-                    (a == edge.v1 && b == edge.v0) || (b == edge.v1 && c == edge.v0) || (c == edge.v1 && a == edge.v0)) {
+                    (a == edge.v1 && b == edge.v0) || (b == edge.v1 && c == edge.v0) || (c == edge.v1 && a == edge.v0)
+                ) {
                     stillExists = true; break
                 }
             }
@@ -141,7 +158,8 @@ object MeshSimplification {
             vDeleted[edge.v1] = true
 
             // Merge quadrics: Q_v0 = Q_v0 + Q_v1
-            val q0 = vQems[edge.v0]; val q1 = vQems[edge.v1]
+            val q0 = vQems[edge.v0];
+            val q1 = vQems[edge.v1]
             for (k in 0 until 10) q0[k] += q1[k]
 
             // Remove faces referencing v1, and rewrite v1→v0 in remaining faces
@@ -199,7 +217,9 @@ object MeshSimplification {
         for (fi in 0 until tCount) {
             if (fDeleted[fi]) continue
             val f = faces[fi]
-            val a = vMap[f[0]]; val b = vMap[f[1]]; val c = vMap[f[2]]
+            val a = vMap[f[0]];
+            val b = vMap[f[1]];
+            val c = vMap[f[2]]
             if (a < 0 || b < 0 || c < 0) continue
             // Skip degenerate triangles
             if (a == b || b == c || c == a) continue
@@ -228,14 +248,21 @@ object MeshSimplification {
         )
 
         val det = det3x3(m)
-        val bx: Float; val by: Float; val bz: Float
+        val bx: Float;
+        val by: Float;
+        val bz: Float
 
         if (abs(det) > 1e-9f) {
             // Solve 3x3 upper-left
-            val rhs0 = -m[3]; val rhs1 = -m[7]; val rhs2 = -m[11]
-            bx = (rhs0 * (m[5] * m[10] - m[6] * m[9]) + m[1] * (m[6] * rhs2 - rhs1 * m[10]) + m[2] * (rhs1 * m[9] - m[5] * rhs2)) / det
-            by = (m[0] * (rhs1 * m[10] - m[6] * rhs2) + rhs0 * (m[6] * m[9] - m[2] * m[10]) + m[2] * (m[1] * rhs2 - rhs1 * m[9])) / det
-            bz = (m[0] * (m[5] * rhs2 - rhs1 * m[9]) + m[1] * (rhs0 * m[9] - m[2] * rhs2) + rhs0 * (m[1] * m[10] - m[5] * m[2])) / det
+            val rhs0 = -m[3];
+            val rhs1 = -m[7];
+            val rhs2 = -m[11]
+            bx =
+                (rhs0 * (m[5] * m[10] - m[6] * m[9]) + m[1] * (m[6] * rhs2 - rhs1 * m[10]) + m[2] * (rhs1 * m[9] - m[5] * rhs2)) / det
+            by =
+                (m[0] * (rhs1 * m[10] - m[6] * rhs2) + rhs0 * (m[6] * m[9] - m[2] * m[10]) + m[2] * (m[1] * rhs2 - rhs1 * m[9])) / det
+            bz =
+                (m[0] * (m[5] * rhs2 - rhs1 * m[9]) + m[1] * (rhs0 * m[9] - m[2] * rhs2) + rhs0 * (m[1] * m[10] - m[5] * m[2])) / det
         } else {
             // Fallback to midpoint
             bx = (verts[v0 * 3] + verts[v1 * 3]) * 0.5f
@@ -245,9 +272,9 @@ object MeshSimplification {
 
         // Compute cost v^T Q v
         val cost = q[qemIdx(0, 0)] * bx * bx + q[qemIdx(1, 1)] * by * by + q[qemIdx(2, 2)] * bz * bz +
-            2f * q[qemIdx(0, 1)] * bx * by + 2f * q[qemIdx(0, 2)] * bx * bz + 2f * q[qemIdx(0, 3)] * bx +
-            2f * q[qemIdx(1, 2)] * by * bz + 2f * q[qemIdx(1, 3)] * by + 2f * q[qemIdx(2, 3)] * bz +
-            q[qemIdx(3, 3)]
+                2f * q[qemIdx(0, 1)] * bx * by + 2f * q[qemIdx(0, 2)] * bx * bz + 2f * q[qemIdx(0, 3)] * bx +
+                2f * q[qemIdx(1, 2)] * by * bz + 2f * q[qemIdx(1, 3)] * by + 2f * q[qemIdx(2, 3)] * bz +
+                q[qemIdx(3, 3)]
 
         // Check midpoint and endpoints as fallback — pick best
         val mx = (verts[v0 * 3] + verts[v1 * 3]) * 0.5f
@@ -260,21 +287,33 @@ object MeshSimplification {
 
         return when {
             mCost < cost && mCost <= cost0 && mCost <= cost1 -> EdgeCost(mCost, mx, my, mz)
-            cost0 <= cost && cost0 <= mCost && cost0 <= cost1 -> EdgeCost(cost0, verts[v0 * 3], verts[v0 * 3 + 1], verts[v0 * 3 + 2])
-            cost1 <= cost && cost1 <= mCost && cost1 <= cost0 -> EdgeCost(cost1, verts[v1 * 3], verts[v1 * 3 + 1], verts[v1 * 3 + 2])
+            cost0 <= cost && cost0 <= mCost && cost0 <= cost1 -> EdgeCost(
+                cost0,
+                verts[v0 * 3],
+                verts[v0 * 3 + 1],
+                verts[v0 * 3 + 2]
+            )
+
+            cost1 <= cost && cost1 <= mCost && cost1 <= cost0 -> EdgeCost(
+                cost1,
+                verts[v1 * 3],
+                verts[v1 * 3 + 1],
+                verts[v1 * 3 + 2]
+            )
+
             else -> EdgeCost(cost, bx, by, bz)
         }
     }
 
     private fun evalQem(q: FloatArray, x: Float, y: Float, z: Float): Float =
         q[qemIdx(0, 0)] * x * x + q[qemIdx(1, 1)] * y * y + q[qemIdx(2, 2)] * z * z +
-            2f * q[qemIdx(0, 1)] * x * y + 2f * q[qemIdx(0, 2)] * x * z + 2f * q[qemIdx(0, 3)] * x +
-            2f * q[qemIdx(1, 2)] * y * z + 2f * q[qemIdx(1, 3)] * y + 2f * q[qemIdx(2, 3)] * z +
-            q[qemIdx(3, 3)]
+                2f * q[qemIdx(0, 1)] * x * y + 2f * q[qemIdx(0, 2)] * x * z + 2f * q[qemIdx(0, 3)] * x +
+                2f * q[qemIdx(1, 2)] * y * z + 2f * q[qemIdx(1, 3)] * y + 2f * q[qemIdx(2, 3)] * z +
+                q[qemIdx(3, 3)]
 
     private fun det3x3(m: FloatArray): Float =
         m[0] * (m[5] * m[10] - m[6] * m[9]) -
-            m[1] * (m[4] * m[10] - m[6] * m[8]) +
-            m[2] * (m[4] * m[9] - m[5] * m[8])
+                m[1] * (m[4] * m[10] - m[6] * m[8]) +
+                m[2] * (m[4] * m[9] - m[5] * m[8])
 
 }

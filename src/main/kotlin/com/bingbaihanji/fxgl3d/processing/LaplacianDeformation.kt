@@ -23,15 +23,21 @@ object LaplacianDeformation {
         val delta = Array(n) { Vector3f() }
 
         for (ti in 0 until indices.size / 3) {
-            val a = indices[ti * 3]; val b = indices[ti * 3 + 1]; val c = indices[ti * 3 + 2]
-            val pa = getV(vertices, a); val pb = getV(vertices, b); val pc = getV(vertices, c)
-            val ab = Vector3f(pb).sub(pa); val ac = Vector3f(pc).sub(pa)
+            val a = indices[ti * 3];
+            val b = indices[ti * 3 + 1];
+            val c = indices[ti * 3 + 2]
+            val pa = getV(vertices, a);
+            val pb = getV(vertices, b);
+            val pc = getV(vertices, c)
+            val ab = Vector3f(pb).sub(pa);
+            val ac = Vector3f(pc).sub(pa)
             val faceArea = 0.5f * ab.cross(ac).length()
             val area3 = faceArea / 3f
             area[a] += area3; area[b] += area3; area[c] += area3
 
             fun cotOpposite(va: Vector3f, vb: Vector3f, vo: Vector3f): Float {
-                val e1 = Vector3f(va).sub(vo); val e2 = Vector3f(vb).sub(vo)
+                val e1 = Vector3f(va).sub(vo);
+                val e2 = Vector3f(vb).sub(vo)
                 val cosV = e1.dot(e2) / (e1.length() * e2.length() + 1e-10f)
                 val sinV = e1.cross(e2).length() / (e1.length() * e2.length() + 1e-10f)
                 return 0.5f * cosV / (sinV + 1e-10f)
@@ -52,10 +58,15 @@ object LaplacianDeformation {
         // Multiply Laplacian by vertex positions
         val (lr, lc, lv) = mat.csrData()
         for (i in 0 until n) {
-            var sx = 0f; var sy = 0f; var sz = 0f
+            var sx = 0f;
+            var sy = 0f;
+            var sz = 0f
             for (k in lr[i] until lr[i + 1]) {
-                val j = lc[k]; val w = lv[k]
-                val px = w * vertices[j * 3]; val py = w * vertices[j * 3 + 1]; val pz = w * vertices[j * 3 + 2]
+                val j = lc[k];
+                val w = lv[k]
+                val px = w * vertices[j * 3];
+                val py = w * vertices[j * 3 + 1];
+                val pz = w * vertices[j * 3 + 2]
                 // For the diagonal entry (j==i), this is w_ii * v_i (positive sum of weights)
                 // For off-diagonal entries (j!=i), this is -w_ij * v_j
                 sx += px; sy += py; sz += pz
@@ -76,11 +87,15 @@ object LaplacianDeformation {
         for (dim in 0..2) {
             val rhs = FloatArray(n)
             for (i in 0 until n) {
-                rhs[i] = when (dim) { 0 -> delta[i].x; 1 -> delta[i].y; else -> delta[i].z }
+                rhs[i] = when (dim) {
+                    0 -> delta[i].x; 1 -> delta[i].y; else -> delta[i].z
+                }
             }
             for (hi in handles.indices) {
                 val idx = handles[hi]
-                rhs[idx] += lambda * when (dim) { 0 -> handleTargets[hi].x; 1 -> handleTargets[hi].y; else -> handleTargets[hi].z }
+                rhs[idx] += lambda * when (dim) {
+                    0 -> handleTargets[hi].x; 1 -> handleTargets[hi].y; else -> handleTargets[hi].z
+                }
             }
             val sol = system.solveCG(rhs, maxIter = 500)
             for (i in 0 until n) newVerts[i * 3 + dim] = sol[i]

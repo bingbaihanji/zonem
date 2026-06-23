@@ -2,7 +2,8 @@ package com.bingbaihanji.fxgl3d.processing
 
 import org.joml.Matrix4f
 import org.joml.Vector3f
-import kotlin.math.*
+import kotlin.math.floor
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
@@ -60,9 +61,9 @@ object FastGlobalRegistration {
 
         // Voxel hashing: use floor() for correct negative coordinate handling
         fun voxelKey(px: Float, py: Float, pz: Float, dx: Int = 0, dy: Int = 0, dz: Int = 0): Long =
-            ((kotlin.math.floor(px * invVoxel).toLong() + dx) and 0xFFFF) or
-                (((kotlin.math.floor(py * invVoxel).toLong() + dy) and 0xFFFF) shl 16) or
-                (((kotlin.math.floor(pz * invVoxel).toLong() + dz) and 0xFFFF) shl 32)
+            ((floor(px * invVoxel).toLong() + dx) and 0xFFFF) or
+                    (((floor(py * invVoxel).toLong() + dy) and 0xFFFF) shl 16) or
+                    (((floor(pz * invVoxel).toLong() + dz) and 0xFFFF) shl 32)
 
         for (j in target.indices) {
             val p = target[j]
@@ -72,21 +73,27 @@ object FastGlobalRegistration {
         val matches = ArrayList<Pair<Int, Int>>()
         for (i in source.indices) {
             val p = source[i]
-            var bestDist = Float.MAX_VALUE; var bestJ = -1
+            var bestDist = Float.MAX_VALUE;
+            var bestJ = -1
             for (dz in -1..1) for (dy in -1..1) for (dx in -1..1) {
                 val nKey = voxelKey(p.x, p.y, p.z, dx, dy, dz)
                 for (j in voxelMap[nKey] ?: continue) {
                     val d = FpfhFeature.distance(srcFpfh[i], tgtFpfh[j])
-                    if (d < bestDist) { bestDist = d; bestJ = j }
+                    if (d < bestDist) {
+                        bestDist = d; bestJ = j
+                    }
                 }
             }
 
             // Mutual check
             if (bestJ >= 0) {
-                var backBest = -1; var backMinDist = Float.MAX_VALUE
+                var backBest = -1;
+                var backMinDist = Float.MAX_VALUE
                 for (si in source.indices) {
                     val dist = FpfhFeature.distance(tgtFpfh[bestJ], srcFpfh[si])
-                    if (dist < backMinDist) { backMinDist = dist; backBest = si }
+                    if (dist < backMinDist) {
+                        backMinDist = dist; backBest = si
+                    }
                 }
                 if (backBest == i && bestDist < 0.5f) matches.add(i to bestJ)
             }
@@ -126,11 +133,14 @@ object FastGlobalRegistration {
                 val A = Array(6) { FloatArray(6) }
                 val b = FloatArray(6)
 
-                var totalWeight = 0f; var totalErr = 0f
+                var totalWeight = 0f;
+                var totalErr = 0f
                 for ((si, ti) in correspondences) {
                     val sp = transform.transformPosition(Vector3f(source[si]))
                     val tp = target[ti]
-                    val ex = sp.x - tp.x; val ey = sp.y - tp.y; val ez = sp.z - tp.z
+                    val ex = sp.x - tp.x;
+                    val ey = sp.y - tp.y;
+                    val ez = sp.z - tp.z
                     val r = sqrt(ex * ex + ey * ey + ez * ez)
                     val w = kernel.weight(r)
                     if (w <= 0f) continue
@@ -199,9 +209,13 @@ object FastGlobalRegistration {
             }
         }
         val y = FloatArray(6)
-        for (i in 0..5) { var s = b[i]; for (j in 0 until i) s -= L[i][j] * y[j]; y[i] = s / L[i][i] }
+        for (i in 0..5) {
+            var s = b[i]; for (j in 0 until i) s -= L[i][j] * y[j]; y[i] = s / L[i][i]
+        }
         val x = FloatArray(6)
-        for (i in 5 downTo 0) { var s = y[i]; for (j in i + 1..5) s -= L[j][i] * x[j]; x[i] = s / L[i][i] }
+        for (i in 5 downTo 0) {
+            var s = y[i]; for (j in i + 1..5) s -= L[j][i] * x[j]; x[i] = s / L[i][i]
+        }
         return x
     }
 }

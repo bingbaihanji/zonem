@@ -1,8 +1,6 @@
 package com.bingbaihanji.fxgl3d.processing
 
 import org.joml.Vector3f
-import kotlin.math.exp
-import kotlin.math.sqrt
 
 /** MLS (Moving Least Squares) 投影：RIMLS + APSS 实现。将点投影到局部光滑曲面上。 */
 object MLSProjection {
@@ -12,7 +10,12 @@ object MLSProjection {
      * @param kNeighbors 局部邻域大小
      * @param filterScale 过滤尺度（越大越平滑）
      */
-    fun project(points: List<Vector3f>, normals: List<Vector3f>, kNeighbors: Int = 16, filterScale: Float = 1f): Pair<List<Vector3f>, List<Vector3f>> {
+    fun project(
+        points: List<Vector3f>,
+        normals: List<Vector3f>,
+        kNeighbors: Int = 16,
+        filterScale: Float = 1f
+    ): Pair<List<Vector3f>, List<Vector3f>> {
         val kd = KdTree(points)
         val resultPts = mutableListOf<Vector3f>()
         val resultNrm = mutableListOf<Vector3f>()

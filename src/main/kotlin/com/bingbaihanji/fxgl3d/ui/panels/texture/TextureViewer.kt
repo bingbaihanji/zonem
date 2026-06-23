@@ -28,7 +28,9 @@ class TextureViewer private constructor(private val obj: SceneObject) {
         }
 
         stage.title = "纹理查看器 - ${obj.name}"
-        stage.scene = Scene(root, 1100.0, 650.0)
+        stage.scene = Scene(root, 1100.0, 650.0).apply {
+            stylesheets.add(javaClass.getResource("/styles/dark-theme.css")!!.toExternalForm())
+        }
         stage.show()
 
         if (slots.isEmpty()) {
@@ -53,6 +55,7 @@ class TextureViewer private constructor(private val obj: SceneObject) {
                     canvas.showImage(result.image, result.channelImages)
                     infoPanel.showImageMeta(result)
                 }
+
                 is TextureAsyncLoader.Result.Failure -> {
                     canvas.showMessage("加载失败: ${result.error}")
                 }
@@ -67,30 +70,34 @@ class TextureViewer private constructor(private val obj: SceneObject) {
 
             fun add(label: String, field: String, path: String?, tex: com.bingbaihanji.fxgl3d.graphics.Texture?) {
                 if (!path.isNullOrBlank()) {
-                    out.add(TextureSlot(
-                        label = "$label$suffix",
-                        mtlField = field,
-                        path = path,
-                        materialName = e.materialName,
-                        gpuTexture = tex,
-                        meshIndex = mi,
-                    ))
+                    out.add(
+                        TextureSlot(
+                            label = "$label$suffix",
+                            mtlField = field,
+                            path = path,
+                            materialName = e.materialName,
+                            gpuTexture = tex,
+                            meshIndex = mi,
+                        )
+                    )
                 }
             }
             add("漫反射", "map_Kd", e.diffuseTexPath, e.diffuseTexture)
-            add("法线",   "map_Bump", e.normalTexPath, e.normalTexture)
-            add("高亮",   "map_Ks", e.specularTexPath, e.specularTexture)
+            add("法线", "map_Bump", e.normalTexPath, e.normalTexture)
+            add("高亮", "map_Ks", e.specularTexPath, e.specularTexture)
             add("金属粗糙度", "map_MR", e.metallicRoughnessTexPath, e.metallicRoughnessTexture)
             add("粗糙度", "map_Pr", e.roughnessTexPath, e.roughnessTexture)
             add("金属度", "map_Pm", e.metallicTexPath, e.metallicTexture)
-            add("AO",     "map_Ao", e.aoTexPath, e.aoTexture)
+            add("AO", "map_Ao", e.aoTexPath, e.aoTexture)
             add("自发光", "map_Ke", e.emissiveTexPath, e.emissiveTexture)
-            add("透明度", "map_d",  e.opacityTexPath, e.opacityTexture)
+            add("透明度", "map_d", e.opacityTexPath, e.opacityTexture)
         }
         return out
     }
 
     companion object {
-        fun show(obj: SceneObject) { TextureViewer(obj) }
+        fun show(obj: SceneObject) {
+            TextureViewer(obj)
+        }
     }
 }

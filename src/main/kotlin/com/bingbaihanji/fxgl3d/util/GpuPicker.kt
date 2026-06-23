@@ -45,7 +45,8 @@ class GpuPicker {
         viewportH: Int,
     ): Int {
         if (requestX < 0f || requestY < 0f) return -1
-        val sx = requestX; val sy = requestY
+        val sx = requestX;
+        val sy = requestY
         requestX = -1f; requestY = -1f // consume the request
 
         ensureResources(viewportW, viewportH)
@@ -97,7 +98,8 @@ class GpuPicker {
         return objects.find { it.pickId == id }
     }
 
-    fun init() { /* lazy init on first use */ }
+    fun init() { /* lazy init on first use */
+    }
 
     private fun ensureResources(w: Int, h: Int) {
         if (fbo != 0 && w == fbWidth && h == fbHeight) return
@@ -124,9 +126,15 @@ class GpuPicker {
     }
 
     private fun disposeResources() {
-        if (fbo != 0) { glDeleteFramebuffers(fbo); fbo = 0 }
-        if (colorTex != 0) { glDeleteTextures(colorTex); colorTex = 0 }
-        if (depthRbo != 0) { glDeleteRenderbuffers(depthRbo); depthRbo = 0 }
+        if (fbo != 0) {
+            glDeleteFramebuffers(fbo); fbo = 0
+        }
+        if (colorTex != 0) {
+            glDeleteTextures(colorTex); colorTex = 0
+        }
+        if (depthRbo != 0) {
+            glDeleteRenderbuffers(depthRbo); depthRbo = 0
+        }
         fbWidth = 0; fbHeight = 0
     }
 

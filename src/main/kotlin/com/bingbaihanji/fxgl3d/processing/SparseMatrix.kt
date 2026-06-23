@@ -1,8 +1,5 @@
 package com.bingbaihanji.fxgl3d.processing
 
-import kotlin.math.abs
-import kotlin.math.sqrt
-
 /**
  * CSR（Compressed Sparse Row）格式稀疏矩阵 + 共轭梯度求解器。
  * 被 Poisson 曲面重建、Laplacian 变形、位姿图优化共享。
@@ -10,23 +7,41 @@ import kotlin.math.sqrt
 class SparseMatrix(val rows: Int, val cols: Int) {
 
     private val rowStarts = IntArray(rows + 1)
-    private val colList = ArrayList<Int>()
-    private val valList = ArrayList<Float>()
+    private var colData = IntArray(16)
+    private var valData = FloatArray(16)
+    private var rowData = IntArray(16) // stored during add for correct freeze ordering
+    private var entryCount = 0
     private var frozen = false
 
-    /** 累加值（组装阶段使用）。调用 [freeze] 后不再允许 add。 */
+    /** 累加值（组装阶段使用）。调用 [freeze] 后不再允许 add。支持跨行交错写入。 */
     fun add(row: Int, col: Int, value: Float) {
         check(!frozen) { "Matrix frozen; cannot add." }
         check(row in 0 until rows && col in 0 until cols)
-        colList.add(col)
-        valList.add(value)
+        ensureCapacity(entryCount + 1)
+        colData[entryCount] = col
+        valData[entryCount] = value
+        rowData[entryCount] = row
+        entryCount++
         rowStarts[row + 1]++
     }
 
-    /** 锁定结构并构建 CSR 行偏移。之后可求解。 */
+    /** 锁定结构并按行重排为 CSR 格式（处理非按行序写入的数据）。 */
     fun freeze() {
         if (frozen) return
         for (i in 1..rows) rowStarts[i] += rowStarts[i - 1]
+        // Reorder by row using insertion pointers
+        val sortedCols = IntArray(entryCount)
+        val sortedVals = FloatArray(entryCount)
+        val pos = IntArray(rows) { i -> rowStarts[i] } // insertion pointer per row
+        for (i in 0 until entryCount) {
+            val r = rowData[i]
+            val dst = pos[r]++
+            sortedCols[dst] = colData[i]
+            sortedVals[dst] = valData[i]
+        }
+        colData = sortedCols
+        valData = sortedVals
+        rowData = IntArray(0) // no longer needed
         frozen = true
     }
 
@@ -35,7 +50,7 @@ class SparseMatrix(val rows: Int, val cols: Int) {
         out.fill(0f)
         for (r in 0 until rows) {
             var s = 0f
-            for (k in rowStarts[r] until rowStarts[r + 1]) s += valList[k] * x[colList[k]]
+            for (k in rowStarts[r] until rowStarts[r + 1]) s += valData[k] * x[colData[k]]
             out[r] = s
         }
     }
@@ -45,7 +60,7 @@ class SparseMatrix(val rows: Int, val cols: Int) {
         out.fill(0f)
         for (r in 0 until rows) {
             for (k in rowStarts[r] until rowStarts[r + 1]) {
-                out[colList[k]] += valList[k] * x[r]
+                out[colData[k]] += valData[k] * x[r]
             }
         }
     }
@@ -108,18 +123,29 @@ class SparseMatrix(val rows: Int, val cols: Int) {
         val diag = FloatArray(rows)
         for (r in 0 until rows) {
             for (k in rowStarts[r] until rowStarts[r + 1]) {
-                if (colList[k] == r) { diag[r] = 1f / maxOf(valList[k], 1e-12f); break }
+                if (colData[k] == r) {
+                    diag[r] = 1f / maxOf(valData[k], 1e-12f); break
+                }
             }
         }
         return diag
     }
 
-    val nnz: Int get() = valList.size
+    val nnz: Int get() = entryCount
 
     /** 获取 CSR 三元组（用于外部消费）。 */
     fun csrData(): Triple<IntArray, IntArray, FloatArray> {
         check(frozen)
-        return Triple(rowStarts, colList.toIntArray(), valList.toFloatArray())
+        return Triple(rowStarts, colData.copyOf(entryCount), valData.copyOf(entryCount))
+    }
+
+    private fun ensureCapacity(required: Int) {
+        if (required <= colData.size) return
+        var newSize = colData.size
+        while (newSize < required) newSize *= 2
+        colData = colData.copyOf(newSize)
+        valData = valData.copyOf(newSize)
+        rowData = rowData.copyOf(newSize)
     }
 
     private fun dot(a: FloatArray, b: FloatArray): Float {
@@ -129,14 +155,11 @@ class SparseMatrix(val rows: Int, val cols: Int) {
     }
 
     companion object {
-        /** 从 COO 列表直接构建 CSR（一次性，无需 add/freeze）。 */
+        /** 从 COO 列表构建 CSR（通过 add/freeze 保证正确的行排序）。 */
         fun fromCOO(rows: Int, cols: Int, entries: List<Triple<Int, Int, Float>>): SparseMatrix {
             val m = SparseMatrix(rows, cols)
-            for ((r, c, v) in entries) {
-                m.colList.add(c); m.valList.add(v); m.rowStarts[r + 1]++
-            }
-            for (i in 1..rows) m.rowStarts[i] += m.rowStarts[i - 1]
-            m.frozen = true
+            for ((r, c, v) in entries) m.add(r, c, v)
+            m.freeze()
             return m
         }
     }

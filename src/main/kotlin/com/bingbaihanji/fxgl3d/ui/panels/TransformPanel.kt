@@ -3,6 +3,7 @@ package com.bingbaihanji.fxgl3d.ui.panels
 import com.bingbaihanji.fxgl3d.scene.SceneManager
 import com.bingbaihanji.fxgl3d.scene.SceneObject
 import com.bingbaihanji.fxgl3d.scene.SelectionChangedEvent
+import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.util.EventBus
 import javafx.geometry.Pos
 import javafx.scene.control.*
@@ -12,9 +13,10 @@ import javafx.scene.layout.Priority
 import javafx.scene.layout.VBox
 
 /** 变换面板，提供位置、旋转、缩放的滑块和数值调节。 */
-class TransformPanel(private val sceneManager: SceneManager) : VBox(6.0) {
+class TransformPanel(private val sceneManager: SceneManager) : VBox(6.0), Disposable {
     private var currentObj: SceneObject? = null
     private var updatingUI = false // prevent feedback loops
+    private val subscriptions = mutableListOf<EventBus.Subscription>()
 
     // Position
     private val pxSlider = createSlider(-100.0, 100.0, 0.0)
@@ -44,7 +46,7 @@ class TransformPanel(private val sceneManager: SceneManager) : VBox(6.0) {
 
     init {
         prefWidth = 220.0
-        style = "-fx-padding: 8; -fx-background-color: #e8e8e8; -fx-border-color: #ccc; -fx-border-width: 1 0 0 0;"
+        style = "-fx-padding: 8; -fx-background-color: #181825; -fx-border-color: #313244; -fx-border-width: 1 0 0 0;"
 
         val tabPane = TabPane().apply {
             tabClosingPolicy = TabPane.TabClosingPolicy.UNAVAILABLE
@@ -65,7 +67,7 @@ class TransformPanel(private val sceneManager: SceneManager) : VBox(6.0) {
         isVisible = false
         isManaged = false
 
-        EventBus.subscribe<SelectionChangedEvent> { event ->
+        subscriptions += EventBus.subscribeUI<SelectionChangedEvent> { event ->
             currentObj = event.sceneObject
             val visible = currentObj != null
             isVisible = visible
@@ -186,5 +188,11 @@ class TransformPanel(private val sceneManager: SceneManager) : VBox(6.0) {
         syField.text = "%.3f".format(t.scale.y)
         szField.text = "%.3f".format(t.scale.z)
         updatingUI = false
+    }
+
+    override fun dispose() {
+        subscriptions.forEach { it.close() }
+        subscriptions.clear()
+        currentObj = null
     }
 }

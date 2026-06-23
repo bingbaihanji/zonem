@@ -29,18 +29,21 @@ class MeasureManager(
 
     /** 吸附效果：记录最近放置的点及其时间戳 */
     private val snapPoints = mutableListOf<SnapPoint>()
+
     data class SnapPoint(val pos: Vector3f, val placedAt: Long)
 
     private data class TempPoints(val p1: Vector3f? = null, val p2: Vector3f? = null, val p3: Vector3f? = null)
+
     private var temp = TempPoints()
 
     val pendingPoints: List<Vector3f> get() = listOfNotNull(temp.p1, temp.p2, temp.p3)
-    val activeSnaps: List<SnapPoint> get() {
-        val now = System.nanoTime()
-        val alive = snapPoints.filter { now - it.placedAt < 800_000_000L }
-        snapPoints.clear(); snapPoints.addAll(alive)
-        return alive.toList()
-    }
+    val activeSnaps: List<SnapPoint>
+        get() {
+            val now = System.nanoTime()
+            val alive = snapPoints.filter { now - it.placedAt < 800_000_000L }
+            snapPoints.clear(); snapPoints.addAll(alive)
+            return alive.toList()
+        }
 
     private fun syncToSceneGraph() {
         sceneGraph.measurements = measurements.toList()
@@ -51,8 +54,12 @@ class MeasureManager(
 
     /** 鼠标移动时调用：更新实时预览点。 */
     fun handleMove(sx: Float, sy: Float, vw: Int, vh: Int) {
-        if (mode == MeasureMode.OFF) { previewPoint = null; return }
-        if (pendingPoints.isEmpty()) { previewPoint = null; return }
+        if (mode == MeasureMode.OFF) {
+            previewPoint = null; return
+        }
+        if (pendingPoints.isEmpty()) {
+            previewPoint = null; return
+        }
 
         val (origin, dir) = camera.screenToWorldRay(sx, sy, vw, vh)
         val objects = sceneGraph.getVisibleObjects().filter { it.visible }
@@ -117,6 +124,7 @@ class MeasureManager(
                     TempPoints()
                 }
             }
+
             MeasureMode.ANGLE -> {
                 temp = when {
                     temp.p1 == null -> TempPoints(p1 = Vector3f(point))
@@ -127,6 +135,7 @@ class MeasureManager(
                     }
                 }
             }
+
             MeasureMode.OFF -> {}
         }
         previewPoint = null
@@ -135,8 +144,13 @@ class MeasureManager(
 
     // ---- point cloud hit test ----
 
-    private fun pickPointCloud(origin: Vector3f, dir: Vector3f, objects: List<SceneObject>): Pair<SceneObject, Vector3f>? {
-        var bestDist = Float.MAX_VALUE; var best: Pair<SceneObject, Vector3f>? = null
+    private fun pickPointCloud(
+        origin: Vector3f,
+        dir: Vector3f,
+        objects: List<SceneObject>
+    ): Pair<SceneObject, Vector3f>? {
+        var bestDist = Float.MAX_VALUE;
+        var best: Pair<SceneObject, Vector3f>? = null
         val rayDir = Vector3f(dir).normalize()
         for (obj in objects) {
             if (obj.model.meshes.none { it.renderMode == com.bingbaihanji.fxgl3d.model.RenderMode.POINTS }) continue

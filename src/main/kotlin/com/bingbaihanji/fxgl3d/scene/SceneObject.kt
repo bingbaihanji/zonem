@@ -12,6 +12,7 @@ import org.joml.Vector3f
 import org.lwjgl.BufferUtils
 import org.lwjgl.opengl.GL30.*
 import org.slf4j.LoggerFactory
+import java.util.*
 
 
 private val logger = LoggerFactory.getLogger(SceneObject::class.java)
@@ -68,12 +69,15 @@ class SceneObject(
     var boundingRadius: Float = 1f
     val children: MutableList<SceneObject> = mutableListOf()
     var name: String = model.name
+    var persistentId: String = UUID.randomUUID().toString()
     var pickId: Int = 0
+
     @Volatile
     var gpuReady: Boolean = false
         private set
     var materialOverride: Boolean = false
     var sourceDir: String? = null  // model file's parent directory for resolving relative texture paths
+    var sourcePath: String? = null  // absolute model file path for project reload
     var skinningData: com.bingbaihanji.fxgl3d.animation.SkinningData? = null
     var animations: List<AnimationClip> = emptyList()
 
@@ -147,10 +151,10 @@ class SceneObject(
                 model.materials[mesh.materialIndex] else null
 
             val hasSpecWorkflow = mat != null &&
-                mat.specularTexturePath != null &&
-                mat.roughnessTexturePath == null &&
-                mat.metallicTexturePath == null &&
-                mat.metallicRoughnessTexturePath == null
+                    mat.specularTexturePath != null &&
+                    mat.roughnessTexturePath == null &&
+                    mat.metallicTexturePath == null &&
+                    mat.metallicRoughnessTexturePath == null
 
             pendingMeshes.add(
                 PendingMesh(
@@ -223,8 +227,8 @@ class SceneObject(
             val emisTex = loadTex(pm.emissiveTexturePath)
             val specTex = loadTex(pm.specularTexturePath)        // 镜面颜色 → sRGB
             val opacTex = loadTexLinear(pm.opacityTexturePath)   // 灰度 → linear
-            val rouTex  = loadTexLinear(pm.roughnessTexturePath)
-            val metTex  = loadTexLinear(pm.metallicTexturePath)
+            val rouTex = loadTexLinear(pm.roughnessTexturePath)
+            val metTex = loadTexLinear(pm.metallicTexturePath)
             val entry = MeshEntry(
                 buffer = buf,
                 diffuseTexture = diffTex, normalTexture = normTex,
@@ -248,41 +252,8 @@ class SceneObject(
             )
             meshEntries.add(entry)
 
-            // LOD generation (after LOD0 uploaded)
-            val srcMesh = pm.sourceMesh
-            if (com.bingbaihanji.fxgl3d.util.Config.render.lodEnabled
-                && srcMesh != null
-                && pm.renderMode == org.lwjgl.opengl.GL30.GL_TRIANGLES
-                && srcMesh.indices.size in 6..300_000
-            ) {
-                try {
-                    val lods = com.bingbaihanji.fxgl3d.loader.LODGenerator.generateLODs(srcMesh)
-                    val lodBufs = lods.map { simp ->
-                        val lodBuf = GPUBuffer(simp.vertices.size, simp.indices.size, GL_TRIANGLES)
-                        val vd = org.lwjgl.BufferUtils.createFloatBuffer(simp.vertices.size * 16)
-                        for (v in simp.vertices) {
-                            vd.put(v.position.x).put(v.position.y).put(v.position.z)
-                            vd.put(v.normal.x).put(v.normal.y).put(v.normal.z)
-                            vd.put(v.texCoords[0]).put(v.texCoords[1])
-                            vd.put(1f).put(1f).put(1f).put(1f)
-                            vd.put(1f).put(0f).put(0f).put(1f)
-                        }
-                        vd.flip()
-                        val id = org.lwjgl.BufferUtils.createIntBuffer(simp.indices.size)
-                        simp.indices.forEach { id.put(it) }
-                        id.flip()
-                        val layout = com.bingbaihanji.fxgl3d.graphics.VertexLayout().withStride(16)
-                            .addAttribute(0, 3).addAttribute(1, 3).addAttribute(2, 2)
-                            .addAttribute(3, 4).addAttribute(4, 4)
-                        lodBuf.uploadVertexData(vd, layout)
-                        lodBuf.uploadIndexData(id)
-                        lodBuf
-                    }
-                    entry.lodBuffers = lodBufs
-                } catch (e: Exception) {
-                    logger.warn("LOD generation failed for mesh: {}", e.message)
-                }
-            }
+            // LOD generation is intentionally not performed on the GL upload path.
+            // Generating QEM meshes here blocks the render thread on large models.
         }
 
         pendingMeshes.clear()

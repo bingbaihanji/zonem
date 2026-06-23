@@ -12,7 +12,9 @@ object HausdorffDistance {
      */
     fun compute(source: List<Vector3f>, target: List<Vector3f>): Triple<Float, Float, Float> {
         val targetKd = KdTree(target)
-        var maxDist = 0f; var sum = 0f; var sumSq = 0f
+        var maxDist = 0f;
+        var sum = 0f;
+        var sumSq = 0f
 
         for (p in source) {
             val nearest = targetKd.nearest(p)

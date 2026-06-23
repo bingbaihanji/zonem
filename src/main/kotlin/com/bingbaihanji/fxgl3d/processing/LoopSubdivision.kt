@@ -20,7 +20,9 @@ object LoopSubdivision {
         // Count edge occurrences for boundary detection
         val edgeCount = HashMap<Long, Int>()
         for (ti in 0 until tCount) {
-            val a = indices[ti * 3]; val b = indices[ti * 3 + 1]; val c = indices[ti * 3 + 2]
+            val a = indices[ti * 3];
+            val b = indices[ti * 3 + 1];
+            val c = indices[ti * 3 + 2]
             edgeCount[edgeKey(a, b)] = (edgeCount[edgeKey(a, b)] ?: 0) + 1
             edgeCount[edgeKey(b, c)] = (edgeCount[edgeKey(b, c)] ?: 0) + 1
             edgeCount[edgeKey(c, a)] = (edgeCount[edgeKey(c, a)] ?: 0) + 1
@@ -28,9 +30,12 @@ object LoopSubdivision {
 
         // Build edge-to-opposite-vertices mapping
         data class EdgeInfo(var opA: Int = -1, var opB: Int = -1)
+
         val edgeInfo = HashMap<Long, EdgeInfo>()
         for (ti in 0 until tCount) {
-            val a = indices[ti * 3]; val b = indices[ti * 3 + 1]; val c = indices[ti * 3 + 2]
+            val a = indices[ti * 3];
+            val b = indices[ti * 3 + 1];
+            val c = indices[ti * 3 + 2]
             for ((v0, v1) in listOf(a to b, b to c, c to a)) {
                 val k = edgeKey(v0, v1)
                 val info = edgeInfo.getOrPut(k) { EdgeInfo() }
@@ -45,7 +50,9 @@ object LoopSubdivision {
         val edgeMidVerts = ArrayList<Float>()
 
         for (ti in 0 until tCount) {
-            val a = indices[ti * 3]; val b = indices[ti * 3 + 1]; val c = indices[ti * 3 + 2]
+            val a = indices[ti * 3];
+            val b = indices[ti * 3 + 1];
+            val c = indices[ti * 3 + 2]
             for ((v0, v1) in listOf(a to b, b to c, c to a)) {
                 val k = edgeKey(v0, v1)
                 if (k in edgeMap) continue
@@ -59,7 +66,8 @@ object LoopSubdivision {
                     edgeMidVerts.add((vertices[v0 * 3 + 2] + vertices[v1 * 3 + 2]) * 0.5f)
                 } else {
                     val info = edgeInfo[k]!!
-                    val opA = info.opA; val opB = info.opB
+                    val opA = info.opA;
+                    val opB = info.opB
                     edgeMidVerts.add(3f / 8f * (vertices[v0 * 3] + vertices[v1 * 3]) + 1f / 8f * (vertices[opA * 3] + vertices[opB * 3]))
                     edgeMidVerts.add(3f / 8f * (vertices[v0 * 3 + 1] + vertices[v1 * 3 + 1]) + 1f / 8f * (vertices[opA * 3 + 1] + vertices[opB * 3 + 1]))
                     edgeMidVerts.add(3f / 8f * (vertices[v0 * 3 + 2] + vertices[v1 * 3 + 2]) + 1f / 8f * (vertices[opA * 3 + 2] + vertices[opB * 3 + 2]))
@@ -70,7 +78,9 @@ object LoopSubdivision {
         // Build neighbor lists for even vertex update
         val neighbors = Array(vCount) { HashSet<Int>() }
         for (ti in 0 until tCount) {
-            val a = indices[ti * 3]; val b = indices[ti * 3 + 1]; val c = indices[ti * 3 + 2]
+            val a = indices[ti * 3];
+            val b = indices[ti * 3 + 1];
+            val c = indices[ti * 3 + 2]
             neighbors[a].add(b); neighbors[a].add(c)
             neighbors[b].add(a); neighbors[b].add(c)
             neighbors[c].add(a); neighbors[c].add(b)
@@ -117,8 +127,12 @@ object LoopSubdivision {
         // Build new indices: each old triangle → 4
         val newIdx = ArrayList<Int>()
         for (ti in 0 until tCount) {
-            val a = indices[ti * 3]; val b = indices[ti * 3 + 1]; val c = indices[ti * 3 + 2]
-            val ab = edgeMap[edgeKey(a, b)]!!; val bc = edgeMap[edgeKey(b, c)]!!; val ca = edgeMap[edgeKey(c, a)]!!
+            val a = indices[ti * 3];
+            val b = indices[ti * 3 + 1];
+            val c = indices[ti * 3 + 2]
+            val ab = edgeMap[edgeKey(a, b)]!!;
+            val bc = edgeMap[edgeKey(b, c)]!!;
+            val ca = edgeMap[edgeKey(c, a)]!!
             newIdx.add(a); newIdx.add(ab); newIdx.add(ca)
             newIdx.add(ab); newIdx.add(b); newIdx.add(bc)
             newIdx.add(ca); newIdx.add(bc); newIdx.add(c)

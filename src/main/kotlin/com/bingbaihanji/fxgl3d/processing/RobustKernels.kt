@@ -6,6 +6,7 @@ import kotlin.math.abs
 interface RobustKernel {
     /** 给定残差返回权重（IRLS 重加权）。 */
     fun weight(residual: Float): Float
+
     /** 损失函数值。 */
     fun loss(residual: Float): Float
 }
@@ -18,6 +19,7 @@ class TukeyKernel(private val k: Float = 0.05f) : RobustKernel {
         val x = 1f - (a / k) * (a / k)
         return x * x
     }
+
     override fun loss(residual: Float): Float {
         val a = abs(residual)
         if (a >= k) return k * k / 6f
@@ -32,6 +34,7 @@ class HuberKernel(private val k: Float = 0.05f) : RobustKernel {
         val a = abs(residual)
         return if (a <= k) 1f else k / a
     }
+
     override fun loss(residual: Float): Float {
         val a = abs(residual)
         return if (a <= k) 0.5f * residual * residual else k * (a - 0.5f * k)

@@ -25,7 +25,9 @@ object CurvatureEstimation {
 
         // Per-face data
         for (ti in indices.indices step 3) {
-            val a = vertices[indices[ti]]; val b = vertices[indices[ti + 1]]; val c = vertices[indices[ti + 2]]
+            val a = vertices[indices[ti]];
+            val b = vertices[indices[ti + 1]];
+            val c = vertices[indices[ti + 2]]
             val nrm = Vector3f(b).sub(a).cross(Vector3f(c).sub(a))
             faceAreas.add(nrm.length() * 0.5f)
             nrm.normalize()
@@ -38,7 +40,9 @@ object CurvatureEstimation {
 
         for (ti in indices.indices step 3) {
             val fi = ti / 3
-            val i0 = indices[ti]; val i1 = indices[ti + 1]; val i2 = indices[ti + 2]
+            val i0 = indices[ti];
+            val i1 = indices[ti + 1];
+            val i2 = indices[ti + 2]
             val area = faceAreas[fi] / 3f
             voronoiAreas[i0] += area; voronoiAreas[i1] += area; voronoiAreas[i2] += area
         }
@@ -57,13 +61,23 @@ object CurvatureEstimation {
             if (voronoiAreas[i] < 1e-10f) continue
             var angleSum = 0f
             for (ti in indices.indices step 3) {
-                val i0 = indices[ti]; val i1 = indices[ti + 1]; val i2 = indices[ti + 2]
+                val i0 = indices[ti];
+                val i1 = indices[ti + 1];
+                val i2 = indices[ti + 2]
                 if (i0 != i && i1 != i && i2 != i) continue
                 // Find vertex position in triangle
-                val vi = when (i) { i0 -> 0; i1 -> 1; i2 -> 2; else -> continue }
-                val va = when (vi) { 0 -> vertices[i0]; 1 -> vertices[i1]; 2 -> vertices[i2]; else -> continue }
-                val vb = when (vi) { 0 -> vertices[i1]; 1 -> vertices[i2]; 2 -> vertices[i0]; else -> continue }
-                val vc = when (vi) { 0 -> vertices[i2]; 1 -> vertices[i0]; 2 -> vertices[i1]; else -> continue }
+                val vi = when (i) {
+                    i0 -> 0; i1 -> 1; i2 -> 2; else -> continue
+                }
+                val va = when (vi) {
+                    0 -> vertices[i0]; 1 -> vertices[i1]; 2 -> vertices[i2]; else -> continue
+                }
+                val vb = when (vi) {
+                    0 -> vertices[i1]; 1 -> vertices[i2]; 2 -> vertices[i0]; else -> continue
+                }
+                val vc = when (vi) {
+                    0 -> vertices[i2]; 1 -> vertices[i0]; 2 -> vertices[i1]; else -> continue
+                }
                 val e1 = Vector3f(vb).sub(va).normalize()
                 val e2 = Vector3f(vc).sub(va).normalize()
                 val dot = e1.dot(e2).coerceIn(-1f, 1f)
@@ -75,9 +89,11 @@ object CurvatureEstimation {
         // Compute mean curvature from normal magnitude
         val result = mutableListOf<VertexCurvature>()
         for (i in 0 until n) {
-            val H = sqrt(meanCurvNormals[i * 3] * meanCurvNormals[i * 3] +
+            val H = sqrt(
+                meanCurvNormals[i * 3] * meanCurvNormals[i * 3] +
                         meanCurvNormals[i * 3 + 1] * meanCurvNormals[i * 3 + 1] +
-                        meanCurvNormals[i * 3 + 2] * meanCurvNormals[i * 3 + 2])
+                        meanCurvNormals[i * 3 + 2] * meanCurvNormals[i * 3 + 2]
+            )
             val K = gaussianCurvatures[i]
 
             // k1 = H + sqrt(H^2 - K), k2 = H - sqrt(H^2 - K)
@@ -91,13 +107,15 @@ object CurvatureEstimation {
 
             val curvedness = sqrt((k1 * k1 + k2 * k2) / 2f)
 
-            result.add(VertexCurvature(
-                meanCurvature = H.coerceIn(-1e6f, 1e6f),
-                gaussianCurvature = K.coerceIn(-1e6f, 1e6f),
-                k1 = k1, k2 = k2,
-                shapeIndex = shapeIdx,
-                curvedness = curvedness
-            ))
+            result.add(
+                VertexCurvature(
+                    meanCurvature = H.coerceIn(-1e6f, 1e6f),
+                    gaussianCurvature = K.coerceIn(-1e6f, 1e6f),
+                    k1 = k1, k2 = k2,
+                    shapeIndex = shapeIdx,
+                    curvedness = curvedness
+                )
+            )
         }
         return result
     }

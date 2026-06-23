@@ -39,7 +39,8 @@ object ICPAlign {
             if (correspondences.size < 3) break
 
             // 2. Compute centroids
-            val srcCentroid = Vector3f(); val tgtCentroid = Vector3f()
+            val srcCentroid = Vector3f();
+            val tgtCentroid = Vector3f()
             for ((si, t) in correspondences) {
                 val s = source[si].mulPosition(transform, Vector3f())
                 srcCentroid.add(s); tgtCentroid.add(t)

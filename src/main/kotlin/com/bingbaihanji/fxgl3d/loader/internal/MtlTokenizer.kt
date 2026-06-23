@@ -50,6 +50,7 @@ object MtlTokenizer {
                 val argc = when (tok.lowercase()) {
                     "-blendu", "-blendv", "-boost", "-texres", "-clamp",
                     "-bm", "-imfchan", "-type" -> 1
+
                     "-mm" -> 2
                     "-o", "-s", "-t" -> 3
                     else -> 1

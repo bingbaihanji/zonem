@@ -35,7 +35,9 @@ object CloudCleaning {
         }
         val mean = sum / points.size
         var variance = 0f
-        for (d in avgDists) { val diff = d - mean; variance += diff * diff }
+        for (d in avgDists) {
+            val diff = d - mean; variance += diff * diff
+        }
         variance /= points.size
         val threshold = mean + stddevMul * sqrt(variance)
 

@@ -26,7 +26,9 @@ object TangentGenerator {
         val idx = mesh.indices
         var k = 0
         while (k + 2 < idx.size) {
-            val i0 = idx[k]; val i1 = idx[k + 1]; val i2 = idx[k + 2]
+            val i0 = idx[k];
+            val i1 = idx[k + 1];
+            val i2 = idx[k + 2]
             k += 3
 
             val v0 = mesh.vertices[i0]

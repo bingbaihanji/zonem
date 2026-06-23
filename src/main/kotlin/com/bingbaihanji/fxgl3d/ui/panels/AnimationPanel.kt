@@ -3,7 +3,9 @@ package com.bingbaihanji.fxgl3d.ui.panels
 import com.bingbaihanji.fxgl3d.animation.AnimationClip
 import com.bingbaihanji.fxgl3d.scene.SceneManager
 import com.bingbaihanji.fxgl3d.scene.SelectionChangedEvent
+import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.util.EventBus
+import javafx.animation.AnimationTimer
 import javafx.geometry.Pos
 import javafx.scene.control.*
 import javafx.scene.layout.HBox
@@ -11,7 +13,7 @@ import javafx.scene.layout.VBox
 import javafx.util.StringConverter
 
 /** 动画面板，控制动画播放、速度、循环等参数，支持多动画切换。 */
-class AnimationPanel(private val sceneManager: SceneManager) : VBox(4.0) {
+class AnimationPanel(private val sceneManager: SceneManager) : VBox(4.0), Disposable {
     private val player get() = sceneManager.animationPlayer
     private val title = Label("动画").apply { style = "-fx-font-weight: bold; -fx-font-size: 12px;" }
     private val clipCombo = ComboBox<AnimationClip>().apply {
@@ -32,10 +34,16 @@ class AnimationPanel(private val sceneManager: SceneManager) : VBox(4.0) {
     ).apply { alignment = Pos.CENTER }
     private val loopCheck = CheckBox("循环").apply { isSelected = true }
     private var updatingUI = false
+    private val subscriptions = mutableListOf<EventBus.Subscription>()
+    private val timer = object : AnimationTimer() {
+        override fun handle(now: Long) {
+            refreshUI()
+        }
+    }
 
     init {
         prefWidth = 220.0
-        style = "-fx-padding: 8; -fx-background-color: #e8e8e8; -fx-border-color: #ccc; -fx-border-width: 1 0 0 0;"
+        style = "-fx-padding: 8; -fx-background-color: #181825; -fx-border-color: #313244; -fx-border-width: 1 0 0 0;"
 
         val controls = HBox(
             6.0,
@@ -69,7 +77,7 @@ class AnimationPanel(private val sceneManager: SceneManager) : VBox(4.0) {
         children.addAll(title, clipCombo, timeLabel, progress, controls, speedBox, loopCheck)
         isVisible = false; isManaged = false
 
-        EventBus.subscribe<SelectionChangedEvent> { event ->
+        subscriptions += EventBus.subscribeUI<SelectionChangedEvent> { event ->
             val obj = event.sceneObject
             val clips = obj?.animations ?: emptyList()
             val hasAnim = clips.isNotEmpty()
@@ -85,11 +93,7 @@ class AnimationPanel(private val sceneManager: SceneManager) : VBox(4.0) {
         }
 
         // 每帧刷新进度条和时间标签
-        object : javafx.animation.AnimationTimer() {
-            override fun handle(now: Long) {
-                refreshUI()
-            }
-        }.start()
+        timer.start()
     }
 
     private fun refreshUI() {
@@ -98,5 +102,11 @@ class AnimationPanel(private val sceneManager: SceneManager) : VBox(4.0) {
         progress.value = if (clip.duration > 0) player.currentTime / clip.duration else 0.0
         timeLabel.text = "${"%.1f".format(player.currentTime)}s / ${"%.1f".format(clip.duration)}s"
         updatingUI = false
+    }
+
+    override fun dispose() {
+        timer.stop()
+        subscriptions.forEach { it.close() }
+        subscriptions.clear()
     }
 }

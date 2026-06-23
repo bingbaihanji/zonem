@@ -244,8 +244,10 @@ class Renderer(
         this.axesVao = axesVao; this.axesIndexCount = axesCount
     }
 
-    private fun shadowPrePass(objects: List<SceneObject>, dirLights: List<com.bingbaihanji.fxgl3d.renderer.DirectionalLight>,
-                              cameraPos: Vector3f, viewportW: Int, viewportH: Int) {
+    private fun shadowPrePass(
+        objects: List<SceneObject>, dirLights: List<com.bingbaihanji.fxgl3d.renderer.DirectionalLight>,
+        cameraPos: Vector3f, viewportW: Int, viewportH: Int
+    ) {
         val cam = camera ?: return
         val shadowLight = dirLights.first { it.castsShadows }
         val camRot = cam.getRotationQuat()
@@ -270,5 +272,10 @@ class Renderer(
         envMap.dispose()
         postPipeline.dispose()
         occlusionCuller.dispose()
+        skyboxRenderer.dispose()
+        trackball.dispose()
+        geometryPass.dispose()
+        pbrPass.dispose()
+        ShaderManager.dispose()
     }
 }

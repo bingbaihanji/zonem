@@ -41,8 +41,12 @@ object ScreenQuad {
     }
 
     fun dispose() {
-        if (vao != 0) { glDeleteVertexArrays(vao); vao = 0 }
-        if (vbo != 0) { glDeleteBuffers(vbo); vbo = 0 }
+        if (vao != 0) {
+            glDeleteVertexArrays(vao); vao = 0
+        }
+        if (vbo != 0) {
+            glDeleteBuffers(vbo); vbo = 0
+        }
         initialized = false
     }
 }

@@ -194,45 +194,46 @@ class PcdLoader : ModelLoader {
         }
         val stride = strides.sum()
 
-        val channel = FileChannel.open(file.toPath(), StandardOpenOption.READ)
-        val buffer = channel.map(
-            FileChannel.MapMode.READ_ONLY,
-            header.headerEndOffset,
-            file.length() - header.headerEndOffset,
-        )
-        buffer.order(ByteOrder.LITTLE_ENDIAN)
+        FileChannel.open(file.toPath(), StandardOpenOption.READ).use { channel ->
+            val buffer = channel.map(
+                FileChannel.MapMode.READ_ONLY,
+                header.headerEndOffset,
+                file.length() - header.headerEndOffset,
+            )
+            buffer.order(ByteOrder.LITTLE_ENDIAN)
 
-        val vertices = mutableListOf<Vertex>()
-        val count = min(header.pointCount, buffer.remaining() / stride)
+            val vertices = mutableListOf<Vertex>()
+            val count = min(header.pointCount, buffer.remaining() / stride)
 
-        for (i in 0 until count) {
-            val startPos = buffer.position()
-            val pos = if (xIdx >= 0) {
-                Vector3f(
-                    readField(buffer, header.sizes.getOrElse(xIdx) { 4 }, header.types.getOrElse(xIdx) { 'F' }),
-                    readField(buffer, header.sizes.getOrElse(yIdx) { 4 }, header.types.getOrElse(yIdx) { 'F' }),
-                    readField(buffer, header.sizes.getOrElse(zIdx) { 4 }, header.types.getOrElse(zIdx) { 'F' }),
-                )
-            } else {
-                Vector3f()
+            for (i in 0 until count) {
+                val startPos = buffer.position()
+                val pos = if (xIdx >= 0) {
+                    Vector3f(
+                        readField(buffer, header.sizes.getOrElse(xIdx) { 4 }, header.types.getOrElse(xIdx) { 'F' }),
+                        readField(buffer, header.sizes.getOrElse(yIdx) { 4 }, header.types.getOrElse(yIdx) { 'F' }),
+                        readField(buffer, header.sizes.getOrElse(zIdx) { 4 }, header.types.getOrElse(zIdx) { 'F' }),
+                    )
+                } else {
+                    Vector3f()
+                }
+
+                val color = if (rgbIdx >= 0) {
+                    // Seek to rgb field position
+                    val offset = strides.take(rgbIdx).sum()
+                    buffer.position(startPos + offset)
+                    val raw = readField(buffer, 4, 'I').toInt()
+                    buffer.position(startPos + stride)
+                    unpackRgb(raw)
+                } else {
+                    buffer.position(startPos + stride)
+                    null
+                }
+
+                vertices.add(Vertex(position = pos, color = color))
             }
 
-            val color = if (rgbIdx >= 0) {
-                // Seek to rgb field position
-                val offset = strides.take(rgbIdx).sum()
-                buffer.position(startPos + offset)
-                val raw = readField(buffer, 4, 'I').toInt()
-                buffer.position(startPos + stride)
-                unpackRgb(raw)
-            } else {
-                buffer.position(startPos + stride)
-                null
-            }
-
-            vertices.add(Vertex(position = pos, color = color))
+            return vertices
         }
-
-        return vertices
     }
 
     private fun readField(buffer: ByteBuffer, size: Int, type: Char): Float {

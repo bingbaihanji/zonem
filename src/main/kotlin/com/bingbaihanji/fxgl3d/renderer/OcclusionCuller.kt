@@ -4,8 +4,8 @@ import com.bingbaihanji.fxgl3d.scene.SceneObject
 import com.bingbaihanji.fxgl3d.util.toFloatArray
 import org.joml.Matrix4f
 import org.lwjgl.opengl.GL15.*
-import org.lwjgl.opengl.GL30.*
-import org.lwjgl.opengl.GL33.*
+import org.lwjgl.opengl.GL30.glBindVertexArray
+import org.lwjgl.opengl.GL33.GL_ANY_SAMPLES_PASSED
 
 /**
  * 硬件遮挡剔除：使用 GL_ANY_SAMPLES_PASSED 查询，1 帧延迟。

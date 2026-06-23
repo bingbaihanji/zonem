@@ -11,6 +11,8 @@ class SkyboxRenderer : Disposable {
     private val equirectShader by lazy { ShaderManager.get("skybox_equirect") }
     private val proceduralShader by lazy { ShaderManager.get("skybox_procedural") }
     private var vao = 0
+    private var vbo = 0
+    private var ebo = 0
     private var indexCount = 0
     private var initialized = false
 
@@ -29,8 +31,8 @@ class SkyboxRenderer : Disposable {
             0, 1, 2, 2, 3, 0,
         )
         vao = glGenVertexArrays()
-        val vbo = glGenBuffers()
-        val ebo = glGenBuffers()
+        vbo = glGenBuffers()
+        ebo = glGenBuffers()
         glBindVertexArray(vao)
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
         glBufferData(GL_ARRAY_BUFFER, verts, GL_STATIC_DRAW)
@@ -92,6 +94,15 @@ class SkyboxRenderer : Disposable {
     }
 
     override fun dispose() {
-        if (vao != 0) glDeleteVertexArrays(vao)
+        if (vbo != 0) {
+            glDeleteBuffers(vbo); vbo = 0
+        }
+        if (ebo != 0) {
+            glDeleteBuffers(ebo); ebo = 0
+        }
+        if (vao != 0) {
+            glDeleteVertexArrays(vao); vao = 0
+        }
+        initialized = false
     }
 }

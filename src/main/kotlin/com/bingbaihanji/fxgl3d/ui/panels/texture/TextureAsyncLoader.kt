@@ -3,7 +3,6 @@ package com.bingbaihanji.fxgl3d.ui.panels.texture
 import javafx.application.Platform
 import javafx.scene.image.Image
 import javafx.scene.image.PixelReader
-import javafx.scene.image.PixelWriter
 import javafx.scene.image.WritableImage
 import javafx.scene.paint.Color
 import java.io.File
@@ -19,6 +18,7 @@ object TextureAsyncLoader {
             val channelImages: Map<TextureCanvas.Channel, Image>,
             val hasAlpha: Boolean,
         ) : Result()
+
         data class Failure(val error: String) : Result()
     }
 
@@ -50,8 +50,10 @@ object TextureAsyncLoader {
             val gImg = WritableImage(w, h)
             val bImg = WritableImage(w, h)
             val aImg = WritableImage(w, h)
-            val rW = rImg.pixelWriter; val gW = gImg.pixelWriter
-            val bW = bImg.pixelWriter; val aW = aImg.pixelWriter
+            val rW = rImg.pixelWriter;
+            val gW = gImg.pixelWriter
+            val bW = bImg.pixelWriter;
+            val aW = aImg.pixelWriter
 
             var hasAlpha = false
             for (y in 0 until h) {

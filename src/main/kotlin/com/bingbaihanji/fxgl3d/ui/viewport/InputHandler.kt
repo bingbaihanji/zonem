@@ -37,7 +37,8 @@ class InputHandler(
     private fun handleMove(e: javafx.scene.input.MouseEvent, canvas: GLCanvas) {
         val mm = sceneManager.measureManager
         if (mm.mode != com.bingbaihanji.fxgl3d.measure.MeasureMode.OFF) {
-            val vw = camera.getViewportW(); val vh = camera.getViewportH()
+            val vw = camera.getViewportW();
+            val vh = camera.getViewportH()
             mm.handleMove((e.x * vw / canvas.width).toFloat(), (e.y * vh / canvas.height).toFloat(), vw, vh)
         }
     }
@@ -89,7 +90,7 @@ class InputHandler(
             KeyCode.N -> Config.update { it.copy(showNormals = !it.showNormals) }
             KeyCode.B -> Config.update { it.copy(showBoundingBox = !it.showBoundingBox) }
             KeyCode.G -> Config.update { it.copy(showGrid = !it.showGrid) }
-            KeyCode.F5 -> {
+            KeyCode.F5 -> com.bingbaihanji.fxgl3d.util.GlTaskQueue.submit {
                 ShaderManager.reloadAll()
                 logger.info("Shaders reloaded")
             }

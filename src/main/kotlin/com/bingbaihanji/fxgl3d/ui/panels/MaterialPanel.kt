@@ -1,9 +1,10 @@
 package com.bingbaihanji.fxgl3d.ui.panels
 
 import com.bingbaihanji.fxgl3d.scene.SceneManager
-import com.bingbaihanji.fxgl3d.ui.panels.texture.TextureViewer
 import com.bingbaihanji.fxgl3d.scene.SceneObject
 import com.bingbaihanji.fxgl3d.scene.SelectionChangedEvent
+import com.bingbaihanji.fxgl3d.ui.panels.texture.TextureViewer
+import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.util.EventBus
 import javafx.geometry.Pos
 import javafx.scene.control.*
@@ -14,9 +15,10 @@ import javafx.scene.layout.VBox
 import javafx.scene.paint.Color
 
 /** PBR 材质编辑面板，选中物体后可调节 metallic/roughness/AO/自发光等参数。 */
-class MaterialPanel(private val sceneManager: SceneManager) : VBox(6.0) {
+class MaterialPanel(private val sceneManager: SceneManager) : VBox(6.0), Disposable {
     private var currentObj: SceneObject? = null
     private var updatingUI = false
+    private val subscriptions = mutableListOf<EventBus.Subscription>()
 
     private val title = Label("材质").apply { style = "-fx-font-weight: bold; -fx-font-size: 12px;" }
 
@@ -30,12 +32,12 @@ class MaterialPanel(private val sceneManager: SceneManager) : VBox(6.0) {
     private val metallicSlider = Slider(0.0, 1.0, 0.0).apply { prefWidth = 120.0 }
     private val roughnessSlider = Slider(0.0, 1.0, 0.5).apply { prefWidth = 120.0 }
     private val aoSlider = Slider(0.0, 1.0, 1.0).apply { prefWidth = 120.0 }
-    private val emissiveIntensitySlider = Slider(0.0, 3.0, 0.05).apply { prefWidth = 120.0 }
+    private val emissiveIntensitySlider = Slider(0.0, 3.0, 0.25).apply { prefWidth = 120.0 }
 
     private val metallicField = createField("0.00")
     private val roughnessField = createField("0.50")
     private val aoField = createField("1.00")
-    private val emissiveIntensityField = createField("0.05")
+    private val emissiveIntensityField = createField("0.25")
 
     private val emissiveColorPicker = javafx.scene.control.ColorPicker(Color.WHITE).apply {
         prefWidth = 60.0; style = "-fx-padding: 1;"
@@ -48,7 +50,7 @@ class MaterialPanel(private val sceneManager: SceneManager) : VBox(6.0) {
 
     init {
         prefWidth = 220.0
-        style = "-fx-padding: 8; -fx-background-color: #e8e8e8; -fx-border-color: #ccc; -fx-border-width: 1 0 0 0;"
+        style = "-fx-padding: 8; -fx-background-color: #181825; -fx-border-color: #313244; -fx-border-width: 1 0 0 0;"
 
         val grid = GridPane().apply { hgap = 4.0; vgap = 4.0; alignment = Pos.CENTER }
 
@@ -85,7 +87,7 @@ class MaterialPanel(private val sceneManager: SceneManager) : VBox(6.0) {
         children.addAll(title, grid, viewTextureBtn)
         isVisible = false; isManaged = false
 
-        EventBus.subscribe<SelectionChangedEvent> { event ->
+        subscriptions += EventBus.subscribeUI<SelectionChangedEvent> { event ->
             currentObj = event.sceneObject
             val hasMat = currentObj?.model?.materials?.firstOrNull() != null
             isVisible = hasMat; isManaged = hasMat
@@ -167,5 +169,11 @@ class MaterialPanel(private val sceneManager: SceneManager) : VBox(6.0) {
 
     private fun createField(text: String) = TextField(text).apply {
         prefWidth = 50.0; style = "-fx-font-size: 10px; -fx-padding: 1 3;"
+    }
+
+    override fun dispose() {
+        subscriptions.forEach { it.close() }
+        subscriptions.clear()
+        currentObj = null
     }
 }

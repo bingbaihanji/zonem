@@ -14,8 +14,12 @@ object MarchingCubes {
         val vList = ArrayList<Float>()
         val iList = ArrayList<Int>()
         val cs = grid.cellSize
-        val ox = grid.originX; val oy = grid.originY; val oz = grid.originZ
-        val nx = grid.nx; val ny = grid.ny; val nz = grid.nz
+        val ox = grid.originX;
+        val oy = grid.originY;
+        val oz = grid.originZ
+        val nx = grid.nx;
+        val ny = grid.ny;
+        val nz = grid.nz
 
         // Cache vertices at edges: key = (z*ny*nx + y*nx + x) * 12 + edgeIdx → vertexIndex
         val edgeVertIdx = HashMap<Int, Int>()
@@ -48,10 +52,13 @@ object MarchingCubes {
                         if ((edges and (1 shl e)) == 0) continue
                         // Try cache first
                         val cached = edgeVertIdx[cellBase * 12 + e]
-                        if (cached != null) { edgeToGlobal[e] = cached; continue }
+                        if (cached != null) {
+                            edgeToGlobal[e] = cached; continue
+                        }
 
                         val (a, b) = EDGE_VERTICES[e]
-                        val va = v[a]; val vb = v[b]
+                        val va = v[a];
+                        val vb = v[b]
                         val t = if (abs(vb - va) < 1e-10f) 0.5f else (isoLevel - va) / (vb - va)
                         vList.add((ox + (x + CORNER_X[a]) * cs) + t * (CORNER_X[b] - CORNER_X[a]) * cs)
                         vList.add((oy + (y + CORNER_Y[a]) * cs) + t * (CORNER_Y[b] - CORNER_Y[a]) * cs)

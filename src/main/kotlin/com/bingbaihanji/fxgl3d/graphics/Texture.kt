@@ -2,6 +2,8 @@ package com.bingbaihanji.fxgl3d.graphics
 
 import com.bingbaihanji.fxgl3d.util.Disposable
 import org.lwjgl.opengl.EXTTextureFilterAnisotropic
+import org.lwjgl.opengl.GL
+import org.lwjgl.opengl.GL14.GL_TEXTURE_LOD_BIAS
 import org.lwjgl.opengl.GL30.*
 import org.lwjgl.stb.STBImage.*
 import org.lwjgl.system.MemoryStack
@@ -33,6 +35,9 @@ class Texture(val id: Int, val width: Int, val height: Int) : Disposable {
     }
 
     companion object {
+        private const val MAX_TEXTURE_ANISOTROPY = 16f
+        private const val TEXTURE_LOD_BIAS = 0.35f
+
         /** 从文件路径加载纹理图片并生成 OpenGL 纹理对象（sRGB 色彩空间，用于颜色贴图） */
         fun loadFromFile(path: String): Texture {
             val stack = MemoryStack.stackPush()
@@ -126,13 +131,7 @@ class Texture(val id: Int, val width: Int, val height: Int) : Disposable {
             val internalFormat = if (sRGB) GL_SRGB8_ALPHA8 else GL_RGBA8
             val textureId = glGenTextures()
             glBindTexture(GL_TEXTURE_2D, textureId)
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT)
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT)
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-            // 各向异性过滤：消除倾斜视角下的摩尔纹
-            val maxAniso = glGetFloat(EXTTextureFilterAnisotropic.GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT)
-            glTexParameterf(GL_TEXTURE_2D, EXTTextureFilterAnisotropic.GL_TEXTURE_MAX_ANISOTROPY_EXT, maxAniso)
+            configureSampling()
             glTexImage2D(
                 GL_TEXTURE_2D,
                 0,
@@ -152,17 +151,30 @@ class Texture(val id: Int, val width: Int, val height: Int) : Disposable {
         private fun createTexture(imageData: ByteBuffer, width: Int, height: Int, internalFormat: Int): Texture {
             val textureId = glGenTextures()
             glBindTexture(GL_TEXTURE_2D, textureId)
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT)
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT)
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-            // 各向异性过滤：消除倾斜视角下的摩尔纹
-            val maxAniso = glGetFloat(EXTTextureFilterAnisotropic.GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT)
-            glTexParameterf(GL_TEXTURE_2D, EXTTextureFilterAnisotropic.GL_TEXTURE_MAX_ANISOTROPY_EXT, maxAniso)
+            configureSampling()
             glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, imageData)
             glGenerateMipmap(GL_TEXTURE_2D)
             glBindTexture(GL_TEXTURE_2D, 0)
             return Texture(textureId, width, height)
+        }
+
+        private fun configureSampling() {
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+            glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_LOD_BIAS, TEXTURE_LOD_BIAS)
+
+            val capabilities = GL.getCapabilities()
+            if (capabilities.GL_EXT_texture_filter_anisotropic) {
+                val maxAniso = glGetFloat(EXTTextureFilterAnisotropic.GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT)
+                val targetAniso = maxAniso.coerceIn(1f, MAX_TEXTURE_ANISOTROPY)
+                glTexParameterf(
+                    GL_TEXTURE_2D,
+                    EXTTextureFilterAnisotropic.GL_TEXTURE_MAX_ANISOTROPY_EXT,
+                    targetAniso,
+                )
+            }
         }
     }
 }

@@ -2,7 +2,6 @@ package com.bingbaihanji.fxgl3d.processing
 
 import org.joml.Vector3f
 import java.util.*
-import kotlin.math.sqrt
 
 object PointCloudNormals {
 
@@ -14,7 +13,9 @@ object PointCloudNormals {
 
         for (p in points) {
             val neighbors = kd.kNearest(p, kNeighbors)
-            if (neighbors.size < 3) { normals.add(Vector3f(0f, 1f, 0f)); continue }
+            if (neighbors.size < 3) {
+                normals.add(Vector3f(0f, 1f, 0f)); continue
+            }
 
             val centroid = Vector3f()
             for ((idx, _) in neighbors) centroid.add(points[idx])

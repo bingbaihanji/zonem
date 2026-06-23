@@ -3,7 +3,6 @@ package com.bingbaihanji.fxgl3d.loader
 import com.bingbaihanji.fxgl3d.model.Mesh
 import com.bingbaihanji.fxgl3d.model.Vertex
 import org.joml.Vector3f
-import kotlin.math.sqrt
 
 /**
  * Quadric Error Metrics (Garland-Heckbert) 网格简化。
@@ -31,9 +30,16 @@ object LODGenerator {
 
     /** 对称 4×4 矩阵 */
     private class SymmetricMatrix {
-        var m00 = 0.0; var m01 = 0.0; var m02 = 0.0; var m03 = 0.0
-        var m11 = 0.0; var m12 = 0.0; var m13 = 0.0
-        var m22 = 0.0; var m23 = 0.0; var m33 = 0.0
+        var m00 = 0.0;
+        var m01 = 0.0;
+        var m02 = 0.0;
+        var m03 = 0.0
+        var m11 = 0.0;
+        var m12 = 0.0;
+        var m13 = 0.0
+        var m22 = 0.0;
+        var m23 = 0.0;
+        var m33 = 0.0
 
         constructor()
 
@@ -98,7 +104,8 @@ object LODGenerator {
         val deleted = BooleanArray(vertList.size)
         val triDeleted = BooleanArray(triList.size)
 
-        fun edgeKey(a: Int, b: Int): Long = if (a < b) (a.toLong() shl 32) or b.toLong() else (b.toLong() shl 32) or a.toLong()
+        fun edgeKey(a: Int, b: Int): Long =
+            if (a < b) (a.toLong() shl 32) or b.toLong() else (b.toLong() shl 32) or a.toLong()
 
         fun computeEdge(i: Int, j: Int): Edge? {
             if (i == j) return null
@@ -113,13 +120,17 @@ object LODGenerator {
             val target: FloatArray
             if (kotlin.math.abs(det) > 1e-10) {
                 val invDet = 1.0 / det
-                val x = ((q.m03 * (q.m12 * q.m12 - q.m11 * q.m22) + q.m02 * (q.m01 * q.m22 - q.m02 * q.m12) + q.m01 * (q.m02 * q.m11 - q.m01 * q.m12)) * invDet).toFloat()
-                val y = ((q.m03 * (q.m02 * q.m12 - q.m01 * q.m22) + q.m02 * (q.m00 * q.m22 - q.m02 * q.m02) + q.m01 * (q.m01 * q.m02 - q.m00 * q.m12)) * invDet).toFloat()
-                val z = ((q.m03 * (q.m11 * q.m02 - q.m01 * q.m12) + q.m02 * (q.m02 * q.m01 - q.m00 * q.m11) + q.m01 * (q.m12 * q.m00 - q.m01 * q.m02)) * invDet).toFloat()
+                val x =
+                    ((q.m03 * (q.m12 * q.m12 - q.m11 * q.m22) + q.m02 * (q.m01 * q.m22 - q.m02 * q.m12) + q.m01 * (q.m02 * q.m11 - q.m01 * q.m12)) * invDet).toFloat()
+                val y =
+                    ((q.m03 * (q.m02 * q.m12 - q.m01 * q.m22) + q.m02 * (q.m00 * q.m22 - q.m02 * q.m02) + q.m01 * (q.m01 * q.m02 - q.m00 * q.m12)) * invDet).toFloat()
+                val z =
+                    ((q.m03 * (q.m11 * q.m02 - q.m01 * q.m12) + q.m02 * (q.m02 * q.m01 - q.m00 * q.m11) + q.m01 * (q.m12 * q.m00 - q.m01 * q.m02)) * invDet).toFloat()
                 target = floatArrayOf(x, y, z)
             } else {
                 // Degenerate — use midpoint
-                val a = vertList[i].p; val b = vertList[j].p
+                val a = vertList[i].p;
+                val b = vertList[j].p
                 target = floatArrayOf((a.x + b.x) / 2f, (a.y + b.y) / 2f, (a.z + b.z) / 2f)
             }
 
@@ -185,7 +196,9 @@ object LODGenerator {
 
                 var hasJ = false
                 for (k in indices.indices) {
-                    if (indices[k] == e.j) { indices[k] = e.i; hasJ = true }
+                    if (indices[k] == e.j) {
+                        indices[k] = e.i; hasJ = true
+                    }
                 }
                 if (indices[0] == indices[1] || indices[1] == indices[2] || indices[0] == indices[2]) {
                     // Degenerate — remove

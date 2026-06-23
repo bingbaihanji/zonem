@@ -3,11 +3,13 @@ package com.bingbaihanji.fxgl3d.ui
 import com.bingbaihanji.fxgl3d.camera.ArcballCamera
 import com.bingbaihanji.fxgl3d.loader.LoaderRegistry
 import com.bingbaihanji.fxgl3d.scene.LoadErrorEvent
+import com.bingbaihanji.fxgl3d.ui.DarkTheme
 import com.bingbaihanji.fxgl3d.scene.SceneManager
 import com.bingbaihanji.fxgl3d.ui.menu.MainMenuBar
 import com.bingbaihanji.fxgl3d.ui.panels.*
 import com.bingbaihanji.fxgl3d.ui.toolbar.MainToolBar
 import com.bingbaihanji.fxgl3d.ui.viewport.ViewportPanel
+import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.util.EventBus
 import javafx.scene.control.Alert
 import javafx.scene.control.SplitPane
@@ -26,6 +28,8 @@ class MainWindow(
     private val logger = LoggerFactory.getLogger(MainWindow::class.java)
     val camera = ArcballCamera()
     val sceneManager = SceneManager(loaderRegistry, camera)
+    private val subscriptions = mutableListOf<EventBus.Subscription>()
+    private val disposables = mutableListOf<Disposable>()
 
     fun build(): BorderPane {
         val root = BorderPane()
@@ -35,15 +39,25 @@ class MainWindow(
             MainToolBar(stage, sceneManager),
         )
 
-        val viewportPanel = ViewportPanel(sceneManager, camera)
+        val statusBar = StatusBar(sceneManager)
+        disposables += statusBar
+        val viewportPanel = ViewportPanel(sceneManager, camera, statusBar)
+        disposables += viewportPanel
 
         val leftPanel = SceneTreePanel(sceneManager)
+        disposables += leftPanel
+
+        val propertyPanel = PropertyPanel()
+        val materialPanel = MaterialPanel(sceneManager)
+        val animationPanel = AnimationPanel(sceneManager)
+        val transformPanel = TransformPanel(sceneManager)
+        disposables += listOf(propertyPanel, materialPanel, animationPanel, transformPanel)
 
         val rightPanel = VBox(
-            PropertyPanel(),
-            MaterialPanel(sceneManager),
-            AnimationPanel(sceneManager),
-            TransformPanel(sceneManager),
+            propertyPanel,
+            materialPanel,
+            animationPanel,
+            transformPanel,
         ).apply {
             maxWidth = 240.0
             val clipRect = Rectangle()
@@ -58,17 +72,32 @@ class MainWindow(
         }
         root.center = splitPane
 
-        val statusBar = StatusBar(sceneManager)
+        statusBar.styleClass.add("status-bar")
         root.bottom = statusBar
 
-        EventBus.subscribe<LoadErrorEvent> { event ->
+        // Set style classes for CSS targeting
+        leftPanel.styleClass.add("scene-tree")
+        rightPanel.styleClass.addAll("right-panel", "property-panel")
+
+        subscriptions += EventBus.subscribeUI<LoadErrorEvent> { event ->
             logger.error("Failed to load: {} - {}", event.path, event.message)
-            Alert(Alert.AlertType.ERROR, "Failed to load: ${event.path}\n${event.message}").showAndWait()
+            Alert(Alert.AlertType.ERROR, "Failed to load: ${event.path}\n${event.message}").apply {
+                dialogPane.stylesheets.add(DarkTheme.CSS)
+            }.showAndWait()
         }
 
         Thread.setDefaultUncaughtExceptionHandler { _, e ->
             logger.error("Unhandled exception: {}", e.message, e)
-            Alert(Alert.AlertType.ERROR, "Unexpected error: ${e.message}").showAndWait()
+            Alert(Alert.AlertType.ERROR, "Unexpected error: ${e.message}").apply {
+                dialogPane.stylesheets.add(DarkTheme.CSS)
+            }.showAndWait()
+        }
+
+        stage.setOnCloseRequest {
+            subscriptions.forEach { it.close() }
+            subscriptions.clear()
+            disposables.forEach { it.dispose() }
+            disposables.clear()
         }
 
         // Drag-and-drop file loading

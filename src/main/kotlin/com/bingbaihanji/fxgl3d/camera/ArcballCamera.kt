@@ -221,6 +221,24 @@ class ArcballCamera(
     /** 获取旋转四元数副本 */
     fun getRotationQuat(): Quaternionf = Quaternionf(rotation)
 
+    /** 设置旋转四元数（项目文件恢复时调用） */
+    fun setRotationQuat(x: Float, y: Float, z: Float, w: Float) {
+        rotation.set(x, y, z, w)
+        updatePosition()
+    }
+
+    /** 一次性恢复相机姿态，避免 target/distance/rotation 分步设置产生中间状态。 */
+    fun setPose(
+        targetX: Float, targetY: Float, targetZ: Float,
+        distance: Float,
+        quatX: Float, quatY: Float, quatZ: Float, quatW: Float,
+    ) {
+        target.set(targetX, targetY, targetZ)
+        this.distance = distance.coerceIn(minDistance, maxDistance)
+        rotation.set(quatX, quatY, quatZ, quatW)
+        updatePosition()
+    }
+
     /** 获取用于场景旋转预览的视图矩阵（固定位置，仅应用旋转） */
     fun getRotationViewMatrix(): Matrix4f {
         val pos = Vector3f(0f, 0f, 1.5f)

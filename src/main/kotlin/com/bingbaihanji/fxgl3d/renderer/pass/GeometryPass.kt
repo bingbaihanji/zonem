@@ -98,7 +98,10 @@ class GeometryPass(
 
         // Shadow
         ensureDummy()
-        shader.setMat4("lightSpaceMatrix", shadowMap?.lightSpaceMatrices?.getOrNull(0)?.toFloatArray() ?: FloatArray(16))
+        shader.setMat4(
+            "lightSpaceMatrix",
+            shadowMap?.lightSpaceMatrices?.getOrNull(0)?.toFloatArray() ?: FloatArray(16)
+        )
         glActiveTexture(GL_TEXTURE2)
         if (shadowMap != null) shadowMap.bind(2) else glBindTexture(GL_TEXTURE_2D, dummyTex2D)
         shader.setInt("shadowMap", 2)
@@ -128,11 +131,14 @@ class GeometryPass(
 
             // Select LOD level
             if (com.bingbaihanji.fxgl3d.util.Config.render.lodEnabled && obj.entries.any { it.lodBuffers != null }) {
-                val lodLevel = com.bingbaihanji.fxgl3d.renderer.LODSelector.selectLOD(obj.transform, cameraPos, obj.boundingRadius)
+                val lodLevel =
+                    com.bingbaihanji.fxgl3d.renderer.LODSelector.selectLOD(obj.transform, cameraPos, obj.boundingRadius)
                 for (entry in obj.entries) entry.activeLOD = lodLevel
             }
 
-            for (entry in obj.entries) {
+            for ((mi, entry) in obj.entries.withIndex()) {
+                val meshMatIdx = obj.model.meshes.getOrNull(mi)?.materialIndex ?: -1
+                val mat = if (meshMatIdx in obj.model.materials.indices) obj.model.materials[meshMatIdx] else null
                 val gpuBuf = entry.getActiveBuffer();
                 val texture = entry.diffuseTexture
                 if (cfg.showTexture && texture != null) {
@@ -146,22 +152,28 @@ class GeometryPass(
                 // Normal map (unit 6)
                 val nTex = entry.normalTexture
                 shader.setInt("hasNormalMap", if (nTex != null) 1 else 0)
-                if (nTex != null) { glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, nTex.id) }
+                if (nTex != null) {
+                    glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, nTex.id)
+                }
 
                 // Specular (unit 10)
                 val specTex = entry.specularTexture
                 shader.setInt("hasSpecularMap", if (specTex != null) 1 else 0)
-                if (specTex != null) { glActiveTexture(GL_TEXTURE10); glBindTexture(GL_TEXTURE_2D, specTex.id) }
+                if (specTex != null) {
+                    glActiveTexture(GL_TEXTURE10); glBindTexture(GL_TEXTURE_2D, specTex.id)
+                }
 
                 // Opacity (unit 11)
                 val opTex = entry.opacityTexture
                 shader.setInt("hasOpacityMap", if (opTex != null) 1 else 0)
-                if (opTex != null) { glActiveTexture(GL_TEXTURE11); glBindTexture(GL_TEXTURE_2D, opTex.id) }
+                if (opTex != null) {
+                    glActiveTexture(GL_TEXTURE11); glBindTexture(GL_TEXTURE_2D, opTex.id)
+                }
 
-                val mat = obj.model.materials.firstOrNull()
                 shader.setFloat("opacityFactor", entry.opacity)
                 shader.setFloat("shininessFactor", entry.shininess)
-                shader.setVec3("specularColor",
+                shader.setVec3(
+                    "specularColor",
                     mat?.specularColor?.x ?: 1f,
                     mat?.specularColor?.y ?: 1f,
                     mat?.specularColor?.z ?: 1f
@@ -189,5 +201,11 @@ class GeometryPass(
         }
 
         glActiveTexture(GL_TEXTURE0)
+    }
+
+    fun dispose() {
+        if (dummyTex2D != 0) {
+            glDeleteTextures(dummyTex2D); dummyTex2D = 0
+        }
     }
 }

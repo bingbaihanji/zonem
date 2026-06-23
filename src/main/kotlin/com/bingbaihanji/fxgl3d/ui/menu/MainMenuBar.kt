@@ -1,6 +1,7 @@
 package com.bingbaihanji.fxgl3d.ui.menu
 
 import com.bingbaihanji.fxgl3d.scene.SceneManager
+import com.bingbaihanji.fxgl3d.ui.DarkTheme
 import com.bingbaihanji.fxgl3d.scene.StatusMessageEvent
 import com.bingbaihanji.fxgl3d.ui.panels.LightingDialog
 import com.bingbaihanji.fxgl3d.util.Config
@@ -8,6 +9,8 @@ import com.bingbaihanji.fxgl3d.util.EventBus
 import com.bingbaihanji.fxgl3d.util.FileDialog
 import com.bingbaihanji.fxgl3d.util.ScreenshotRequestEvent
 import javafx.scene.control.*
+import javafx.scene.image.Image
+import javafx.scene.image.ImageView
 import javafx.stage.Stage
 
 /** 主菜单栏，包含文件、视图、渲染等菜单项。 */
@@ -15,6 +18,10 @@ class MainMenuBar(
     private val stage: Stage,
     private val sceneManager: SceneManager,
 ) : MenuBar() {
+    private fun icon(name: String) = ImageView(Image(javaClass.getResourceAsStream("/icon/$name.png"))).apply {
+        fitWidth = 16.0; fitHeight = 16.0; isPreserveRatio = true
+    }
+
     init {
         menus.addAll(
             createFileMenu(),
@@ -30,11 +37,13 @@ class MainMenuBar(
     private fun createFileMenu(): Menu {
         val file = Menu("文件")
         val openItem = MenuItem("打开...").apply {
+                graphic = icon("open")
             setOnAction {
                 FileDialog.openModel(stage)?.let { sceneManager.loadModel(it) }
             }
         }
         val loadHdrItem = MenuItem("加载环境贴图(HDR)...").apply {
+                graphic = icon("texture")
             setOnAction {
                 val chooser = javafx.stage.FileChooser().apply {
                     title = "加载 HDR 环境贴图"
@@ -49,6 +58,7 @@ class MainMenuBar(
         }
         val exitItem = MenuItem("退出").apply { setOnAction { stage.close() } }
         val screenshotItem = MenuItem("导出截图...").apply {
+                graphic = icon("export")
             setOnAction {
                 val chooser = javafx.stage.FileChooser().apply {
                     title = "导出截图"
@@ -60,10 +70,12 @@ class MainMenuBar(
             }
         }
         val clearItem = MenuItem("清空场景").apply {
+                graphic = icon("clear")
             setOnAction {
                 if (sceneManager.sceneGraph.allObjects.isEmpty()) return@setOnAction
                 val alert =
                     Alert(Alert.AlertType.CONFIRMATION, "确定要清空所有已加载的模型吗？", ButtonType.YES, ButtonType.NO)
+                alert.dialogPane.stylesheets.add(DarkTheme.CSS)
                 alert.title = "清空场景"
                 alert.showAndWait().ifPresent { result ->
                     if (result == ButtonType.YES) sceneManager.clearAll()
@@ -71,6 +83,7 @@ class MainMenuBar(
             }
         }
         val saveProjectItem = MenuItem("保存项目...").apply {
+                graphic = icon("save")
             setOnAction {
                 val chooser = javafx.stage.FileChooser().apply {
                     title = "保存项目"
@@ -127,8 +140,8 @@ class MainMenuBar(
             saveProjectItem,
             loadProjectItem,
             exportItem,
-            clearItem,
             SeparatorMenuItem(),
+            clearItem,
             exitItem
         )
         return file
@@ -136,10 +149,13 @@ class MainMenuBar(
 
     private fun createViewMenu(): Menu {
         val view = Menu("视图")
-        val resetItem = MenuItem("重置视角").apply { setOnAction { sceneManager.resetCamera() } }
+        val resetItem = MenuItem("重置视角").apply {
+            graphic = icon("ref")
+            setOnAction { sceneManager.resetCamera() } }
         lateinit var orthoItem: CheckMenuItem
         lateinit var perspItem: CheckMenuItem
         orthoItem = CheckMenuItem("正交投影").apply {
+                graphic = icon("orthogonalProjection")
             setOnAction {
                 perspItem.isSelected = !isSelected
                 sceneManager.camera.orthographic = isSelected
@@ -147,6 +163,7 @@ class MainMenuBar(
             }
         }
         perspItem = CheckMenuItem("透视投影").apply {
+                graphic = icon("perspectiveProjection")
             isSelected = true
             setOnAction {
                 orthoItem.isSelected = !isSelected
@@ -155,10 +172,11 @@ class MainMenuBar(
             }
         }
         val bgColorItem = MenuItem("背景颜色...").apply {
+                graphic = icon("backgroundColor")
             setOnAction {
                 val picker = ColorPicker(Config.render.backgroundColor)
                 picker.setOnAction { Config.update { it.copy(backgroundColor = picker.value) } }
-                val dialog = Dialog<Unit>()
+                val dialog = Dialog<Unit>().also { it.dialogPane.stylesheets.add(DarkTheme.CSS); }
                 dialog.dialogPane.content = picker
                 dialog.dialogPane.buttonTypes.add(ButtonType.OK)
                 dialog.showAndWait()
@@ -177,6 +195,7 @@ class MainMenuBar(
             setOnAction { Config.update { it.copy(showNormals = isSelected) } }
         }
         val bboxItem = CheckMenuItem("包围盒").apply {
+                graphic = icon("surroundBox")
             setOnAction { Config.update { it.copy(showBoundingBox = isSelected) } }
         }
         val gridItem = CheckMenuItem("参考网格").apply {
@@ -192,7 +211,7 @@ class MainMenuBar(
                 val slider = Slider(0.5, 10.0, Config.render.pointSize.toDouble())
                 slider.isShowTickLabels = true; slider.isShowTickMarks = true
                 slider.valueProperty().addListener { _, _, v -> Config.update { it.copy(pointSize = v.toFloat()) } }
-                val dialog = Dialog<Unit>()
+                val dialog = Dialog<Unit>().also { it.dialogPane.stylesheets.add(DarkTheme.CSS); }
                 dialog.dialogPane.content = slider
                 dialog.dialogPane.buttonTypes.add(ButtonType.OK)
                 dialog.showAndWait()
@@ -205,6 +224,7 @@ class MainMenuBar(
     private fun createTextureMenu(): Menu {
         val tex = Menu("纹理")
         val showTexItem = CheckMenuItem("显示纹理").apply {
+                graphic = icon("texture")
             isSelected = true
             setOnAction { Config.update { it.copy(showTexture = isSelected) } }
         }
@@ -212,19 +232,20 @@ class MainMenuBar(
             setOnAction {
                 val picker = ColorPicker(Config.render.baseColor)
                 picker.setOnAction { Config.update { it.copy(baseColor = picker.value) } }
-                val dialog = Dialog<Unit>()
+                val dialog = Dialog<Unit>().also { it.dialogPane.stylesheets.add(DarkTheme.CSS); }
                 dialog.dialogPane.content = picker
                 dialog.dialogPane.buttonTypes.add(ButtonType.OK)
                 dialog.showAndWait()
             }
         }
         val ambientItem = MenuItem("环境光强度...").apply {
+                graphic = icon("ambientLight")
             setOnAction {
                 val slider = Slider(0.0, 1.5, Config.render.ambientStrength.toDouble())
                 slider.isShowTickLabels = true; slider.isShowTickMarks = true
                 slider.valueProperty()
                     .addListener { _, _, v -> Config.update { it.copy(ambientStrength = v.toFloat()) } }
-                val dialog = Dialog<Unit>()
+                val dialog = Dialog<Unit>().also { it.dialogPane.stylesheets.add(DarkTheme.CSS); }
                 dialog.dialogPane.content = slider
                 dialog.dialogPane.buttonTypes.add(ButtonType.OK)
                 dialog.showAndWait()
@@ -238,13 +259,16 @@ class MainMenuBar(
         val tools = Menu("工具")
 
         val gpuProfilerItem = MenuItem("GPU 性能分析").apply {
+                graphic = icon("GPU")
             setOnAction { com.bingbaihanji.fxgl3d.ui.profiler.GPUProfiler.show() }
         }
 
         val measureDistItem = RadioMenuItem("距离测量").apply {
+                graphic = icon("distance")
             setOnAction { sceneManager.measureManager.activateMode(com.bingbaihanji.fxgl3d.measure.MeasureMode.DISTANCE) }
         }
         val measureAngleItem = RadioMenuItem("角度测量").apply {
+                graphic = icon("angle")
             setOnAction { sceneManager.measureManager.activateMode(com.bingbaihanji.fxgl3d.measure.MeasureMode.ANGLE) }
         }
         val measureOffItem = RadioMenuItem("关闭测量").apply {
@@ -285,25 +309,36 @@ class MainMenuBar(
         }
         val issKeypointsItem = MenuItem("ISS 关键点").apply { setOnAction { sceneManager.detectKeypoints() } }
         val ransacPlaneItem = MenuItem("RANSAC 平面检测").apply { setOnAction { sceneManager.detectPlanes() } }
-        pcMenu.items.addAll(estNormalsItem, smoothNormsItem, cleanCloudItem, sampleCloudItem,
+        pcMenu.items.addAll(
+            estNormalsItem, smoothNormsItem, cleanCloudItem, sampleCloudItem,
             SeparatorMenuItem(), dbscanItem, issKeypointsItem, ransacPlaneItem,
-            SeparatorMenuItem(), bprItem, poissonItem)
+            SeparatorMenuItem(), bprItem, poissonItem
+        )
 
         // Mesh processing
         val meshMenu = Menu("网格处理")
-        val smoothLapItem = MenuItem("Laplacian 平滑").apply { setOnAction { sceneManager.processSelectedMeshSmooth("laplacian") } }
-        val smoothTaubinItem = MenuItem("Taubin 平滑").apply { setOnAction { sceneManager.processSelectedMeshSmooth("taubin") } }
-        val recomputeNormsItem = MenuItem("重新计算法线").apply { setOnAction { sceneManager.processSelectedMeshRecalcNormals() } }
-        val qemSimplifyItem = MenuItem("QEM 简化 (50%)").apply { setOnAction { sceneManager.simplifySelectedMesh(0.5f) } }
+        val smoothLapItem =
+            MenuItem("Laplacian 平滑").apply { setOnAction { sceneManager.processSelectedMeshSmooth("laplacian") } }
+        val smoothTaubinItem =
+            MenuItem("Taubin 平滑").apply { setOnAction { sceneManager.processSelectedMeshSmooth("taubin") } }
+        val recomputeNormsItem =
+            MenuItem("重新计算法线").apply { setOnAction { sceneManager.processSelectedMeshRecalcNormals() } }
+        val qemSimplifyItem =
+            MenuItem("QEM 简化 (50%)").apply { setOnAction { sceneManager.simplifySelectedMesh(0.5f) } }
         val splitCompItem = MenuItem("分离连通分量").apply { setOnAction { sceneManager.splitSelectedByComponents() } }
         val loopSubdiv1Item = MenuItem("Loop 细分 (×1)").apply { setOnAction { sceneManager.subdivideSelectedMesh(1) } }
         val convexHullItem = MenuItem("凸包 (QuickHull)").apply { setOnAction { sceneManager.computeConvexHull() } }
-        meshMenu.items.addAll(smoothLapItem, smoothTaubinItem, recomputeNormsItem,
-            SeparatorMenuItem(), qemSimplifyItem, splitCompItem, SeparatorMenuItem(), loopSubdiv1Item, convexHullItem)
+        val laplacianDefItem = MenuItem("Laplacian 变形").apply { setOnAction { sceneManager.deformSelectedMesh() } }
+        meshMenu.items.addAll(
+            smoothLapItem, smoothTaubinItem, recomputeNormsItem,
+            SeparatorMenuItem(), qemSimplifyItem, splitCompItem,
+            SeparatorMenuItem(), loopSubdiv1Item, convexHullItem, laplacianDefItem
+        )
 
         // Registration
         val regMenu = Menu("配准")
-        val icpPlaneItem = MenuItem("Point-to-Plane ICP").apply { setOnAction { sceneManager.registerSelectedICPPlane() } }
+        val icpPlaneItem =
+            MenuItem("Point-to-Plane ICP").apply { setOnAction { sceneManager.registerSelectedICPPlane() } }
         val fgrItem = MenuItem("Fast Global Registration").apply { setOnAction { sceneManager.registerFastGlobal() } }
         val poseGraphItem = MenuItem("位姿图优化").apply { setOnAction { sceneManager.optimizePoseGraph() } }
         regMenu.items.addAll(icpPlaneItem, fgrItem, SeparatorMenuItem(), poseGraphItem)
@@ -311,15 +346,21 @@ class MainMenuBar(
         // Analysis
         val analysisMenu = Menu("分析")
         val curvatureItem = MenuItem("计算曲率").apply { setOnAction { sceneManager.processSelectedMeshCurvature() } }
-        val geomMeasureItem = MenuItem("几何测量").apply { setOnAction { sceneManager.processSelectedMeshGeomMeasures() } }
-        val topoMeasureItem = MenuItem("拓扑测量").apply { setOnAction { sceneManager.processSelectedMeshTopoMeasures() } }
+        val geomMeasureItem =
+            MenuItem("几何测量").apply { setOnAction { sceneManager.processSelectedMeshGeomMeasures() } }
+        val topoMeasureItem =
+            MenuItem("拓扑测量").apply { setOnAction { sceneManager.processSelectedMeshTopoMeasures() } }
         val pcaAxesItem = MenuItem("PCA 主轴分析").apply { setOnAction { sceneManager.processSelectedPCA() } }
         val hausdorffItem = MenuItem("Hausdorff 距离").apply { setOnAction { sceneManager.processSelectedHausdorff() } }
         analysisMenu.items.addAll(curvatureItem, geomMeasureItem, topoMeasureItem, pcaAxesItem, hausdorffItem)
 
+        val cancelProcItem = MenuItem("取消当前处理").apply {
+            setOnAction { sceneManager.cancelCurrentProcessing() }
+        }
         tools.items.addAll(
             gpuProfilerItem, SeparatorMenuItem(),
             measureDistItem, measureAngleItem, measureOffItem, clearMeasuresItem,
+            SeparatorMenuItem(), cancelProcItem,
             SeparatorMenuItem(), pcMenu, meshMenu, regMenu, analysisMenu
         )
         return tools
@@ -329,6 +370,7 @@ class MainMenuBar(
         val settings = Menu("设置")
 
         val cameraItem = MenuItem("相机设置...").apply {
+            graphic = icon("camera")
             setOnAction {
                 val cam = sceneManager.camera
 
@@ -377,8 +419,9 @@ class MainMenuBar(
                     add(hint, 0, 3, 2, 1)
                 }
 
-                val dialog = Dialog<ButtonType>()
+                val dialog = Dialog<ButtonType>().also { it.dialogPane.stylesheets.add(DarkTheme.CSS); }
                 dialog.title = "相机设置"
+                dialog.dialogPane.graphic = icon("camera")
                 dialog.dialogPane.content = grid
                 dialog.dialogPane.buttonTypes.addAll(ButtonType.OK, ButtonType.CANCEL)
 
@@ -410,7 +453,7 @@ class MainMenuBar(
                 label.style = "-fx-text-fill: gray; -fx-font-size: 11;"
                 val box = javafx.scene.layout.VBox(8.0, cb, label).apply { padding = javafx.geometry.Insets(12.0) }
 
-                val dialog = Dialog<ButtonType>()
+                val dialog = Dialog<ButtonType>().also { it.dialogPane.stylesheets.add(DarkTheme.CSS); }
                 dialog.title = "MSAA 抗锯齿"
                 dialog.dialogPane.content = box
                 dialog.dialogPane.buttonTypes.addAll(ButtonType.OK, ButtonType.CANCEL)
@@ -476,7 +519,7 @@ class MainMenuBar(
                 slider.isShowTickLabels = true; slider.isShowTickMarks = true
                 slider.valueProperty()
                     .addListener { _, _, v -> Config.update { it.copy(emissiveIntensity = v.toFloat()) } }
-                val dialog = Dialog<Unit>()
+                val dialog = Dialog<Unit>().also { it.dialogPane.stylesheets.add(DarkTheme.CSS); }
                 dialog.dialogPane.content = slider
                 dialog.dialogPane.buttonTypes.add(ButtonType.OK)
                 dialog.showAndWait()

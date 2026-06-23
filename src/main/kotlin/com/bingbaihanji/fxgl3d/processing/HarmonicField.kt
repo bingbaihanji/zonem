@@ -10,7 +10,12 @@ object HarmonicField {
      * @param constrained 指定顶点索引及其固定值
      * @param iterations 迭代次数
      */
-    fun solve(vertices: List<Vector3f>, indices: List<Int>, constrained: Map<Int, Float>, iterations: Int = 100): FloatArray {
+    fun solve(
+        vertices: List<Vector3f>,
+        indices: List<Int>,
+        constrained: Map<Int, Float>,
+        iterations: Int = 100
+    ): FloatArray {
         val n = vertices.size
         val adj = buildAdjacency(n, indices)
         val field = FloatArray(n)
@@ -34,7 +39,9 @@ object HarmonicField {
     private fun buildAdjacency(n: Int, indices: List<Int>): List<List<Int>> {
         val adj = Array(n) { mutableSetOf<Int>() }
         for (ti in indices.indices step 3) {
-            val a = indices[ti]; val b = indices[ti + 1]; val c = indices[ti + 2]
+            val a = indices[ti];
+            val b = indices[ti + 1];
+            val c = indices[ti + 2]
             adj[a].add(b); adj[a].add(c); adj[b].add(a); adj[b].add(c); adj[c].add(a); adj[c].add(b)
         }
         return adj.map { it.toList() }

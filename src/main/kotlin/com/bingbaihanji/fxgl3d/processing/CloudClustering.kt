@@ -46,6 +46,7 @@ object CloudClustering {
                                 labels[n] = clusterId
                                 seeds.add(n)
                             }
+
                             labels[n] == -2 -> { // 噪声点升级为核心点
                                 labels[n] = clusterId
                             }

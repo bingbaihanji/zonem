@@ -2,8 +2,6 @@ package com.bingbaihanji.fxgl3d.processing
 
 import org.joml.Vector3f
 import java.util.*
-import kotlin.math.max
-import kotlin.math.min
 
 /** 简单 KD-Tree 实现，用于点云空间查询（K-NN 和半径搜索）。 */
 class KdTree(points: List<Vector3f>) {
@@ -28,11 +26,17 @@ class KdTree(points: List<Vector3f>) {
     private fun build(points: List<Pair<Vector3f, Int>>, depth: Int): Node? {
         if (points.isEmpty()) return null
         val dim = depth % 3
-        val sorted = points.sortedBy { when (dim) { 0 -> it.first.x; 1 -> it.first.y; else -> it.first.z } }
+        val sorted = points.sortedBy {
+            when (dim) {
+                0 -> it.first.x; 1 -> it.first.y; else -> it.first.z
+            }
+        }
         val median = sorted.size / 2
-        return Node(sorted[median].first, sorted[median].second, dim,
+        return Node(
+            sorted[median].first, sorted[median].second, dim,
             left = build(sorted.take(median), depth + 1),
-            right = build(sorted.drop(median + 1), depth + 1))
+            right = build(sorted.drop(median + 1), depth + 1)
+        )
     }
 
     /** 查找距离 [query] 最近的 [k] 个邻域点，返回 (index, distance) 列表。 */
@@ -47,13 +51,19 @@ class KdTree(points: List<Vector3f>) {
         val dist = node.point.distanceSquared(query)
 
         if (pq.size < k) pq.add(node.index to dist)
-        else if (dist < pq.peek().second) { pq.poll(); pq.add(node.index to dist) }
+        else if (dist < pq.peek().second) {
+            pq.poll(); pq.add(node.index to dist)
+        }
 
-        val splitVal = when (node.splitDim) { 0 -> query.x; 1 -> query.y; else -> query.z }
-        val nodeVal = when (node.splitDim) { 0 -> node.point.x; 1 -> node.point.y; else -> node.point.z }
+        val splitVal = when (node.splitDim) {
+            0 -> query.x; 1 -> query.y; else -> query.z
+        }
+        val nodeVal = when (node.splitDim) {
+            0 -> node.point.x; 1 -> node.point.y; else -> node.point.z
+        }
 
         val near = if (splitVal < nodeVal) node.left else node.right
-        val far  = if (splitVal < nodeVal) node.right else node.left
+        val far = if (splitVal < nodeVal) node.right else node.left
 
         knnSearch(near, query, k, pq)
         val diff = splitVal - nodeVal
@@ -71,8 +81,12 @@ class KdTree(points: List<Vector3f>) {
         if (node == null) return
         if (node.point.distanceSquared(query) <= r2) result.add(node.index)
 
-        val splitVal = when (node.splitDim) { 0 -> query.x; 1 -> query.y; else -> query.z }
-        val nodeVal = when (node.splitDim) { 0 -> node.point.x; 1 -> node.point.y; else -> node.point.z }
+        val splitVal = when (node.splitDim) {
+            0 -> query.x; 1 -> query.y; else -> query.z
+        }
+        val nodeVal = when (node.splitDim) {
+            0 -> node.point.x; 1 -> node.point.y; else -> node.point.z
+        }
 
         val diff = splitVal - nodeVal
         radiusSearch(if (splitVal < nodeVal) node.left else node.right, query, r2, result)
@@ -87,5 +101,6 @@ class KdTree(points: List<Vector3f>) {
 
     val size: Int get() = countNodes(root)
 
-    private fun countNodes(node: Node?): Int = if (node == null) 0 else 1 + countNodes(node.left) + countNodes(node.right)
+    private fun countNodes(node: Node?): Int =
+        if (node == null) 0 else 1 + countNodes(node.left) + countNodes(node.right)
 }

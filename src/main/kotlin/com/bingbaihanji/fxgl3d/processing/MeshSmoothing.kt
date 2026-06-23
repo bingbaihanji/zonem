@@ -1,13 +1,17 @@
 package com.bingbaihanji.fxgl3d.processing
 
 import org.joml.Vector3f
-import kotlin.math.sqrt
 
 /** 网格平滑算法集合：Laplacian、Taubin、HC Laplacian、Unsharp Masking。 */
 object MeshSmoothing {
 
     /** Uniform Laplacian 平滑（迭代 [iterations] 次，强度 [lambda]）。 */
-    fun laplacianSmooth(vertices: List<Vector3f>, indices: List<Int>, iterations: Int = 5, lambda: Float = 0.5f): List<Vector3f> {
+    fun laplacianSmooth(
+        vertices: List<Vector3f>,
+        indices: List<Int>,
+        iterations: Int = 5,
+        lambda: Float = 0.5f
+    ): List<Vector3f> {
         val adj = buildAdjacency(vertices.size, indices)
         var result = vertices.map { Vector3f(it) }
         repeat(iterations) {
@@ -26,7 +30,13 @@ object MeshSmoothing {
     }
 
     /** Taubin λ/μ 平滑（无体积收缩，迭代 [iterations] 次）。 */
-    fun taubinSmooth(vertices: List<Vector3f>, indices: List<Int>, iterations: Int = 5, lambda: Float = 0.5f, mu: Float = -0.53f): List<Vector3f> {
+    fun taubinSmooth(
+        vertices: List<Vector3f>,
+        indices: List<Int>,
+        iterations: Int = 5,
+        lambda: Float = 0.5f,
+        mu: Float = -0.53f
+    ): List<Vector3f> {
         val adj = buildAdjacency(vertices.size, indices)
         var result = vertices.map { Vector3f(it) }
         repeat(iterations) {
@@ -62,7 +72,9 @@ object MeshSmoothing {
     fun recomputeNormals(vertices: List<Vector3f>, indices: List<Int>): List<Vector3f> {
         val normals = Array(vertices.size) { Vector3f() }
         for (ti in indices.indices step 3) {
-            val a = vertices[indices[ti]]; val b = vertices[indices[ti + 1]]; val c = vertices[indices[ti + 2]]
+            val a = vertices[indices[ti]];
+            val b = vertices[indices[ti + 1]];
+            val c = vertices[indices[ti + 2]]
             val fn = Vector3f(b).sub(a).cross(Vector3f(c).sub(a)).normalize()
             normals[indices[ti]].add(fn)
             normals[indices[ti + 1]].add(fn)
@@ -74,7 +86,9 @@ object MeshSmoothing {
     private fun buildAdjacency(n: Int, indices: List<Int>): List<List<Int>> {
         val adj = Array(n) { mutableSetOf<Int>() }
         for (ti in indices.indices step 3) {
-            val a = indices[ti]; val b = indices[ti + 1]; val c = indices[ti + 2]
+            val a = indices[ti];
+            val b = indices[ti + 1];
+            val c = indices[ti + 2]
             adj[a].add(b); adj[a].add(c); adj[b].add(a); adj[b].add(c); adj[c].add(a); adj[c].add(b)
         }
         return adj.map { it.toList() }

@@ -57,20 +57,22 @@ class ObjParserCore {
 
     private fun handleLine(line: String) {
         when {
-            line.startsWith("v ")  -> parseVec3Into(line, 2, positions)
+            line.startsWith("v ") -> parseVec3Into(line, 2, positions)
             line.startsWith("vn ") -> parseVec3Into(line, 3, normals)
             line.startsWith("vt ") -> parseVec2Into(line, 3, texCoords)
-            line.startsWith("f ")  -> parseFace(line)
+            line.startsWith("f ") -> parseFace(line)
             line.startsWith("usemtl ") -> {
                 currentMaterial = line.substring(7).trim().ifBlank { "default" }
                 _referencedMaterials.add(currentMaterial)
                 ensureGroupExists(currentMaterial)
             }
+
             line.length >= 7 && line.regionMatches(0, "mtllib ", 0, 7, true) -> {
                 line.substring(7).trim().split(' ', '\t').forEach {
                     if (it.isNotBlank()) _mtllibFiles.add(it)
                 }
             }
+
             line.startsWith("g ") || line.startsWith("o ") -> {
                 /* 分组名记录可选；本期不消费 */
             }
@@ -91,7 +93,9 @@ class ObjParserCore {
             sink.add(v); count++
         }
         // 不足 3 的补 0
-        while (count < 3) { sink.add(0f); count++ }
+        while (count < 3) {
+            sink.add(0f); count++
+        }
     }
 
     private fun parseVec2Into(line: String, offset: Int, sink: ArrayList<Float>) {
@@ -106,7 +110,9 @@ class ObjParserCore {
             val v = line.substring(start, i).toFloatOrNull() ?: 0f
             sink.add(v); count++
         }
-        while (count < 2) { sink.add(0f); count++ }
+        while (count < 2) {
+            sink.add(0f); count++
+        }
     }
 
     /** "f 1/2/3 4/5/6 7/8/9 ..." 扇形三角化 */
@@ -114,7 +120,9 @@ class ObjParserCore {
         val group = materialGroups.getOrPut(currentMaterial) { FaceGroup() }
 
         // 一次性收集本面的所有顶点
-        val pIdxs = IntArray(16); val tIdxs = IntArray(16); val nIdxs = IntArray(16)
+        val pIdxs = IntArray(16);
+        val tIdxs = IntArray(16);
+        val nIdxs = IntArray(16)
         var vCount = 0
 
         var i = 2

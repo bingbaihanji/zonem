@@ -2,7 +2,9 @@ package com.bingbaihanji.fxgl3d.processing
 
 import org.joml.Matrix4f
 import org.joml.Vector3f
-import kotlin.math.*
+import kotlin.math.abs
+import kotlin.math.acos
+import kotlin.math.sin
 
 /** 位姿图全局优化。最小化 Σ ||log(T_j^{-1} * T_ij * T_i)||²。 */
 class PoseGraph {
@@ -53,7 +55,7 @@ class PoseGraph {
                 val eOmega = Vector3f(axis).mul(angle)
 
                 val err = eOmega.dot(eOmega) + eTrans.dot(eTrans)
-                val w = edge.weight / maxOf(sqrt(err) + 1e-6f, 1e-4f)
+                val w = edge.weight
                 totalErr += w * err
 
                 val Ji = adjoint(Matrix4f(Tj).invert().mul(Tij))
@@ -116,15 +118,29 @@ class PoseGraph {
 
     /** SE(3) adjoint matrix: 6×6 in column-major (row index first in flat array). */
     private fun adjoint(T: Matrix4f): FloatArray {
-        val r00 = T.m00(); val r01 = T.m01(); val r02 = T.m02()
-        val r10 = T.m10(); val r11 = T.m11(); val r12 = T.m12()
-        val r20 = T.m20(); val r21 = T.m21(); val r22 = T.m22()
-        val tx = T.m30(); val ty = T.m31(); val tz = T.m32()
+        val r00 = T.m00();
+        val r01 = T.m01();
+        val r02 = T.m02()
+        val r10 = T.m10();
+        val r11 = T.m11();
+        val r12 = T.m12()
+        val r20 = T.m20();
+        val r21 = T.m21();
+        val r22 = T.m22()
+        val tx = T.m30();
+        val ty = T.m31();
+        val tz = T.m32()
 
         // [t]× * R (top-right 3×3 block)
-        val b00 = ty * r20 - tz * r10; val b01 = ty * r21 - tz * r11; val b02 = ty * r22 - tz * r12
-        val b10 = tz * r00 - tx * r20; val b11 = tz * r01 - tx * r21; val b12 = tz * r02 - tx * r22
-        val b20 = tx * r10 - ty * r00; val b21 = tx * r11 - ty * r01; val b22 = tx * r12 - ty * r02
+        val b00 = ty * r20 - tz * r10;
+        val b01 = ty * r21 - tz * r11;
+        val b02 = ty * r22 - tz * r12
+        val b10 = tz * r00 - tx * r20;
+        val b11 = tz * r01 - tx * r21;
+        val b12 = tz * r02 - tx * r22
+        val b20 = tx * r10 - ty * r00;
+        val b21 = tx * r11 - ty * r01;
+        val b22 = tx * r12 - ty * r02
 
         return floatArrayOf(
             r00, r01, r02, b00, b01, b02,
@@ -139,8 +155,11 @@ class PoseGraph {
     private fun solveGauss(A: Array<FloatArray>, b: FloatArray, n: Int): FloatArray? {
         val aug = Array(n) { i -> FloatArray(n + 1) { j -> if (j < n) A[i][j] else b[i] } }
         for (col in 0 until n) {
-            var maxRow = col; var maxVal = abs(aug[col][col])
-            for (row in col + 1 until n) if (abs(aug[row][col]) > maxVal) { maxVal = abs(aug[row][col]); maxRow = row }
+            var maxRow = col;
+            var maxVal = abs(aug[col][col])
+            for (row in col + 1 until n) if (abs(aug[row][col]) > maxVal) {
+                maxVal = abs(aug[row][col]); maxRow = row
+            }
             if (maxVal < 1e-12f) return null
             val tmp = aug[col]; aug[col] = aug[maxRow]; aug[maxRow] = tmp
             val pivVal = aug[col][col]

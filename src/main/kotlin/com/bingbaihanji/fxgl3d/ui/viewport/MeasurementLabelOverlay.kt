@@ -60,7 +60,8 @@ class MeasurementLabelOverlay : Pane() {
 
             // Confirmed measurement labels
             for (i in measurements.indices) {
-                val m = measurements[i]; val lbl = labels[i]
+                val m = measurements[i];
+                val lbl = labels[i]
                 val pos = when (m) {
                     is DistanceMeasurement -> Vector3f(m.first).add(m.second).mul(0.5f)
                     is AngleMeasurement -> m.labelPosition
@@ -68,7 +69,9 @@ class MeasurementLabelOverlay : Pane() {
                 val sx = projectX(pos, vpMat, viewportW)
                 val sy = projectY(pos, vpMat, viewportH)
                 lbl.text = m.label
-                if (sx > 0 && sy > 0) { lbl.layoutX = sx - 30; lbl.layoutY = sy - 24 }
+                if (sx > 0 && sy > 0) {
+                    lbl.layoutX = sx - 30; lbl.layoutY = sy - 24
+                }
                 if (!children.contains(lbl)) children.add(lbl)
                 lbl.isVisible = true
             }
@@ -81,10 +84,12 @@ class MeasurementLabelOverlay : Pane() {
                 val sy = projectY(mid, vpMat, viewportH)
                 val dist = last.distance(previewPoint)
                 val text = if (dist < 1f) "%.2f mm".format(dist * 1000f)
-                    else if (dist < 100f) "%.2f cm".format(dist * 100f)
-                    else "%.2f m".format(dist)
+                else if (dist < 100f) "%.2f cm".format(dist * 100f)
+                else "%.2f m".format(dist)
                 previewLabel.text = text
-                if (sx > 0 && sy > 0) { previewLabel.layoutX = sx - 25; previewLabel.layoutY = sy - 20 }
+                if (sx > 0 && sy > 0) {
+                    previewLabel.layoutX = sx - 25; previewLabel.layoutY = sy - 20
+                }
                 previewLabel.isVisible = true
             } else {
                 previewLabel.isVisible = false
@@ -97,6 +102,7 @@ class MeasurementLabelOverlay : Pane() {
         if (kotlin.math.abs(t.w) < 1e-6f) return -1.0
         return ((t.x / t.w + 1.0) / 2.0 * vpW)
     }
+
     private fun projectY(wp: Vector3f, vp: Matrix4f, vpH: Int): Double {
         val t = Vector4f(wp.x, wp.y, wp.z, 1f); vp.transform(t)
         if (kotlin.math.abs(t.w) < 1e-6f) return -1.0

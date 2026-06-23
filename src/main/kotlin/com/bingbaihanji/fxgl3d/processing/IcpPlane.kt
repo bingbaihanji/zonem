@@ -62,7 +62,8 @@ object IcpPlane {
             // Build 6×6 linear system A·Δx = b
             val A = Array(6) { FloatArray(6) }
             val b = FloatArray(6)
-            var totalErr = 0f; var totalWeight = 0f
+            var totalErr = 0f;
+            var totalWeight = 0f
 
             for (ci in correspondences.indices) {
                 val (sp, tp) = correspondences[ci]
@@ -99,7 +100,9 @@ object IcpPlane {
             // Update transform: T = ΔT * T
             if (theta > 1e-10f) {
                 val axis = omega.div(theta)
-                val c = cos(theta); val s = sin(theta); val t = 1f - c
+                val c = cos(theta);
+                val s = sin(theta);
+                val t = 1f - c
                 val rx = Matrix4f(
                     t * axis.x * axis.x + c, t * axis.x * axis.y - s * axis.z, t * axis.x * axis.z + s * axis.y, 0f,
                     t * axis.x * axis.y + s * axis.z, t * axis.y * axis.y + c, t * axis.y * axis.z - s * axis.x, 0f,

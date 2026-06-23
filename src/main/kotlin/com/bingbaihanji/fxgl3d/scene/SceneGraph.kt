@@ -12,10 +12,14 @@ class SceneGraph : Disposable {
     private val objects = mutableListOf<SceneObject>()
 
     /** 测量数据（JavaFX 线程写，GL 线程读 — @Volatile 保证可见性） */
-    @Volatile var measurements: List<com.bingbaihanji.fxgl3d.measure.Measurement> = emptyList()
-    @Volatile var pendingMeasurePoints: List<org.joml.Vector3f> = emptyList()
-    @Volatile var previewPoint: org.joml.Vector3f? = null
-    @Volatile var measureSnapPoints: List<com.bingbaihanji.fxgl3d.measure.MeasureManager.SnapPoint> = emptyList()
+    @Volatile
+    var measurements: List<com.bingbaihanji.fxgl3d.measure.Measurement> = emptyList()
+    @Volatile
+    var pendingMeasurePoints: List<org.joml.Vector3f> = emptyList()
+    @Volatile
+    var previewPoint: org.joml.Vector3f? = null
+    @Volatile
+    var measureSnapPoints: List<com.bingbaihanji.fxgl3d.measure.MeasureManager.SnapPoint> = emptyList()
 
     fun add(obj: SceneObject) {
         lock.writeLock().lock()

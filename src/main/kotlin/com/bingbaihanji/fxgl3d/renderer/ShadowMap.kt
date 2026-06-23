@@ -7,7 +7,6 @@ import org.joml.Matrix4f
 import org.joml.Vector3f
 import org.joml.Vector4f
 import org.lwjgl.opengl.GL30.*
-import org.lwjgl.opengl.GL32.*
 
 /** 级联阴影映射 (CSM)，3 级联使用 GL_TEXTURE_2D_ARRAY 存储，每层 1024×1024。 */
 class ShadowMap(
@@ -86,7 +85,8 @@ class ShadowMap(
             val splitFar = cascadeSplits[c + 1]
 
             // Compute frustum corners for this cascade slice
-            val corners = getFrustumCorners(cameraPos, cameraForward, cameraUp, cameraRight, splitNear, splitFar, hNear, hFar)
+            val corners =
+                getFrustumCorners(cameraPos, cameraForward, cameraUp, cameraRight, splitNear, splitFar, hNear, hFar)
 
             // Transform to light space and compute tight ortho projection
             val lightView = Matrix4f().lookAt(
@@ -96,9 +96,12 @@ class ShadowMap(
             )
 
             // Find AABB of frustum corners in light view space
-            var minX = Float.MAX_VALUE; var maxX = -Float.MAX_VALUE
-            var minY = Float.MAX_VALUE; var maxY = -Float.MAX_VALUE
-            var minZ = Float.MAX_VALUE; var maxZ = -Float.MAX_VALUE
+            var minX = Float.MAX_VALUE;
+            var maxX = -Float.MAX_VALUE
+            var minY = Float.MAX_VALUE;
+            var maxY = -Float.MAX_VALUE
+            var minZ = Float.MAX_VALUE;
+            var maxZ = -Float.MAX_VALUE
 
             val tmp = Vector4f()
             for (corner in corners) {

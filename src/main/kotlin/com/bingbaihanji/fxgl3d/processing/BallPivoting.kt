@@ -1,9 +1,7 @@
 package com.bingbaihanji.fxgl3d.processing
 
 import org.joml.Vector3f
-import java.util.ArrayDeque
-import java.util.HashMap
-import java.util.HashSet
+import java.util.*
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -50,10 +48,15 @@ object BallPivoting {
                 safety++
                 if (frontEdges.isEmpty()) {
                     val seed = findSeed(points, normals, kd, r, coveredVerts, maxIntruders)
-                    if (seed == null) { if (++consecutiveSeedFails > 8) break; continue }
+                    if (seed == null) {
+                        if (++consecutiveSeedFails > 8) break; continue
+                    }
                     consecutiveSeedFails = 0
-                    if (!addTriangle(seed.first, seed.second, seed.third, points, normals,
-                            triangles, triangleKeys, edgeAdjCount, coveredVerts)) continue
+                    if (!addTriangle(
+                            seed.first, seed.second, seed.third, points, normals,
+                            triangles, triangleKeys, edgeAdjCount, coveredVerts
+                        )
+                    ) continue
                     enqueueFrontEdges(seed.first, seed.second, seed.third, edgeAdjCount, frontEdges)
                     continue
                 }
@@ -62,8 +65,11 @@ object BallPivoting {
                 if ((edgeAdjCount[edge.key()] ?: 0) >= 2) continue
                 val pivot = tryPivot(points, normals, kd, edge, r, maxIntruders)
                 if (pivot != null) {
-                    if (addTriangle(edge.a, edge.b, pivot, points, normals,
-                            triangles, triangleKeys, edgeAdjCount, coveredVerts)) {
+                    if (addTriangle(
+                            edge.a, edge.b, pivot, points, normals,
+                            triangles, triangleKeys, edgeAdjCount, coveredVerts
+                        )
+                    ) {
                         enqueueFrontEdges(edge.a, edge.b, pivot, edgeAdjCount, frontEdges)
                     }
                 }
@@ -98,7 +104,13 @@ object BallPivoting {
     // ---- ball center ----
 
     /** Two ball centres (one on each side of the triangle plane), or null if triangle is too large. */
-    private fun ballCenters(vA: Vector3f, vB: Vector3f, vC: Vector3f, r: Float, circumMul: Float = 1f): Pair<Vector3f, Vector3f>? {
+    private fun ballCenters(
+        vA: Vector3f,
+        vB: Vector3f,
+        vC: Vector3f,
+        r: Float,
+        circumMul: Float = 1f
+    ): Pair<Vector3f, Vector3f>? {
         val ab = Vector3f(vB).sub(vA)
         val ac = Vector3f(vC).sub(vA)
         val n = Vector3f(ab).cross(ac)
@@ -118,7 +130,7 @@ object BallPivoting {
         val h = sqrt(max(0f, r * r - circum.distanceSquared(vA)))
         val unitN = Vector3f(n).normalize()
         return Vector3f(circum).add(Vector3f(unitN).mul(h)) to
-               Vector3f(circum).sub(Vector3f(unitN).mul(h))
+                Vector3f(circum).sub(Vector3f(unitN).mul(h))
     }
 
     // ---- intruder counting ----
@@ -134,9 +146,12 @@ object BallPivoting {
 
     // ---- pivot ----
 
-    private fun tryPivot(pts: List<Vector3f>, nrm: List<Vector3f>, kd: KdTree,
-                         edge: Edge, r: Float, maxIntruders: Int): Int? {
-        val vA = pts[edge.a]; val vB = pts[edge.b]
+    private fun tryPivot(
+        pts: List<Vector3f>, nrm: List<Vector3f>, kd: KdTree,
+        edge: Edge, r: Float, maxIntruders: Int
+    ): Int? {
+        val vA = pts[edge.a];
+        val vB = pts[edge.b]
         val mid = Vector3f(vA).add(vB).mul(0.5f)
         val candidates = kd.radiusSearch(mid, r * 2f)
         if (candidates.isEmpty()) return null
@@ -181,16 +196,18 @@ object BallPivoting {
 
     // ---- seed ----
 
-    private fun findSeed(pts: List<Vector3f>, nrm: List<Vector3f>, kd: KdTree,
-                         r: Float, covered: HashSet<Int>, maxIntruders: Int): Triple<Int, Int, Int>? {
+    private fun findSeed(
+        pts: List<Vector3f>, nrm: List<Vector3f>, kd: KdTree,
+        r: Float, covered: HashSet<Int>, maxIntruders: Int
+    ): Triple<Int, Int, Int>? {
         val pool = if (covered.isEmpty()) pts.indices.toList()
-                   else pts.indices.filter { it !in covered }
+        else pts.indices.filter { it !in covered }
         if (pool.isEmpty()) return null
 
         val relaxCircum = maxIntruders >= 3
         val isHoleFill = maxIntruders >= 2
         val cand = if (isHoleFill) pool else pool.shuffled(kotlin.random.Random).take(1600)
-        val neighK  = if (relaxCircum) 40 else if (isHoleFill) 32 else 18
+        val neighK = if (relaxCircum) 40 else if (isHoleFill) 32 else 18
         val pairMax = if (relaxCircum) 16 else if (isHoleFill) 14 else 8
         val circumMul = if (relaxCircum) 1.6f else 1f
         val allowCoveredNeigh = pool.size <= 30
@@ -203,7 +220,9 @@ object BallPivoting {
 
             for (j in 0 until minOf(neigh.size, pairMax)) {
                 for (k in j + 1 until minOf(neigh.size, pairMax)) {
-                    val a = i; val b = neigh[j]; val c = neigh[k]
+                    val a = i;
+                    val b = neigh[j];
+                    val c = neigh[k]
 
                     val triCross = Vector3f(pts[b]).sub(pts[a]).cross(Vector3f(pts[c]).sub(pts[a]))
                     if (triCross.lengthSquared() < 1e-12f) continue
@@ -219,7 +238,7 @@ object BallPivoting {
                     }
 
                     val worst = max(
-                        countIntruders(kd, centers.first,  r, a, b, c, maxIntruders + 1),
+                        countIntruders(kd, centers.first, r, a, b, c, maxIntruders + 1),
                         countIntruders(kd, centers.second, r, a, b, c, maxIntruders + 1)
                     )
                     if (worst < maxIntruders + 1) return Triple(a, b, c)
@@ -259,7 +278,9 @@ object BallPivoting {
         }
 
         val outI = ArrayList<Int>(tri.size * 3)
-        for (t in tri) { outI.add(map[t[0]]); outI.add(map[t[1]]); outI.add(map[t[2]]) }
+        for (t in tri) {
+            outI.add(map[t[0]]); outI.add(map[t[1]]); outI.add(map[t[2]])
+        }
 
         val fn = Array(outV.size) { Vector3f() }
         for (i in outI.indices step 3) {

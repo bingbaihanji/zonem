@@ -3,7 +3,6 @@ package com.bingbaihanji.fxgl3d.renderer.post
 import com.bingbaihanji.fxgl3d.graphics.ScreenQuad
 import com.bingbaihanji.fxgl3d.renderer.ShaderManager
 import com.bingbaihanji.fxgl3d.util.Config
-import com.bingbaihanji.fxgl3d.util.Disposable
 import org.joml.Matrix4f
 import org.lwjgl.opengl.GL30.*
 

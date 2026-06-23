@@ -2,7 +2,9 @@ package com.bingbaihanji.fxgl3d.ui.viewport
 
 import com.bingbaihanji.fxgl3d.camera.ArcballCamera
 import com.bingbaihanji.fxgl3d.scene.SceneManager
+import com.bingbaihanji.fxgl3d.ui.panels.StatusBar
 import com.bingbaihanji.fxgl3d.util.Config
+import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.util.EventBus
 import com.bingbaihanji.fxgl3d.util.ScreenshotRequestEvent
 import com.huskerdev.grapl.gl.GLProfile
@@ -20,10 +22,14 @@ import javafx.scene.layout.StackPane
 class ViewportPanel(
     private val sceneManager: SceneManager,
     private val camera: ArcballCamera,
-) : BorderPane() {
+    private val statusBar: StatusBar,
+) : BorderPane(), Disposable {
     val canvas: GLCanvas
     private val inputHandler = InputHandler(sceneManager, camera)
+    private val subscriptions = mutableListOf<EventBus.Subscription>()
     private var lastFrameTime = System.nanoTime()
+    private var fpsFrameCount = 0
+    private var fpsLastTime = System.nanoTime()
     val viewingAxes = ViewingAxes(100.0)
 
     init {
@@ -56,6 +62,7 @@ class ViewportPanel(
         }
 
         canvas.addOnRenderEvent {
+            com.bingbaihanji.fxgl3d.util.GlTaskQueue.processPending()
             val now = System.nanoTime()
             val dt = ((now - lastFrameTime) / 1_000_000_000f).coerceAtMost(0.1f)
             lastFrameTime = now
@@ -119,6 +126,15 @@ class ViewportPanel(
                 )
             )
 
+            // Update FPS counter for StatusBar
+            fpsFrameCount++
+            if (fpsFrameCount % 30 == 0) {
+                val fpsNow = System.nanoTime()
+                val fps = 30.0 * 1e9 / (fpsNow - fpsLastTime).coerceAtLeast(1)
+                fpsLastTime = fpsNow
+                javafx.application.Platform.runLater { statusBar.updateFps(fps) }
+            }
+
             // Update 2D viewing axes overlay + measurement labels
             javafx.application.Platform.runLater {
                 viewingAxes.update(camera.getRotationQuat())
@@ -149,12 +165,17 @@ class ViewportPanel(
         inputHandler.attachTo(canvas, this)
 
         // Return keyboard focus to canvas after loading a model
-        EventBus.subscribe<com.bingbaihanji.fxgl3d.scene.ModelLoadedEvent> {
+        subscriptions += EventBus.subscribeUI<com.bingbaihanji.fxgl3d.scene.ModelLoadedEvent> {
             canvas.requestFocus()
         }
 
-        EventBus.subscribe<ScreenshotRequestEvent> { event ->
+        subscriptions += EventBus.subscribeUI<ScreenshotRequestEvent> { event ->
             inputHandler.setPendingScreenshot(event.path)
         }
+    }
+
+    override fun dispose() {
+        subscriptions.forEach { it.close() }
+        subscriptions.clear()
     }
 }

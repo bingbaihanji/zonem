@@ -1,5 +1,9 @@
 package com.bingbaihanji.fxgl3d.scene.project
 
+import com.bingbaihanji.fxgl3d.camera.ArcballCamera
+import com.bingbaihanji.fxgl3d.model.Mesh
+import com.bingbaihanji.fxgl3d.model.Model
+import com.bingbaihanji.fxgl3d.scene.SceneObject
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -35,5 +39,26 @@ class ProjectFileTest {
         val loaded = ProjectFile.load(file.absolutePath)
         assertEquals(1, loaded.version)
         assertEquals(0, loaded.objects.size)
+    }
+
+    @Test
+    fun `save writes full source path and camera rotation`(@TempDir tempDir: Path) {
+        val file = tempDir.resolve("saved.fx3d").toFile()
+        val modelPath = tempDir.resolve("cube.obj").toFile().absolutePath
+        val camera = ArcballCamera()
+        camera.setPose(1f, 2f, 3f, 8f, 0f, 0.70710677f, 0f, 0.70710677f)
+        val obj = SceneObject(Model("Cube", listOf(Mesh(emptyList(), emptyList())))).apply {
+            sourceDir = tempDir.toFile().absolutePath
+            sourcePath = modelPath
+            persistentId = "stable-object-id"
+        }
+
+        ProjectFile.save(file.absolutePath, camera, listOf(obj))
+
+        val loaded = ProjectFile.load(file.absolutePath)
+        assertEquals("stable-object-id", loaded.objects.single().id)
+        assertEquals(modelPath, loaded.objects.single().path)
+        assertEquals(0.70710677f, loaded.camera.quatY)
+        assertEquals(0.70710677f, loaded.camera.quatW)
     }
 }
