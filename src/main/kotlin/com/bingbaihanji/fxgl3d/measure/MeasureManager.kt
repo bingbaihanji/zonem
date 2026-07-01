@@ -1,6 +1,9 @@
 package com.bingbaihanji.fxgl3d.measure
 
 import com.bingbaihanji.fxgl3d.camera.ArcballCamera
+import com.bingbaihanji.fxgl3d.model.AngleMeasurement
+import com.bingbaihanji.fxgl3d.model.DistanceMeasurement
+import com.bingbaihanji.fxgl3d.model.Measurement
 import com.bingbaihanji.fxgl3d.scene.SceneGraph
 import com.bingbaihanji.fxgl3d.scene.SceneObject
 import com.bingbaihanji.fxgl3d.util.RayPicker

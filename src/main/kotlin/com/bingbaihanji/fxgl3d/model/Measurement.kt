@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.measure
+package com.bingbaihanji.fxgl3d.model
 
 import org.joml.Vector3f
 import kotlin.math.acos

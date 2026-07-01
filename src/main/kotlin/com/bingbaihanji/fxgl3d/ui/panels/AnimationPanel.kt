@@ -1,6 +1,6 @@
 package com.bingbaihanji.fxgl3d.ui.panels
 
-import com.bingbaihanji.fxgl3d.animation.AnimationClip
+import com.bingbaihanji.fxgl3d.model.AnimationClip
 import com.bingbaihanji.fxgl3d.scene.SceneManager
 import com.bingbaihanji.fxgl3d.scene.SelectionChangedEvent
 import com.bingbaihanji.fxgl3d.util.Disposable

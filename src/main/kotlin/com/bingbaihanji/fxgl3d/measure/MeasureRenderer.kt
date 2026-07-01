@@ -1,5 +1,6 @@
 package com.bingbaihanji.fxgl3d.measure
 
+import com.bingbaihanji.fxgl3d.model.Measurement
 import com.bingbaihanji.fxgl3d.renderer.ShaderManager
 import org.joml.Matrix4f
 import org.joml.Vector3f

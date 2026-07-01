@@ -22,7 +22,7 @@ class OverlayPass {
         axesVao: Int,
         axesIndexCount: Int,
         cameraTarget: Vector3f,
-        measurements: List<com.bingbaihanji.fxgl3d.measure.Measurement> = emptyList(),
+        measurements: List<com.bingbaihanji.fxgl3d.model.Measurement> = emptyList(),
         pendingPoints: List<org.joml.Vector3f> = emptyList(),
         previewPoint: org.joml.Vector3f? = null,
         snapPoints: List<com.bingbaihanji.fxgl3d.measure.MeasureManager.SnapPoint> = emptyList(),

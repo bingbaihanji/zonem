@@ -188,7 +188,7 @@ git commit -m "feat: add aoTexturePath/emissiveTexturePath/emissiveFactor to Mat
 ```kotlin
 package com.bingbaihanji.fxgl3d.scene
 
-import com.bingbaihanji.fxgl3d.animation.AnimationClip
+import com.bingbaihanji.fxgl3d.model.AnimationClip
 import com.bingbaihanji.fxgl3d.graphics.GPUBuffer
 import com.bingbaihanji.fxgl3d.graphics.Texture
 import com.bingbaihanji.fxgl3d.graphics.VertexLayout

@@ -1,5 +1,8 @@
 package com.bingbaihanji.fxgl3d.animation
 
+import com.bingbaihanji.fxgl3d.model.AnimationClip
+import com.bingbaihanji.fxgl3d.model.QuatKey
+import com.bingbaihanji.fxgl3d.model.VectorKey
 import com.bingbaihanji.fxgl3d.scene.SceneObject
 import org.joml.Matrix4f
 import org.joml.Quaternionf

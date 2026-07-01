@@ -1,6 +1,6 @@
 package com.bingbaihanji.fxgl3d.scene
 
-import com.bingbaihanji.fxgl3d.animation.AnimationClip
+import com.bingbaihanji.fxgl3d.model.AnimationClip
 import com.bingbaihanji.fxgl3d.graphics.GPUBuffer
 import com.bingbaihanji.fxgl3d.graphics.Texture
 import com.bingbaihanji.fxgl3d.graphics.VertexLayout
@@ -78,7 +78,7 @@ class SceneObject(
     var materialOverride: Boolean = false
     var sourceDir: String? = null  // model file's parent directory for resolving relative texture paths
     var sourcePath: String? = null  // absolute model file path for project reload
-    var skinningData: com.bingbaihanji.fxgl3d.animation.SkinningData? = null
+    var skinningData: com.bingbaihanji.fxgl3d.model.SkinningData? = null
     var animations: List<AnimationClip> = emptyList()
 
     private val meshEntries = mutableListOf<MeshEntry>()
@@ -265,7 +265,7 @@ class SceneObject(
     /** Update GPU vertex buffer with skinned positions/normals */
     fun skinAndUpdateGPU(
         boneMatrices: Array<org.joml.Matrix4f>,
-        skinData: com.bingbaihanji.fxgl3d.animation.SkinningData
+        skinData: com.bingbaihanji.fxgl3d.model.SkinningData
     ) {
         val (skinnedPos, skinnedNrm) = skinData.skin(boneMatrices)
         var vertOffset = 0

@@ -1,8 +1,8 @@
 package com.bingbaihanji.fxgl3d.ui.viewport
 
-import com.bingbaihanji.fxgl3d.measure.AngleMeasurement
-import com.bingbaihanji.fxgl3d.measure.DistanceMeasurement
-import com.bingbaihanji.fxgl3d.measure.Measurement
+import com.bingbaihanji.fxgl3d.model.AngleMeasurement
+import com.bingbaihanji.fxgl3d.model.DistanceMeasurement
+import com.bingbaihanji.fxgl3d.model.Measurement
 import com.bingbaihanji.fxgl3d.util.Config
 import javafx.application.Platform
 import javafx.scene.control.Label

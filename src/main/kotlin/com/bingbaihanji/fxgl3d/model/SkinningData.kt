@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.animation
+package com.bingbaihanji.fxgl3d.model
 
 import org.joml.Matrix4f
 import org.joml.Vector3f
