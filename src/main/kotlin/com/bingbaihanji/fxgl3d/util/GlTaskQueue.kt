@@ -1,0 +1,31 @@
+package com.bingbaihanji.fxgl3d.util
+
+import java.util.concurrent.ConcurrentLinkedQueue
+
+/**
+ * GL 线程任务队列。所有 OpenGL 创建/删除/热重载操作必须在渲染线程执行。
+ * 非 GL 线程（如 JavaFX、InputHandler）通过 [submit] 提交任务，
+ * 渲染循环每帧调用 [processPending] 执行积压任务。
+ */
+object GlTaskQueue {
+    private val queue = ConcurrentLinkedQueue<Runnable>()
+
+    /** 提交任务到 GL 线程执行（可从任意线程调用）。 */
+    fun submit(task: Runnable) {
+        queue.add(task)
+    }
+
+    /** 执行所有积压的 GL 任务（必须在 GL 线程调用）。 */
+    fun processPending() {
+        while (true) {
+            val task = queue.poll() ?: break
+            try {
+                task.run()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    val pendingCount: Int get() = queue.size
+}
