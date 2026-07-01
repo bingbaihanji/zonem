@@ -1,5 +1,6 @@
 package com.bingbaihanji.fxgl3d.view.renderer.pass
 
+import com.bingbaihanji.fxgl3d.view.renderer.MeasureRenderer
 import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import com.bingbaihanji.fxgl3d.controller.SceneObject
 import com.bingbaihanji.fxgl3d.util.Config
@@ -65,7 +66,7 @@ class OverlayPass {
 
         // Measurements
         if (com.bingbaihanji.fxgl3d.util.Config.render.showMeasurements) {
-            com.bingbaihanji.fxgl3d.measure.MeasureRenderer.render(
+            MeasureRenderer.render(
                 measurements, pendingPoints, previewPoint, snapPoints, viewMatrix, projMatrix
             )
         }
