@@ -189,22 +189,20 @@ class MainMenuBar(
     private fun createRenderMenu(): Menu {
         val render = Menu("渲染")
         val wireframeItem = CheckMenuItem("线框").apply {
-            setOnAction { Config.update { it.copy(showWireframe = isSelected) } }
+            selectedProperty().bindBidirectional(Config.showWireframeProperty)
         }
         val normalsItem = CheckMenuItem("法线").apply {
-            setOnAction { Config.update { it.copy(showNormals = isSelected) } }
+            selectedProperty().bindBidirectional(Config.showNormalsProperty)
         }
         val bboxItem = CheckMenuItem("包围盒").apply {
-                graphic = icon("surroundBox")
-            setOnAction { Config.update { it.copy(showBoundingBox = isSelected) } }
+            graphic = icon("surroundBox")
+            selectedProperty().bindBidirectional(Config.showBoundingBoxProperty)
         }
         val gridItem = CheckMenuItem("参考网格").apply {
-            isSelected = true
-            setOnAction { Config.update { it.copy(showGrid = isSelected) } }
+            selectedProperty().bindBidirectional(Config.showGridProperty)
         }
         val cullItem = CheckMenuItem("背面剔除").apply {
-            isSelected = true
-            setOnAction { Config.update { it.copy(cullFace = isSelected) } }
+            selectedProperty().bindBidirectional(Config.cullFaceProperty)
         }
         val pointSizeItem = MenuItem("点云大小...").apply {
             setOnAction {
@@ -225,8 +223,7 @@ class MainMenuBar(
         val tex = Menu("纹理")
         val showTexItem = CheckMenuItem("显示纹理").apply {
                 graphic = icon("texture")
-            isSelected = true
-            setOnAction { Config.update { it.copy(showTexture = isSelected) } }
+            selectedProperty().bindBidirectional(Config.showTextureProperty)
         }
         val baseColorItem = MenuItem("基础颜色...").apply {
             setOnAction {
@@ -471,32 +468,25 @@ class MainMenuBar(
         }
 
         val pbrItem = CheckMenuItem("PBR 渲染").apply {
-            isSelected = Config.render.usePBR
-            setOnAction { Config.update { it.copy(usePBR = isSelected) } }
+            selectedProperty().bindBidirectional(Config.usePBRProperty)
         }
         val ssaoItem = CheckMenuItem("SSAO 环境光遮蔽").apply {
-            isSelected = Config.render.ssaoEnabled
-            setOnAction { Config.update { it.copy(ssaoEnabled = isSelected) } }
+            selectedProperty().bindBidirectional(Config.ssaoEnabledProperty)
         }
         val bloomItem = CheckMenuItem("Bloom 泛光").apply {
-            isSelected = Config.render.bloomEnabled
-            setOnAction { Config.update { it.copy(bloomEnabled = isSelected) } }
+            selectedProperty().bindBidirectional(Config.bloomEnabledProperty)
         }
         val fxaaItem = CheckMenuItem("FXAA 抗锯齿").apply {
-            isSelected = Config.render.fxaaEnabled
-            setOnAction { Config.update { it.copy(fxaaEnabled = isSelected) } }
+            selectedProperty().bindBidirectional(Config.fxaaEnabledProperty)
         }
         val tonemapItem = CheckMenuItem("ACES 色调映射").apply {
-            isSelected = Config.render.tonemapEnabled
-            setOnAction { Config.update { it.copy(tonemapEnabled = isSelected) } }
+            selectedProperty().bindBidirectional(Config.tonemapEnabledProperty)
         }
         val postItem = CheckMenuItem("后处理管线").apply {
-            isSelected = Config.render.postProcessing
-            setOnAction { Config.update { it.copy(postProcessing = isSelected) } }
+            selectedProperty().bindBidirectional(Config.postProcessingProperty)
         }
         val skyboxItem = CheckMenuItem("天空盒").apply {
-            isSelected = Config.render.showSkybox
-            setOnAction { Config.update { it.copy(showSkybox = isSelected) } }
+            selectedProperty().bindBidirectional(Config.showSkyboxProperty)
         }
 
         val lightItem = MenuItem("光源设置...").apply {

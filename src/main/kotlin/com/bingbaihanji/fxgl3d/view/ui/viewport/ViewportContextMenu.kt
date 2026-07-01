@@ -18,38 +18,38 @@ object ViewportContextMenu {
                 },
                 SeparatorMenuItem(),
                 CheckMenuItem("线框").apply {
-                    isSelected = Config.render.showWireframe
-                    setOnAction { Config.update { it.copy(showWireframe = isSelected) } }
+                    isSelected = Config.showWireframeProperty.get()
+                    setOnAction { Config.showWireframeProperty.set(isSelected) }
                 },
                 CheckMenuItem("法线").apply {
-                    isSelected = Config.render.showNormals
-                    setOnAction { Config.update { it.copy(showNormals = isSelected) } }
+                    isSelected = Config.showNormalsProperty.get()
+                    setOnAction { Config.showNormalsProperty.set(isSelected) }
                 },
                 CheckMenuItem("网格").apply {
-                    isSelected = Config.render.showGrid
-                    setOnAction { Config.update { it.copy(showGrid = isSelected) } }
+                    isSelected = Config.showGridProperty.get()
+                    setOnAction { Config.showGridProperty.set(isSelected) }
                 },
                 SeparatorMenuItem(),
                 CheckMenuItem("PBR 渲染").apply {
-                    isSelected = Config.render.usePBR
-                    setOnAction { Config.update { it.copy(usePBR = isSelected) } }
+                    isSelected = Config.usePBRProperty.get()
+                    setOnAction { Config.usePBRProperty.set(isSelected) }
                 },
                 SeparatorMenuItem(),
                 CheckMenuItem("天空盒").apply {
-                    isSelected = Config.render.showSkybox
-                    setOnAction { Config.update { it.copy(showSkybox = isSelected) } }
+                    isSelected = Config.showSkyboxProperty.get()
+                    setOnAction { Config.showSkyboxProperty.set(isSelected) }
                 },
                 CheckMenuItem("SSAO").apply {
-                    isSelected = Config.render.ssaoEnabled
-                    setOnAction { Config.update { it.copy(ssaoEnabled = isSelected) } }
+                    isSelected = Config.ssaoEnabledProperty.get()
+                    setOnAction { Config.ssaoEnabledProperty.set(isSelected) }
                 },
                 CheckMenuItem("雾效").apply {
-                    isSelected = Config.render.fogMode > 0
-                    setOnAction { Config.update { it.copy(fogMode = if (isSelected) 1 else 0) } }
+                    isSelected = Config.fogEnabledProperty.get()
+                    setOnAction { Config.fogEnabledProperty.set(isSelected) }
                 },
                 CheckMenuItem("后处理").apply {
-                    isSelected = Config.render.postProcessing
-                    setOnAction { Config.update { it.copy(postProcessing = isSelected) } }
+                    isSelected = Config.postProcessingProperty.get()
+                    setOnAction { Config.postProcessingProperty.set(isSelected) }
                 },
             )
         }.show(anchor, screenX, screenY)

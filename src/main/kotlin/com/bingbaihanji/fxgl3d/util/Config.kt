@@ -1,5 +1,7 @@
 package com.bingbaihanji.fxgl3d.util
 
+import javafx.beans.property.SimpleBooleanProperty
+import javafx.beans.property.SimpleDoubleProperty
 import javafx.scene.paint.Color
 import java.util.concurrent.atomic.AtomicReference
 
@@ -120,20 +122,89 @@ data class RenderConfig(
     val msaaSamples: Int = 4,
 )
 
-/** 全局配置单例，通过 AtomicReference 保证线程安全的不可变快照。 */
+/** 全局配置单例，通过 AtomicReference 保证渲染线程不可变快照，同时暴露 JavaFX Observable 属性供 UI 绑定。 */
 object Config {
     private val renderRef = AtomicReference(RenderConfig())
 
     /** GL 线程读取的不可变快照 */
     val render: RenderConfig get() = renderRef.get()
 
-    /** 原子更新渲染配置 */
+    /** 原子更新渲染配置（同时同步 Observable 属性） */
     fun update(block: (RenderConfig) -> RenderConfig) {
-        renderRef.updateAndGet(block)
+        val newConfig = renderRef.updateAndGet(block)
+        syncPropertiesFrom(newConfig)
     }
 
     /** 重置所有渲染设置为默认值 */
     fun resetToDefaults() {
         renderRef.set(RenderConfig())
+        syncPropertiesFrom(render)
+    }
+
+    // ---- JavaFX Observable 属性（供 UI bindBidirectional） ----
+
+    @JvmField val showWireframeProperty = SimpleBooleanProperty(false)
+    @JvmField val showNormalsProperty = SimpleBooleanProperty(false)
+    @JvmField val showBoundingBoxProperty = SimpleBooleanProperty(false)
+    @JvmField val showGridProperty = SimpleBooleanProperty(true)
+    @JvmField val showCoordinateAxesProperty = SimpleBooleanProperty(false)
+    @JvmField val usePBRProperty = SimpleBooleanProperty(true)
+    @JvmField val postProcessingProperty = SimpleBooleanProperty(true)
+    @JvmField val ssaoEnabledProperty = SimpleBooleanProperty(false)
+    @JvmField val bloomEnabledProperty = SimpleBooleanProperty(false)
+    @JvmField val fxaaEnabledProperty = SimpleBooleanProperty(true)
+    @JvmField val tonemapEnabledProperty = SimpleBooleanProperty(true)
+    @JvmField val showSkyboxProperty = SimpleBooleanProperty(false)
+    @JvmField val cullFaceProperty = SimpleBooleanProperty(true)
+    @JvmField val showTextureProperty = SimpleBooleanProperty(true)
+    @JvmField val fogEnabledProperty = SimpleBooleanProperty(false)
+
+    // 数值属性
+    @JvmField val pointSizeProperty = SimpleDoubleProperty(0.8)
+    @JvmField val ambientStrengthProperty = SimpleDoubleProperty(0.65)
+    @JvmField val emissiveIntensityProperty = SimpleDoubleProperty(0.25)
+
+    init {
+        // 属性变更时同步到 RenderConfig
+        showWireframeProperty.addListener { _, _, v -> update { it.copy(showWireframe = v) } }
+        showNormalsProperty.addListener { _, _, v -> update { it.copy(showNormals = v) } }
+        showBoundingBoxProperty.addListener { _, _, v -> update { it.copy(showBoundingBox = v) } }
+        showGridProperty.addListener { _, _, v -> update { it.copy(showGrid = v) } }
+        showCoordinateAxesProperty.addListener { _, _, v -> update { it.copy(showCoordinateAxes = v) } }
+        usePBRProperty.addListener { _, _, v -> update { it.copy(usePBR = v) } }
+        postProcessingProperty.addListener { _, _, v -> update { it.copy(postProcessing = v) } }
+        ssaoEnabledProperty.addListener { _, _, v -> update { it.copy(ssaoEnabled = v) } }
+        bloomEnabledProperty.addListener { _, _, v -> update { it.copy(bloomEnabled = v) } }
+        fxaaEnabledProperty.addListener { _, _, v -> update { it.copy(fxaaEnabled = v) } }
+        tonemapEnabledProperty.addListener { _, _, v -> update { it.copy(tonemapEnabled = v) } }
+        showSkyboxProperty.addListener { _, _, v -> update { it.copy(showSkybox = v) } }
+        cullFaceProperty.addListener { _, _, v -> update { it.copy(cullFace = v) } }
+        showTextureProperty.addListener { _, _, v -> update { it.copy(showTexture = v) } }
+        fogEnabledProperty.addListener { _, _, v -> update { it.copy(fogMode = if (v) 1 else 0) } }
+
+        pointSizeProperty.addListener { _, _, v -> update { it.copy(pointSize = v.toFloat()) } }
+        ambientStrengthProperty.addListener { _, _, v -> update { it.copy(ambientStrength = v.toFloat()) } }
+        emissiveIntensityProperty.addListener { _, _, v -> update { it.copy(emissiveIntensity = v.toFloat()) } }
+    }
+
+    private fun syncPropertiesFrom(config: RenderConfig) {
+        showWireframeProperty.set(config.showWireframe)
+        showNormalsProperty.set(config.showNormals)
+        showBoundingBoxProperty.set(config.showBoundingBox)
+        showGridProperty.set(config.showGrid)
+        showCoordinateAxesProperty.set(config.showCoordinateAxes)
+        usePBRProperty.set(config.usePBR)
+        postProcessingProperty.set(config.postProcessing)
+        ssaoEnabledProperty.set(config.ssaoEnabled)
+        bloomEnabledProperty.set(config.bloomEnabled)
+        fxaaEnabledProperty.set(config.fxaaEnabled)
+        tonemapEnabledProperty.set(config.tonemapEnabled)
+        showSkyboxProperty.set(config.showSkybox)
+        cullFaceProperty.set(config.cullFace)
+        showTextureProperty.set(config.showTexture)
+        fogEnabledProperty.set(config.fogMode > 0)
+        pointSizeProperty.set(config.pointSize.toDouble())
+        ambientStrengthProperty.set(config.ambientStrength.toDouble())
+        emissiveIntensityProperty.set(config.emissiveIntensity.toDouble())
     }
 }
