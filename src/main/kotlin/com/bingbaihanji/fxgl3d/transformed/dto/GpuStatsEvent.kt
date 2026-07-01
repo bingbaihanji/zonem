@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.ui.profiler
+package com.bingbaihanji.fxgl3d.transformed.dto
 
 /** 每帧 GPU 性能统计数据。由 ViewportPanel 发布，GPUProfiler 消费。 */
 data class GpuStatsEvent(

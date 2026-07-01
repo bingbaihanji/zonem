@@ -114,7 +114,7 @@ class ViewportPanel(
 
             // Publish GPU stats event for profiler
             com.bingbaihanji.fxgl3d.util.EventBus.publish(
-                com.bingbaihanji.fxgl3d.ui.profiler.GpuStatsEvent(
+                com.bingbaihanji.fxgl3d.transformed.dto.GpuStatsEvent(
                     timestamp = now,
                     fps = statsOverlay.currentFps,
                     frameTimeMs = dt * 1000f,
