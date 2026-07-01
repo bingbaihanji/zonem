@@ -1,7 +1,7 @@
 package com.bingbaihanji.fxgl3d
 
 import com.bingbaihanji.fxgl3d.loader.LoaderRegistry
-import com.bingbaihanji.fxgl3d.ui.MainWindow
+import com.bingbaihanji.fxgl3d.view.ui.MainWindow
 import com.bingbaihanji.windows.jfx.FxWindowFactory
 import javafx.application.Application
 import javafx.scene.Scene

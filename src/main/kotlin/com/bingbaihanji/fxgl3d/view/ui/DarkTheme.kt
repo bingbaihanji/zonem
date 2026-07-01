@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.ui
+package com.bingbaihanji.fxgl3d.view.ui
 
 import javafx.scene.Scene
 

@@ -1,9 +1,9 @@
-package com.bingbaihanji.fxgl3d.ui.menu
+package com.bingbaihanji.fxgl3d.view.ui.menu
 
 import com.bingbaihanji.fxgl3d.controller.SceneManager
-import com.bingbaihanji.fxgl3d.ui.DarkTheme
+import com.bingbaihanji.fxgl3d.view.ui.DarkTheme
 import com.bingbaihanji.fxgl3d.controller.StatusMessageEvent
-import com.bingbaihanji.fxgl3d.ui.panels.LightingDialog
+import com.bingbaihanji.fxgl3d.view.ui.panels.LightingDialog
 import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.EventBus
 import com.bingbaihanji.fxgl3d.util.FileDialog
@@ -260,7 +260,7 @@ class MainMenuBar(
 
         val gpuProfilerItem = MenuItem("GPU 性能分析").apply {
                 graphic = icon("GPU")
-            setOnAction { com.bingbaihanji.fxgl3d.ui.profiler.GPUProfiler.show() }
+            setOnAction { com.bingbaihanji.fxgl3d.view.ui.profiler.GPUProfiler.show() }
         }
 
         val measureDistItem = RadioMenuItem("距离测量").apply {

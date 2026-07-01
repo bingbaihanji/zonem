@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.ui.panels.texture
+package com.bingbaihanji.fxgl3d.view.ui.panels.texture
 
 import javafx.scene.control.Label
 import javafx.scene.layout.VBox

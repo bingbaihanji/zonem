@@ -1,8 +1,8 @@
-package com.bingbaihanji.fxgl3d.ui.toolbar
+package com.bingbaihanji.fxgl3d.view.ui.toolbar
 
 import com.bingbaihanji.fxgl3d.controller.ArcballCamera
 import com.bingbaihanji.fxgl3d.controller.SceneManager
-import com.bingbaihanji.fxgl3d.ui.DarkTheme
+import com.bingbaihanji.fxgl3d.view.ui.DarkTheme
 import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.FileDialog
 import javafx.scene.control.*

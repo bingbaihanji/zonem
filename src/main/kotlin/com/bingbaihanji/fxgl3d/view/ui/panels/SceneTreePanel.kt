@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.ui.panels
+package com.bingbaihanji.fxgl3d.view.ui.panels
 
 import com.bingbaihanji.fxgl3d.controller.ModelGpuReadyEvent
 import com.bingbaihanji.fxgl3d.controller.ModelLoadedEvent

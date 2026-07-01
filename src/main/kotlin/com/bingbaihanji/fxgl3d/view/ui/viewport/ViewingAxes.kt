@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.ui.viewport
+package com.bingbaihanji.fxgl3d.view.ui.viewport
 
 import javafx.scene.canvas.Canvas
 import javafx.scene.canvas.GraphicsContext

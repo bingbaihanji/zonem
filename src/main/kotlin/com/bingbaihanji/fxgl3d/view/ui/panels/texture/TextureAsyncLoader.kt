@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.ui.panels.texture
+package com.bingbaihanji.fxgl3d.view.ui.panels.texture
 
 import javafx.application.Platform
 import javafx.scene.image.Image

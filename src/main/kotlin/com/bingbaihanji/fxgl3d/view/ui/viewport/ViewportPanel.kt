@@ -1,8 +1,8 @@
-package com.bingbaihanji.fxgl3d.ui.viewport
+package com.bingbaihanji.fxgl3d.view.ui.viewport
 
 import com.bingbaihanji.fxgl3d.controller.ArcballCamera
 import com.bingbaihanji.fxgl3d.controller.SceneManager
-import com.bingbaihanji.fxgl3d.ui.panels.StatusBar
+import com.bingbaihanji.fxgl3d.view.ui.panels.StatusBar
 import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.util.EventBus
