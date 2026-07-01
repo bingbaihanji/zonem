@@ -16,12 +16,11 @@
 │  └─ view/renderer/    OpenGL 渲染、pass、post、视觉辅助  │
 ├─────────────────────────────────────────────────────────┤
 │  controller/                  (控制层·全单例)            │
-│  SceneManager SceneGraph GizmoController                │
+│  SceneManager SceneGraph SceneObject GizmoController    │
 │  ArcballCamera MeasureManager AnimationPlayer ...       │
 ├─────────────────────────────────────────────────────────┤
 │  transformed/                 (转换层)                   │
 │  算法结果↔视图数据  参数校验  DTO                        │
-│  + graphics/(GPU资源封装:GPUBuffer Texture等)           │
 ├─────────────────────────────────────────────────────────┤
 │  method/                      (算法层)                   │
 │  ├─ method/geometry/      曲面重建、网格操作             │
@@ -30,13 +29,13 @@
 │  ├─ method/cloud/         点云操作                       │
 │  └─ method/common/        KdTree SparseMatrix Kernel     │
 ├─────────────────────────────────────────────────────────┤
-│  model/  loader/  util/  animation/  (基础设施)          │
+│  model/  loader/  util/  graphics/  (基础设施)           │
 └─────────────────────────────────────────────────────────┘
 ```
 
 **依赖方向（严格单向）**：view → controller → transformed → method → model
 
-`util/` 被所有层横切使用，不依赖任何业务层。`loader/` 依赖 `model/`。`animation/` 保持现状。
+`util/`、`graphics/` 被所有层横切使用，不依赖任何业务层。`loader/` 依赖 `model/`。
 
 ---
 
@@ -113,7 +112,9 @@ src/main/kotlin/com/bingbaihanji/fxgl3d/controller/
 ├── package-info.java               "UI 状态控制层，全部单例模式"
 ├── SceneManager.kt                  中央编排：加载、选择、渲染、处理调度
 ├── SceneGraph.kt                    线程安全场景对象列表 (读写锁)
+├── SceneObject.kt                   可渲染场景条目 (GPU 缓冲区 + 纹理 + 动画剪辑)
 ├── ArcballCamera.kt                 相机状态：旋转/平移/缩放/惯性
+├── Projection.kt                    投影模式枚举 (PERSPECTIVE / ORTHOGRAPHIC)
 ├── GizmoController.kt               Gizmo 拖拽交互状态机
 ├── AnimationPlayer.kt               动画播放：播放/暂停/速度/循环
 ├── MeasureManager.kt                测量工具状态机：距离/角度
@@ -168,12 +169,6 @@ object SceneManager : Disposable {
 ```
 src/main/kotlin/com/bingbaihanji/fxgl3d/transformed/
 ├── package-info.java                "算法 ↔ 视图数据转换层"
-├── graphics/                        GPU 资源封装 (从当前 graphics/ 整体迁入)
-│   ├── package-info.java             "OpenGL GPU 资源封装"
-│   ├── GPUBuffer.kt                  VAO/VBO/EBO
-│   ├── Texture.kt                    2D 纹理
-│   ├── EnvironmentMap.kt             IBL 环境贴图 (HDR → cubemap → 辐照度 → 预过滤 → BRDF LUT)
-│   └── ScreenQuad.kt                 全屏四边形单例 (所有后处理共用)
 ├── converter/                       算法 ↔ 视图 双向转换
 │   ├── package-info.java             "算法结果与视图数据之间的双向转换器"
 │   ├── MeshConverter.kt              处理结果 (Model) → SceneObject
@@ -185,7 +180,8 @@ src/main/kotlin/com/bingbaihanji/fxgl3d/transformed/
 ├── dto/                             跨层数据传输对象
 │   ├── package-info.java             "跨层通信的数据传输对象"
 │   ├── ProcessingRequest.kt          算法调用请求 (算法类型枚举 + 参数)
-│   └── ProcessingResult.kt          算法返回结果 (状态 + 数据 + 错误信息)
+│   ├── ProcessingResult.kt          算法返回结果 (状态 + 数据 + 错误信息)
+│   └── GpuStatsEvent.kt              帧性能统计 DTO (从 view/ui/profiler/ 迁入)
 └── validator/                       参数校验
     ├── package-info.java             "算法参数校验"
     └── AlgorithmParams.kt            输入参数范围/类型校验
@@ -233,8 +229,7 @@ src/main/kotlin/com/bingbaihanji/fxgl3d/view/ui/
 │       └── TextureViewer.kt         独立纹理查看窗口
 ├── profiler/
 │   ├── package-info.java             "GPU 性能分析"
-│   ├── GPUProfiler.kt               GPU 性能窗口
-│   └── GpuStatsEvent.kt             帧统计 DTO
+│   └── GPUProfiler.kt               GPU 性能窗口 (GpuStatsEvent DTO 在 transformed/dto/)
 ├── toolbar/
 │   ├── package-info.java             "快捷工具栏"
 │   └── MainToolBar.kt               图标工具栏
@@ -268,6 +263,7 @@ src/main/kotlin/com/bingbaihanji/fxgl3d/view/renderer/
 ├── AxisHelper.kt                    坐标轴 (从 scene/ 迁入)
 ├── GridHelper.kt                    网格线 (从 scene/ 迁入)
 ├── TrackballSphere.kt               经纬线参考球 (从 scene/ 迁入)
+├── MeasureRenderer.kt               测量线段/点渲染 (从 measure/ 迁入)
 ├── pass/
 │   ├── package-info.java             "渲染通道"
 │   ├── GeometryPass.kt              Phong 多光源
@@ -290,22 +286,34 @@ src/main/kotlin/com/bingbaihanji/fxgl3d/view/renderer/
 ### view/ 隔离规则
 
 - `view/ui/` 只依赖 `controller/` 单例 + `transformed/dto/`
-- `view/renderer/` 只依赖 `transformed/graphics/` + `controller/` 的 `Config` 只读快照
+- `view/renderer/` 只依赖 `graphics/`（顶层 GPU 资源）+ `controller/` 的 `Config` 只读快照
 - `view/ui/` ↔ `view/renderer/` 跨域通信走 `controller/` 或 `GlTaskQueue`，**禁止直接引用**
 
 ---
 
-## 五、保持不变的基础设施
+## 五、基础设施（顶层横切包）
 
 | 包 | 内容 | 说明 |
 |----|------|------|
-| `model/` | Material, Mesh, Model, Vertex, Transform | 纯数据，被所有层依赖 |
-| `loader/` | 文件加载/导出 + 注册表 | 移除 LODGenerator, TangentGenerator 后保持 |
+| `model/` | Material, Mesh, Model, Vertex, Transform, **+AnimationClip, +SkinningData, +Measurement** | 纯数据，被所有层依赖。合并 `animation/`、`measure/` 的数据类 |
+| `loader/` | 文件加载/导出 + 注册表 | 移除 LODGenerator → method/geometry/, TangentGenerator → method/common/ |
+| `graphics/` | GPUBuffer, Texture, EnvironmentMap, ScreenQuad | GPU 资源封装，被 view/renderer/ 和 controller/ 依赖 |
 | `util/` | Config, EventBus, MathUtils, GlTaskQueue, Disposable, FileDialog, Screenshot, GpuPicker, ArcballMath, RayPicker | 横切工具 |
-| `animation/` | AnimationClip, SkinningData | 数据模型，保持现状（AnimationPlayer 迁入 controller/） |
-| `camera/` | Projection | 枚举保留（ArcballCamera 迁入 controller/） |
-| `measure/` | Measurement (sealed class) | DTO 保留（MeasureManager → controller/, MeasureRenderer → view/renderer/） |
-| `scene/project/` | ProjectFile | 保持，依赖 model/ |
+
+### 消除的稀疏包
+
+| 原包 | 文件 | 去向 | 原因 |
+|------|------|------|------|
+| `animation/` | AnimationClip, SkinningData | → `model/` | 纯数据类，AnimationPlayer 已迁入 controller/ |
+| `camera/` | Projection | → `controller/` | 仅 ArcballCamera 使用，随之一同迁入 |
+| `measure/` | Measurement | → `model/` | 密封类 DTO，MeasureManager → controller/，MeasureRenderer → view/renderer/ |
+| `scene/` | SceneObject | → `controller/` | 被 SceneGraph 管理，GPU 上传由 SceneManager 触发 |
+
+### 保持不变的
+
+| 位置 | 内容 | 说明 |
+|------|------|------|
+| `scene/project/ProjectFile.kt` | 项目 JSON 序列化 | 依赖 model/，scene/ 下唯一保留文件 |
 | `App.kt` | 入口 | 调整 import |
 
 ---
