@@ -1,7 +1,7 @@
 package com.bingbaihanji.fxgl3d.renderer.pass
 
 import com.bingbaihanji.fxgl3d.renderer.ShaderManager
-import com.bingbaihanji.fxgl3d.scene.SceneObject
+import com.bingbaihanji.fxgl3d.controller.SceneObject
 import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.toFloatArray
 import org.joml.Matrix4f
@@ -25,7 +25,7 @@ class OverlayPass {
         measurements: List<com.bingbaihanji.fxgl3d.model.Measurement> = emptyList(),
         pendingPoints: List<org.joml.Vector3f> = emptyList(),
         previewPoint: org.joml.Vector3f? = null,
-        snapPoints: List<com.bingbaihanji.fxgl3d.measure.MeasureManager.SnapPoint> = emptyList(),
+        snapPoints: List<com.bingbaihanji.fxgl3d.controller.MeasureManager.SnapPoint> = emptyList(),
     ) {
         shader.use()
         shader.setMat4("view", viewMatrix.toFloatArray())

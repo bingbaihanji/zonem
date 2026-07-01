@@ -1,14 +1,13 @@
-package com.bingbaihanji.fxgl3d.animation
+package com.bingbaihanji.fxgl3d.controller
 
 import com.bingbaihanji.fxgl3d.model.AnimationClip
 import com.bingbaihanji.fxgl3d.model.QuatKey
 import com.bingbaihanji.fxgl3d.model.VectorKey
-import com.bingbaihanji.fxgl3d.scene.SceneObject
 import org.joml.Matrix4f
 import org.joml.Quaternionf
 import org.joml.Vector3f
 
-class AnimationPlayer {
+object AnimationPlayer {
     var currentClip: AnimationClip? = null
     var currentTime: Double = 0.0
     var playing: Boolean = false

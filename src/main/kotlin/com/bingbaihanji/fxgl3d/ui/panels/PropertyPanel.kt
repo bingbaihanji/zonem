@@ -1,7 +1,7 @@
 package com.bingbaihanji.fxgl3d.ui.panels
 
-import com.bingbaihanji.fxgl3d.scene.ModelLoadedEvent
-import com.bingbaihanji.fxgl3d.scene.SelectionChangedEvent
+import com.bingbaihanji.fxgl3d.controller.ModelLoadedEvent
+import com.bingbaihanji.fxgl3d.controller.SelectionChangedEvent
 import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.util.EventBus
 import javafx.scene.control.Label

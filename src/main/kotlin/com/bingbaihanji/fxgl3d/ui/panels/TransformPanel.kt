@@ -1,8 +1,8 @@
 package com.bingbaihanji.fxgl3d.ui.panels
 
-import com.bingbaihanji.fxgl3d.scene.SceneManager
-import com.bingbaihanji.fxgl3d.scene.SceneObject
-import com.bingbaihanji.fxgl3d.scene.SelectionChangedEvent
+import com.bingbaihanji.fxgl3d.controller.SceneManager
+import com.bingbaihanji.fxgl3d.controller.SceneObject
+import com.bingbaihanji.fxgl3d.controller.SelectionChangedEvent
 import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.util.EventBus
 import javafx.geometry.Pos

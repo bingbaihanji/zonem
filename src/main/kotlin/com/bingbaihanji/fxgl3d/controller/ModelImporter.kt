@@ -1,6 +1,5 @@
-package com.bingbaihanji.fxgl3d.scene
+package com.bingbaihanji.fxgl3d.controller
 
-import com.bingbaihanji.fxgl3d.camera.ArcballCamera
 import com.bingbaihanji.fxgl3d.loader.LoaderRegistry
 import com.bingbaihanji.fxgl3d.renderer.Renderer
 import org.joml.Vector3f
@@ -17,11 +16,17 @@ data class ModelImportResult(
  * 模型导入器：加载模型文件并自动适配相机参数、包围盒和 trackball 半径。
  * 纯 CPU 操作，不涉及 GL 调用，可在任意线程调用。
  */
-class ModelImporter(
-    private val loaderRegistry: LoaderRegistry,
-    private val camera: ArcballCamera,
-    private val renderer: Renderer,
-) {
+object ModelImporter {
+    private lateinit var loaderRegistry: LoaderRegistry
+    private lateinit var camera: ArcballCamera
+    private lateinit var renderer: Renderer
+
+    fun init(loaderRegistry: LoaderRegistry, camera: ArcballCamera, renderer: Renderer) {
+        this.loaderRegistry = loaderRegistry
+        this.camera = camera
+        this.renderer = renderer
+    }
+
     fun import(path: String): ModelImportResult? {
         val model = loaderRegistry.load(path)
         val obj = SceneObject(model)

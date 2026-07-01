@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.scene
+package com.bingbaihanji.fxgl3d.controller
 
 import com.bingbaihanji.fxgl3d.model.AnimationClip
 import com.bingbaihanji.fxgl3d.graphics.GPUBuffer

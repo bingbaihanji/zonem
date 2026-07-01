@@ -1,6 +1,11 @@
 package com.bingbaihanji.fxgl3d.ui.panels
 
-import com.bingbaihanji.fxgl3d.scene.*
+import com.bingbaihanji.fxgl3d.controller.ModelGpuReadyEvent
+import com.bingbaihanji.fxgl3d.controller.ModelLoadedEvent
+import com.bingbaihanji.fxgl3d.controller.ModelRemovedEvent
+import com.bingbaihanji.fxgl3d.controller.SceneManager
+import com.bingbaihanji.fxgl3d.controller.SceneObject
+import com.bingbaihanji.fxgl3d.controller.SelectionChangedEvent
 import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.util.EventBus
 import javafx.scene.control.CheckBoxTreeItem
@@ -99,10 +104,11 @@ class SceneTreePanel(private val sceneManager: SceneManager) : VBox(), Disposabl
         subscriptions += EventBus.subscribeUI<SelectionChangedEvent> { event ->
             updatingSelection = true
             try {
-                if (event.sceneObject == null) {
+                val obj = event.sceneObject
+                if (obj == null) {
                     treeView.selectionModel.clearSelection()
                 } else {
-                    val item = findTreeItem(event.sceneObject)
+                    val item = findTreeItem(obj)
                     if (item != null) {
                         treeView.selectionModel.select(item)
                     }

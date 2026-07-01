@@ -4,7 +4,7 @@ import com.bingbaihanji.fxgl3d.graphics.EnvironmentMap
 import com.bingbaihanji.fxgl3d.renderer.LightManager
 import com.bingbaihanji.fxgl3d.renderer.ShaderManager
 import com.bingbaihanji.fxgl3d.renderer.ShadowMap
-import com.bingbaihanji.fxgl3d.scene.SceneObject
+import com.bingbaihanji.fxgl3d.controller.SceneObject
 import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.toFloatArray
 import org.joml.Matrix4f

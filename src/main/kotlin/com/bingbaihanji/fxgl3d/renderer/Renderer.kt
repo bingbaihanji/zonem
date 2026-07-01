@@ -1,11 +1,11 @@
 package com.bingbaihanji.fxgl3d.renderer
 
-import com.bingbaihanji.fxgl3d.camera.ArcballCamera
+import com.bingbaihanji.fxgl3d.controller.ArcballCamera
 import com.bingbaihanji.fxgl3d.graphics.EnvironmentMap
 import com.bingbaihanji.fxgl3d.renderer.pass.*
 import com.bingbaihanji.fxgl3d.renderer.post.*
-import com.bingbaihanji.fxgl3d.scene.SceneGraph
-import com.bingbaihanji.fxgl3d.scene.SceneObject
+import com.bingbaihanji.fxgl3d.controller.SceneGraph
+import com.bingbaihanji.fxgl3d.controller.SceneObject
 import com.bingbaihanji.fxgl3d.scene.TrackballSphere
 import com.bingbaihanji.fxgl3d.util.Config
 import org.joml.Matrix4f

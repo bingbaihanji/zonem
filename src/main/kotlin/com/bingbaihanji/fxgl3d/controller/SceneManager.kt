@@ -1,10 +1,7 @@
-package com.bingbaihanji.fxgl3d.scene
+package com.bingbaihanji.fxgl3d.controller
 
-import com.bingbaihanji.fxgl3d.animation.AnimationPlayer
-import com.bingbaihanji.fxgl3d.camera.ArcballCamera
 import com.bingbaihanji.fxgl3d.loader.GltfLoader
 import com.bingbaihanji.fxgl3d.loader.LoaderRegistry
-import com.bingbaihanji.fxgl3d.measure.MeasureManager
 import com.bingbaihanji.fxgl3d.method.common.KdTree
 import com.bingbaihanji.fxgl3d.method.cloud.*
 import com.bingbaihanji.fxgl3d.method.feature.*
@@ -13,6 +10,7 @@ import com.bingbaihanji.fxgl3d.method.registration.*
 import com.bingbaihanji.fxgl3d.model.*
 
 import com.bingbaihanji.fxgl3d.renderer.Renderer
+import com.bingbaihanji.fxgl3d.scene.GridHelper
 import com.bingbaihanji.fxgl3d.scene.project.ProjectFile
 import com.bingbaihanji.fxgl3d.util.*
 import javafx.application.Platform
@@ -38,16 +36,25 @@ data class StatusMessageEvent(val text: String)
  * 负责模型加载/卸载、选择管理、相机适配、动画绑定、项目存取。
  * 通过委托拆分职责：GizmoController（拖拽）、ModelImporter（加载适配）。
  */
-class SceneManager(
-    val loaderRegistry: LoaderRegistry,
-    val camera: ArcballCamera,
-) : Disposable {
-    val sceneGraph = SceneGraph()
-    val renderer = Renderer(sceneGraph, camera)
+object SceneManager : Disposable {
+    lateinit var loaderRegistry: LoaderRegistry
+        private set
+    lateinit var camera: ArcballCamera
+        private set
+    val sceneGraph = SceneGraph
+    val renderer = Renderer(sceneGraph, ArcballCamera)
     val gridHelper = GridHelper()
     var trackballRadius: Float = 1.0f
-    val animationPlayer = AnimationPlayer()
+    val animationPlayer = AnimationPlayer
     private var modelCenter = Vector3f(0f, 0f, 0f)
+
+    fun init(loaderRegistry: LoaderRegistry, camera: ArcballCamera) {
+        this.loaderRegistry = loaderRegistry
+        this.camera = camera
+        ModelImporter.init(loaderRegistry, ArcballCamera, renderer)
+        importer = ModelImporter
+        MeasureManager.init(ArcballCamera, SceneGraph)
+    }
 
     private val selectedObjectRef = AtomicReference<SceneObject?>(null)
     val selectedObject: SceneObject?
@@ -58,9 +65,9 @@ class SceneManager(
 
     private val pendingDisposals = mutableListOf<SceneObject>()
 
-    val gizmo = GizmoController()
-    val measureManager = MeasureManager(camera, sceneGraph)
-    private val importer = ModelImporter(loaderRegistry, camera, renderer)
+    val gizmo = GizmoController
+    val measureManager = MeasureManager
+    private lateinit var importer: ModelImporter
     private var pendingGridRebuild = false
     val gpuPicker = GpuPicker()
     private var nextPickId = 1
@@ -74,7 +81,7 @@ class SceneManager(
     }
 
     /** 初始化渲染器和网格辅助对象 */
-    fun init() {
+    fun initGL() {
         renderer.init()
         gpuPicker.init()
         gridHelper.init()
@@ -180,25 +187,25 @@ class SceneManager(
     }
 
     fun resetCamera() {
-        val near = camera.nearPlane
-        val far = camera.farPlane
-        val minD = camera.minDistance
-        val maxD = camera.maxDistance
-        camera.reset()
-        camera.nearPlane = near
-        camera.farPlane = far
-        camera.minDistance = minD
-        camera.maxDistance = maxD
-        camera.updateProjection()
+        val near = ArcballCamera.nearPlane
+        val far = ArcballCamera.farPlane
+        val minD = ArcballCamera.minDistance
+        val maxD = ArcballCamera.maxDistance
+        ArcballCamera.reset()
+        ArcballCamera.nearPlane = near
+        ArcballCamera.farPlane = far
+        ArcballCamera.minDistance = minD
+        ArcballCamera.maxDistance = maxD
+        ArcballCamera.updateProjection()
 
         val obj = selectedObject
         val worldCenter = obj?.transform?.getMatrix()?.transformPosition(Vector3f(obj.modelCenter))
             ?: Vector3f(modelCenter)
-        camera.setTarget(worldCenter.x, worldCenter.y, worldCenter.z)
+        ArcballCamera.setTarget(worldCenter.x, worldCenter.y, worldCenter.z)
 
         val radius = obj?.boundingRadius ?: trackballRadius
         val scale = obj?.transform?.scale?.x ?: 1f
-        camera.setDistance(radius * scale * 1.5f)
+        ArcballCamera.setDistance(radius * scale * 1.5f)
     }
 
     /** 请求 GPU 拾取（可从 UI 线程调用，结果在下一帧处理） */
@@ -220,14 +227,14 @@ class SceneManager(
 
     /** 通过屏幕坐标进行射线拾取（CPU 备选），返回被选中的场景对象 */
     fun pick(screenX: Float, screenY: Float, viewportW: Int, viewportH: Int): SceneObject? {
-        val (origin, dir) = camera.screenToWorldRay(screenX, screenY, viewportW, viewportH)
+        val (origin, dir) = ArcballCamera.screenToWorldRay(screenX, screenY, viewportW, viewportH)
         return RayPicker.pick(origin, dir, sceneGraph.allObjects)?.sceneObject
     }
 
 
     /** 将当前场景（相机状态和对象变换）保存到项目文件 */
     fun saveProject(path: String) {
-        ProjectFile.save(path, camera, sceneGraph.allObjects)
+        ProjectFile.save(path, ArcballCamera, sceneGraph.allObjects)
     }
 
     /** 从项目文件恢复场景状态（相机位置/旋转和对象变换），尝试重新加载模型。 */
@@ -259,7 +266,7 @@ class SceneManager(
             }
         }
         val camData = data.camera
-        camera.setPose(
+        ArcballCamera.setPose(
             camData.targetX, camData.targetY, camData.targetZ,
             camData.distance,
             camData.quatX, camData.quatY, camData.quatZ, camData.quatW,
@@ -816,7 +823,7 @@ class SceneManager(
         }
     }
 
-    private inner class ProcessingContext(private val token: Long) {
+    private class ProcessingContext(private val token: Long) {
         fun isActive(): Boolean = token == taskVersion.get() && !Thread.currentThread().isInterrupted
 
         fun ensureActive() {

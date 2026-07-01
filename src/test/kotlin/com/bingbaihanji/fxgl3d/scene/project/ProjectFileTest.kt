@@ -1,9 +1,9 @@
 package com.bingbaihanji.fxgl3d.scene.project
 
-import com.bingbaihanji.fxgl3d.camera.ArcballCamera
+import com.bingbaihanji.fxgl3d.controller.ArcballCamera
 import com.bingbaihanji.fxgl3d.model.Mesh
 import com.bingbaihanji.fxgl3d.model.Model
-import com.bingbaihanji.fxgl3d.scene.SceneObject
+import com.bingbaihanji.fxgl3d.controller.SceneObject
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -45,7 +45,7 @@ class ProjectFileTest {
     fun `save writes full source path and camera rotation`(@TempDir tempDir: Path) {
         val file = tempDir.resolve("saved.fx3d").toFile()
         val modelPath = tempDir.resolve("cube.obj").toFile().absolutePath
-        val camera = ArcballCamera()
+        val camera = ArcballCamera.also { it.init() }
         camera.setPose(1f, 2f, 3f, 8f, 0f, 0.70710677f, 0f, 0.70710677f)
         val obj = SceneObject(Model("Cube", listOf(Mesh(emptyList(), emptyList())))).apply {
             sourceDir = tempDir.toFile().absolutePath

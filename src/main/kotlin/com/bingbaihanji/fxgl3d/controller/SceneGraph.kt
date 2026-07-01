@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.scene
+package com.bingbaihanji.fxgl3d.controller
 
 import com.bingbaihanji.fxgl3d.util.Disposable
 import java.util.concurrent.locks.ReentrantReadWriteLock
@@ -7,7 +7,7 @@ import java.util.concurrent.locks.ReentrantReadWriteLock
  * 场景图：管理所有 SceneObject 的扁平列表，支持父子层级。
  * 使用 ReentrantReadWriteLock 保护跨线程访问（UI 线程写，GL 线程读）。
  */
-class SceneGraph : Disposable {
+object SceneGraph : Disposable {
     private val lock = ReentrantReadWriteLock()
     private val objects = mutableListOf<SceneObject>()
 
@@ -19,7 +19,7 @@ class SceneGraph : Disposable {
     @Volatile
     var previewPoint: org.joml.Vector3f? = null
     @Volatile
-    var measureSnapPoints: List<com.bingbaihanji.fxgl3d.measure.MeasureManager.SnapPoint> = emptyList()
+    var measureSnapPoints: List<MeasureManager.SnapPoint> = emptyList()
 
     fun add(obj: SceneObject) {
         lock.writeLock().lock()

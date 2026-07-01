@@ -1,7 +1,7 @@
 package com.bingbaihanji.fxgl3d.ui.panels
 
-import com.bingbaihanji.fxgl3d.scene.SceneManager
-import com.bingbaihanji.fxgl3d.scene.StatusMessageEvent
+import com.bingbaihanji.fxgl3d.controller.SceneManager
+import com.bingbaihanji.fxgl3d.controller.StatusMessageEvent
 import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.util.EventBus
 import javafx.scene.control.Label

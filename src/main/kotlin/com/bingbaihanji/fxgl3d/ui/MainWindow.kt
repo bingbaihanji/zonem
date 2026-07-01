@@ -1,10 +1,10 @@
 package com.bingbaihanji.fxgl3d.ui
 
-import com.bingbaihanji.fxgl3d.camera.ArcballCamera
+import com.bingbaihanji.fxgl3d.controller.ArcballCamera
 import com.bingbaihanji.fxgl3d.loader.LoaderRegistry
-import com.bingbaihanji.fxgl3d.scene.LoadErrorEvent
+import com.bingbaihanji.fxgl3d.controller.LoadErrorEvent
 import com.bingbaihanji.fxgl3d.ui.DarkTheme
-import com.bingbaihanji.fxgl3d.scene.SceneManager
+import com.bingbaihanji.fxgl3d.controller.SceneManager
 import com.bingbaihanji.fxgl3d.ui.menu.MainMenuBar
 import com.bingbaihanji.fxgl3d.ui.panels.*
 import com.bingbaihanji.fxgl3d.ui.toolbar.MainToolBar
@@ -26,8 +26,8 @@ class MainWindow(
     private val loaderRegistry: LoaderRegistry = LoaderRegistry(),
 ) {
     private val logger = LoggerFactory.getLogger(MainWindow::class.java)
-    val camera = ArcballCamera()
-    val sceneManager = SceneManager(loaderRegistry, camera)
+    val camera = ArcballCamera.also { it.init() }
+    val sceneManager = SceneManager.also { it.init(loaderRegistry, camera) }
     private val subscriptions = mutableListOf<EventBus.Subscription>()
     private val disposables = mutableListOf<Disposable>()
 

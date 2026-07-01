@@ -1,6 +1,6 @@
 package com.bingbaihanji.fxgl3d.renderer
 
-import com.bingbaihanji.fxgl3d.scene.SceneObject
+import com.bingbaihanji.fxgl3d.controller.SceneObject
 import org.joml.FrustumIntersection
 import org.joml.Matrix4f
 import org.joml.Vector3f

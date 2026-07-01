@@ -1,11 +1,8 @@
-package com.bingbaihanji.fxgl3d.measure
+package com.bingbaihanji.fxgl3d.controller
 
-import com.bingbaihanji.fxgl3d.camera.ArcballCamera
 import com.bingbaihanji.fxgl3d.model.AngleMeasurement
 import com.bingbaihanji.fxgl3d.model.DistanceMeasurement
 import com.bingbaihanji.fxgl3d.model.Measurement
-import com.bingbaihanji.fxgl3d.scene.SceneGraph
-import com.bingbaihanji.fxgl3d.scene.SceneObject
 import com.bingbaihanji.fxgl3d.util.RayPicker
 import org.joml.Vector3f
 
@@ -15,10 +12,15 @@ enum class MeasureMode { OFF, DISTANCE, ANGLE }
  * 测量工具状态机（参考 MeshLab edit_measure）。
  * 支持实时预览（鼠标移动时绘制引导线）、表面吸附、端点吸附效果。
  */
-class MeasureManager(
-    private val camera: ArcballCamera,
-    private val sceneGraph: SceneGraph,
-) {
+object MeasureManager {
+    private lateinit var camera: ArcballCamera
+    private lateinit var sceneGraph: SceneGraph
+
+    fun init(camera: ArcballCamera, sceneGraph: SceneGraph) {
+        this.camera = camera
+        this.sceneGraph = sceneGraph
+    }
+
     var mode: MeasureMode = MeasureMode.OFF
     val measurements = mutableListOf<Measurement>()
 

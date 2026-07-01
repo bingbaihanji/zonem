@@ -1,13 +1,12 @@
-package com.bingbaihanji.fxgl3d.scene
+package com.bingbaihanji.fxgl3d.controller
 
-import com.bingbaihanji.fxgl3d.camera.ArcballCamera
 import org.joml.Vector3f
 
 /**
  * Gizmo 拖拽状态机。
  * 管理 Translate Gizmo 的轴拖拽交互：拖拽开始 → 计算位移 → 拖拽结束。
  */
-class GizmoController {
+object GizmoController {
     var isDragging = false
         private set
 

@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.camera
+package com.bingbaihanji.fxgl3d.controller
 
 import org.joml.Matrix4f
 import org.joml.Quaternionf
@@ -8,12 +8,9 @@ import kotlin.math.acos
 import kotlin.math.max
 
 /** 基于四元数的弧线球相机，支持旋转、平移、缩放和惯性 */
-class ArcballCamera(
-    initialWidth: Int = 800,
-    initialHeight: Int = 600,
-) {
-    private var viewportW = initialWidth
-    private var viewportH = initialHeight
+object ArcballCamera {
+    private var viewportW = 800
+    private var viewportH = 600
     private val target = Vector3f(0f, 0f, 0f)
     private var distance = 5f
     private val rotation = Quaternionf()
@@ -49,7 +46,9 @@ class ArcballCamera(
     private var frameDelta = 0f      // per-frame angle delta
     private var frameAxis = Vector3f()
 
-    init {
+    fun init(initialWidth: Int = 800, initialHeight: Int = 600) {
+        viewportW = initialWidth
+        viewportH = initialHeight
         updateProjection()
         updatePosition()
     }

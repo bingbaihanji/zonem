@@ -1,7 +1,7 @@
 package com.bingbaihanji.fxgl3d.scene.project
 
-import com.bingbaihanji.fxgl3d.camera.ArcballCamera
-import com.bingbaihanji.fxgl3d.scene.SceneObject
+import com.bingbaihanji.fxgl3d.controller.ArcballCamera
+import com.bingbaihanji.fxgl3d.controller.SceneObject
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import java.io.File

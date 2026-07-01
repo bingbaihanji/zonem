@@ -1,6 +1,6 @@
 package com.bingbaihanji.fxgl3d.ui.panels
 
-import com.bingbaihanji.fxgl3d.scene.SceneManager
+import com.bingbaihanji.fxgl3d.controller.SceneManager
 import com.bingbaihanji.fxgl3d.ui.DarkTheme
 import com.bingbaihanji.fxgl3d.util.Config
 import javafx.geometry.Insets

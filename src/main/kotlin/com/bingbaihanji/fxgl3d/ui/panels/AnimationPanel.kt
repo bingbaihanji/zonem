@@ -1,8 +1,8 @@
 package com.bingbaihanji.fxgl3d.ui.panels
 
 import com.bingbaihanji.fxgl3d.model.AnimationClip
-import com.bingbaihanji.fxgl3d.scene.SceneManager
-import com.bingbaihanji.fxgl3d.scene.SelectionChangedEvent
+import com.bingbaihanji.fxgl3d.controller.SceneManager
+import com.bingbaihanji.fxgl3d.controller.SelectionChangedEvent
 import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.util.EventBus
 import javafx.animation.AnimationTimer

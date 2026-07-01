@@ -1,7 +1,7 @@
 package com.bingbaihanji.fxgl3d.ui.viewport
 
-import com.bingbaihanji.fxgl3d.camera.ArcballCamera
-import com.bingbaihanji.fxgl3d.scene.SceneManager
+import com.bingbaihanji.fxgl3d.controller.ArcballCamera
+import com.bingbaihanji.fxgl3d.controller.SceneManager
 import com.bingbaihanji.fxgl3d.ui.panels.StatusBar
 import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.Disposable
@@ -54,7 +54,7 @@ class ViewportPanel(
         center = stack
 
         canvas.addOnInitEvent {
-            sceneManager.init()
+            sceneManager.initGL()
         }
 
         canvas.addOnReshapeEvent { event ->
@@ -165,7 +165,7 @@ class ViewportPanel(
         inputHandler.attachTo(canvas, this)
 
         // Return keyboard focus to canvas after loading a model
-        subscriptions += EventBus.subscribeUI<com.bingbaihanji.fxgl3d.scene.ModelLoadedEvent> {
+        subscriptions += EventBus.subscribeUI<com.bingbaihanji.fxgl3d.controller.ModelLoadedEvent> {
             canvas.requestFocus()
         }
 
