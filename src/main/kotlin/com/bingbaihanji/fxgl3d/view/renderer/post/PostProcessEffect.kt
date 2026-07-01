@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.renderer.post
+package com.bingbaihanji.fxgl3d.view.renderer.post
 
 import com.bingbaihanji.fxgl3d.util.Disposable
 

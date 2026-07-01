@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.renderer
+package com.bingbaihanji.fxgl3d.view.renderer
 
 import com.bingbaihanji.fxgl3d.model.Transform
 import com.bingbaihanji.fxgl3d.util.Config

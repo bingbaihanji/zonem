@@ -1,12 +1,12 @@
-package com.bingbaihanji.fxgl3d.renderer.post
+package com.bingbaihanji.fxgl3d.view.renderer.post
 
 import com.bingbaihanji.fxgl3d.graphics.ScreenQuad
-import com.bingbaihanji.fxgl3d.renderer.ShaderManager
+import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import org.lwjgl.opengl.GL30.*
 
-/** ACES 色调映射后处理特效，将 HDR 颜色映射到 LDR 显示范围。 */
-class ACESToneMapEffect : PostProcessEffect {
-    private val shader by lazy { ShaderManager.get("tonemap") }
+/** 快速近似抗锯齿（FXAA）后处理特效。 */
+class FXAAEffect : PostProcessEffect {
+    private val shader by lazy { ShaderManager.get("fxaa") }
 
     fun init() {
         ScreenQuad.init()
@@ -15,6 +15,9 @@ class ACESToneMapEffect : PostProcessEffect {
     override fun apply(sourceTexture: Int, targetFBO: Int, width: Int, height: Int) {
         shader.use()
         shader.setInt("source", 0)
+        val texelX = 1f / width
+        val texelY = 1f / height
+        glUniform2f(shader.getUniform("texelSize"), texelX, texelY)
         glActiveTexture(GL_TEXTURE0)
         glBindTexture(GL_TEXTURE_2D, sourceTexture)
         glBindFramebuffer(GL_FRAMEBUFFER, targetFBO)

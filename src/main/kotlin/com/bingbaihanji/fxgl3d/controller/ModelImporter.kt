@@ -1,7 +1,7 @@
 package com.bingbaihanji.fxgl3d.controller
 
 import com.bingbaihanji.fxgl3d.loader.LoaderRegistry
-import com.bingbaihanji.fxgl3d.renderer.Renderer
+import com.bingbaihanji.fxgl3d.view.renderer.Renderer
 import org.joml.Vector3f
 import kotlin.math.sqrt
 

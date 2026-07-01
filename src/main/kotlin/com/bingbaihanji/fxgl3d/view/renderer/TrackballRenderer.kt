@@ -1,7 +1,7 @@
-package com.bingbaihanji.fxgl3d.renderer
+package com.bingbaihanji.fxgl3d.view.renderer
 
 import com.bingbaihanji.fxgl3d.controller.SceneObject
-import com.bingbaihanji.fxgl3d.scene.TrackballSphere
+import com.bingbaihanji.fxgl3d.view.renderer.TrackballSphere
 import com.bingbaihanji.fxgl3d.util.toFloatArray
 import org.joml.Matrix4f
 import org.joml.Vector3f

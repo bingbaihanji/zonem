@@ -1,12 +1,12 @@
-package com.bingbaihanji.fxgl3d.renderer
+package com.bingbaihanji.fxgl3d.view.renderer
 
 import com.bingbaihanji.fxgl3d.controller.ArcballCamera
 import com.bingbaihanji.fxgl3d.graphics.EnvironmentMap
-import com.bingbaihanji.fxgl3d.renderer.pass.*
-import com.bingbaihanji.fxgl3d.renderer.post.*
+import com.bingbaihanji.fxgl3d.view.renderer.pass.*
+import com.bingbaihanji.fxgl3d.view.renderer.post.*
 import com.bingbaihanji.fxgl3d.controller.SceneGraph
 import com.bingbaihanji.fxgl3d.controller.SceneObject
-import com.bingbaihanji.fxgl3d.scene.TrackballSphere
+import com.bingbaihanji.fxgl3d.view.renderer.TrackballSphere
 import com.bingbaihanji.fxgl3d.util.Config
 import org.joml.Matrix4f
 import org.joml.Vector3f
@@ -245,7 +245,7 @@ class Renderer(
     }
 
     private fun shadowPrePass(
-        objects: List<SceneObject>, dirLights: List<com.bingbaihanji.fxgl3d.renderer.DirectionalLight>,
+        objects: List<SceneObject>, dirLights: List<com.bingbaihanji.fxgl3d.view.renderer.DirectionalLight>,
         cameraPos: Vector3f, viewportW: Int, viewportH: Int
     ) {
         val cam = camera ?: return

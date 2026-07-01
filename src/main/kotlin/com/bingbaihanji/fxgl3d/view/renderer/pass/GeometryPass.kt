@@ -1,8 +1,8 @@
-package com.bingbaihanji.fxgl3d.renderer.pass
+package com.bingbaihanji.fxgl3d.view.renderer.pass
 
-import com.bingbaihanji.fxgl3d.renderer.LightManager
-import com.bingbaihanji.fxgl3d.renderer.ShaderManager
-import com.bingbaihanji.fxgl3d.renderer.ShadowMap
+import com.bingbaihanji.fxgl3d.view.renderer.LightManager
+import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
+import com.bingbaihanji.fxgl3d.view.renderer.ShadowMap
 import com.bingbaihanji.fxgl3d.controller.SceneObject
 import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.toFloatArray
@@ -132,7 +132,7 @@ class GeometryPass(
             // Select LOD level
             if (com.bingbaihanji.fxgl3d.util.Config.render.lodEnabled && obj.entries.any { it.lodBuffers != null }) {
                 val lodLevel =
-                    com.bingbaihanji.fxgl3d.renderer.LODSelector.selectLOD(obj.transform, cameraPos, obj.boundingRadius)
+                    com.bingbaihanji.fxgl3d.view.renderer.LODSelector.selectLOD(obj.transform, cameraPos, obj.boundingRadius)
                 for (entry in obj.entries) entry.activeLOD = lodLevel
             }
 

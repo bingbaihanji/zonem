@@ -1,7 +1,7 @@
 package com.bingbaihanji.fxgl3d.ui.viewport
 
 import com.bingbaihanji.fxgl3d.controller.ArcballCamera
-import com.bingbaihanji.fxgl3d.renderer.ShaderManager
+import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import com.bingbaihanji.fxgl3d.controller.SceneManager
 import com.bingbaihanji.fxgl3d.util.Config
 import com.huskerdev.openglfx.canvas.GLCanvas

@@ -1,9 +1,9 @@
-package com.bingbaihanji.fxgl3d.renderer.pass
+package com.bingbaihanji.fxgl3d.view.renderer.pass
 
 import com.bingbaihanji.fxgl3d.graphics.EnvironmentMap
-import com.bingbaihanji.fxgl3d.renderer.LightManager
-import com.bingbaihanji.fxgl3d.renderer.ShaderManager
-import com.bingbaihanji.fxgl3d.renderer.ShadowMap
+import com.bingbaihanji.fxgl3d.view.renderer.LightManager
+import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
+import com.bingbaihanji.fxgl3d.view.renderer.ShadowMap
 import com.bingbaihanji.fxgl3d.controller.SceneObject
 import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.toFloatArray
@@ -196,7 +196,7 @@ class PBRPass(
             // Select LOD level
             if (Config.render.lodEnabled && obj.entries.any { it.lodBuffers != null }) {
                 val radius = obj.boundingRadius
-                val lodLevel = com.bingbaihanji.fxgl3d.renderer.LODSelector.selectLOD(obj.transform, cameraPos, radius)
+                val lodLevel = com.bingbaihanji.fxgl3d.view.renderer.LODSelector.selectLOD(obj.transform, cameraPos, radius)
                 for (entry in obj.entries) entry.activeLOD = lodLevel
             }
 

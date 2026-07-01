@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.renderer
+package com.bingbaihanji.fxgl3d.view.renderer
 
 import com.bingbaihanji.fxgl3d.controller.SceneObject
 import com.bingbaihanji.fxgl3d.util.toFloatArray

@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.renderer
+package com.bingbaihanji.fxgl3d.view.renderer
 
 import org.joml.Vector3f
 

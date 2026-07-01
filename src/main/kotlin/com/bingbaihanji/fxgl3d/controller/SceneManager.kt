@@ -9,8 +9,8 @@ import com.bingbaihanji.fxgl3d.method.geometry.*
 import com.bingbaihanji.fxgl3d.method.registration.*
 import com.bingbaihanji.fxgl3d.model.*
 
-import com.bingbaihanji.fxgl3d.renderer.Renderer
-import com.bingbaihanji.fxgl3d.scene.GridHelper
+import com.bingbaihanji.fxgl3d.view.renderer.Renderer
+import com.bingbaihanji.fxgl3d.view.renderer.GridHelper
 import com.bingbaihanji.fxgl3d.scene.project.ProjectFile
 import com.bingbaihanji.fxgl3d.util.*
 import javafx.application.Platform

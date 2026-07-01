@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.scene
+package com.bingbaihanji.fxgl3d.view.renderer
 
 import org.lwjgl.opengl.GL30.*
 
