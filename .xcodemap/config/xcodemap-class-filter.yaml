@@ -1,5 +1,13 @@
 autoDeleteData: false
-autoDetectedPackages: []
+autoDetectedPackages:
+- com.bingbaihanji.fxgl3d.code
+- com.bingbaihanji.fxgl3d.controller
+- com.bingbaihanji.fxgl3d.method
+- com.bingbaihanji.fxgl3d.transformed
+- com.bingbaihanji.fxgl3d.view
+- com.bingbaihanji.windows.jfx
+- com.bingbaihanji.windows.platform
+- com.bingbaihanji.windows.swing
 autoKeepDataNum: 10
 enableAutoDetect: true
 entryDisplayConfig:

@@ -5,8 +5,13 @@ import com.bingbaihanji.fxgl3d.camera.ArcballCamera
 import com.bingbaihanji.fxgl3d.loader.GltfLoader
 import com.bingbaihanji.fxgl3d.loader.LoaderRegistry
 import com.bingbaihanji.fxgl3d.measure.MeasureManager
+import com.bingbaihanji.fxgl3d.method.common.KdTree
+import com.bingbaihanji.fxgl3d.method.cloud.*
+import com.bingbaihanji.fxgl3d.method.feature.*
+import com.bingbaihanji.fxgl3d.method.geometry.*
+import com.bingbaihanji.fxgl3d.method.registration.*
 import com.bingbaihanji.fxgl3d.model.*
-import com.bingbaihanji.fxgl3d.processing.*
+
 import com.bingbaihanji.fxgl3d.renderer.Renderer
 import com.bingbaihanji.fxgl3d.scene.project.ProjectFile
 import com.bingbaihanji.fxgl3d.util.*

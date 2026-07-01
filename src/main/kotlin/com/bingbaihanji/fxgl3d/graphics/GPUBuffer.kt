@@ -78,6 +78,7 @@ class VertexLayout {
         return this
     }
 
+
     /** 将已配置的属性布局应用到当前绑定的 VAO */
     fun apply() {
         attrs.forEach { attr ->

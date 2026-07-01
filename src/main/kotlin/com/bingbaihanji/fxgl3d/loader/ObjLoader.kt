@@ -2,7 +2,7 @@ package com.bingbaihanji.fxgl3d.loader
 
 import com.bingbaihanji.fxgl3d.loader.internal.MtlParser
 import com.bingbaihanji.fxgl3d.loader.internal.ObjParserCore
-import com.bingbaihanji.fxgl3d.loader.internal.TangentGenerator
+import com.bingbaihanji.fxgl3d.method.common.TangentGenerator
 import com.bingbaihanji.fxgl3d.model.Material
 import com.bingbaihanji.fxgl3d.model.Model
 import com.bingbaihanji.fxgl3d.util.AABB

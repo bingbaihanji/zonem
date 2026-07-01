@@ -1,0 +1,23 @@
+  整体分层架构
+
+  ┌─────────────────────────────────────────────────────────┐
+  │  view/                        (视图层)                   │
+  │  ├─ view/ui/          JavaFX 控件、面板、菜单            │
+  │  └─ view/renderer/    OpenGL 渲染、pass、post、视觉辅助  │
+  ├─────────────────────────────────────────────────────────┤
+  │  controller/                  (控制层·全单例)            │
+  │  SceneManager SceneGraph GizmoController                │
+  │  ArcballCamera MeasureManager AnimationPlayer ...       │
+  ├─────────────────────────────────────────────────────────┤
+  │  transformed/                 (转换层)                   │
+  │  算法结果↔视图数据  参数校验  DTO                        │
+  │  + graphics/(GPU资源封装:GPUBuffer Texture等)           │
+  ├─────────────────────────────────────────────────────────┤
+  │  method/                      (算法层)                   │
+  │  ├─ method/geometry/      曲面重建、网格操作             │
+  │  ├─ method/registration/  配准、位姿图                   │
+  │  ├─ method/feature/       特征、法线、曲率               │
+  │  ├─ method/cloud/         点云操作                       │
+  │  └─ method/common/        KdTree SparseMatrix Kernel     │
+  ├─────────────────────────────────────────────────────────┤
+  │  model/  loader/  util/  animation/  (基础设施)          │
