@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.processing
+package com.bingbaihanji.fxgl3d.method.common
 
 import com.bingbaihanji.fxgl3d.method.common.SparseMatrix
 import org.junit.jupiter.api.Test

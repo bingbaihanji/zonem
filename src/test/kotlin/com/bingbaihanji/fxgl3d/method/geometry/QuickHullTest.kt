@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.processing
+package com.bingbaihanji.fxgl3d.method.geometry
 
 import com.bingbaihanji.fxgl3d.method.geometry.QuickHull
 import org.joml.Vector3f
