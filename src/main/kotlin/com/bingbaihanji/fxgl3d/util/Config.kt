@@ -143,26 +143,44 @@ object Config {
 
     // ---- JavaFX Observable 属性（供 UI bindBidirectional） ----
 
-    @JvmField val showWireframeProperty = SimpleBooleanProperty(false)
-    @JvmField val showNormalsProperty = SimpleBooleanProperty(false)
-    @JvmField val showBoundingBoxProperty = SimpleBooleanProperty(false)
-    @JvmField val showGridProperty = SimpleBooleanProperty(true)
-    @JvmField val showCoordinateAxesProperty = SimpleBooleanProperty(false)
-    @JvmField val usePBRProperty = SimpleBooleanProperty(true)
-    @JvmField val postProcessingProperty = SimpleBooleanProperty(true)
-    @JvmField val ssaoEnabledProperty = SimpleBooleanProperty(false)
-    @JvmField val bloomEnabledProperty = SimpleBooleanProperty(false)
-    @JvmField val fxaaEnabledProperty = SimpleBooleanProperty(true)
-    @JvmField val tonemapEnabledProperty = SimpleBooleanProperty(true)
-    @JvmField val showSkyboxProperty = SimpleBooleanProperty(false)
-    @JvmField val cullFaceProperty = SimpleBooleanProperty(true)
-    @JvmField val showTextureProperty = SimpleBooleanProperty(true)
-    @JvmField val fogEnabledProperty = SimpleBooleanProperty(false)
+    @JvmField
+    val showWireframeProperty = SimpleBooleanProperty(false)
+    @JvmField
+    val showNormalsProperty = SimpleBooleanProperty(false)
+    @JvmField
+    val showBoundingBoxProperty = SimpleBooleanProperty(false)
+    @JvmField
+    val showGridProperty = SimpleBooleanProperty(true)
+    @JvmField
+    val showCoordinateAxesProperty = SimpleBooleanProperty(false)
+    @JvmField
+    val usePBRProperty = SimpleBooleanProperty(true)
+    @JvmField
+    val postProcessingProperty = SimpleBooleanProperty(true)
+    @JvmField
+    val ssaoEnabledProperty = SimpleBooleanProperty(false)
+    @JvmField
+    val bloomEnabledProperty = SimpleBooleanProperty(false)
+    @JvmField
+    val fxaaEnabledProperty = SimpleBooleanProperty(true)
+    @JvmField
+    val tonemapEnabledProperty = SimpleBooleanProperty(true)
+    @JvmField
+    val showSkyboxProperty = SimpleBooleanProperty(false)
+    @JvmField
+    val cullFaceProperty = SimpleBooleanProperty(true)
+    @JvmField
+    val showTextureProperty = SimpleBooleanProperty(true)
+    @JvmField
+    val fogEnabledProperty = SimpleBooleanProperty(false)
 
     // 数值属性
-    @JvmField val pointSizeProperty = SimpleDoubleProperty(0.8)
-    @JvmField val ambientStrengthProperty = SimpleDoubleProperty(0.65)
-    @JvmField val emissiveIntensityProperty = SimpleDoubleProperty(0.25)
+    @JvmField
+    val pointSizeProperty = SimpleDoubleProperty(0.8)
+    @JvmField
+    val ambientStrengthProperty = SimpleDoubleProperty(0.65)
+    @JvmField
+    val emissiveIntensityProperty = SimpleDoubleProperty(0.25)
 
     init {
         // 属性变更时同步到 RenderConfig

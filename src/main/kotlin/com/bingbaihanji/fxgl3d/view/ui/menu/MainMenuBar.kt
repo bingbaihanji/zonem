@@ -1,13 +1,13 @@
 package com.bingbaihanji.fxgl3d.view.ui.menu
 
 import com.bingbaihanji.fxgl3d.controller.SceneManager
-import com.bingbaihanji.fxgl3d.view.ui.DarkTheme
 import com.bingbaihanji.fxgl3d.controller.StatusMessageEvent
-import com.bingbaihanji.fxgl3d.view.ui.panels.LightingDialog
 import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.EventBus
 import com.bingbaihanji.fxgl3d.util.FileDialog
 import com.bingbaihanji.fxgl3d.util.ScreenshotRequestEvent
+import com.bingbaihanji.fxgl3d.view.ui.DarkTheme
+import com.bingbaihanji.fxgl3d.view.ui.panels.LightingDialog
 import javafx.scene.control.*
 import javafx.scene.image.Image
 import javafx.scene.image.ImageView
@@ -37,13 +37,13 @@ class MainMenuBar(
     private fun createFileMenu(): Menu {
         val file = Menu("文件")
         val openItem = MenuItem("打开...").apply {
-                graphic = icon("open")
+            graphic = icon("open")
             setOnAction {
                 FileDialog.openModel(stage)?.let { sceneManager.loadModel(it) }
             }
         }
         val loadHdrItem = MenuItem("加载环境贴图(HDR)...").apply {
-                graphic = icon("texture")
+            graphic = icon("texture")
             setOnAction {
                 val chooser = javafx.stage.FileChooser().apply {
                     title = "加载 HDR 环境贴图"
@@ -58,7 +58,7 @@ class MainMenuBar(
         }
         val exitItem = MenuItem("退出").apply { setOnAction { stage.close() } }
         val screenshotItem = MenuItem("导出截图...").apply {
-                graphic = icon("export")
+            graphic = icon("export")
             setOnAction {
                 val chooser = javafx.stage.FileChooser().apply {
                     title = "导出截图"
@@ -70,7 +70,7 @@ class MainMenuBar(
             }
         }
         val clearItem = MenuItem("清空场景").apply {
-                graphic = icon("clear")
+            graphic = icon("clear")
             setOnAction {
                 if (sceneManager.sceneGraph.allObjects.isEmpty()) return@setOnAction
                 val alert =
@@ -83,7 +83,7 @@ class MainMenuBar(
             }
         }
         val saveProjectItem = MenuItem("保存项目...").apply {
-                graphic = icon("save")
+            graphic = icon("save")
             setOnAction {
                 val chooser = javafx.stage.FileChooser().apply {
                     title = "保存项目"
@@ -151,11 +151,12 @@ class MainMenuBar(
         val view = Menu("视图")
         val resetItem = MenuItem("重置视角").apply {
             graphic = icon("ref")
-            setOnAction { sceneManager.resetCamera() } }
+            setOnAction { sceneManager.resetCamera() }
+        }
         lateinit var orthoItem: CheckMenuItem
         lateinit var perspItem: CheckMenuItem
         orthoItem = CheckMenuItem("正交投影").apply {
-                graphic = icon("orthogonalProjection")
+            graphic = icon("orthogonalProjection")
             setOnAction {
                 perspItem.isSelected = !isSelected
                 sceneManager.camera.orthographic = isSelected
@@ -163,7 +164,7 @@ class MainMenuBar(
             }
         }
         perspItem = CheckMenuItem("透视投影").apply {
-                graphic = icon("perspectiveProjection")
+            graphic = icon("perspectiveProjection")
             isSelected = true
             setOnAction {
                 orthoItem.isSelected = !isSelected
@@ -172,7 +173,7 @@ class MainMenuBar(
             }
         }
         val bgColorItem = MenuItem("背景颜色...").apply {
-                graphic = icon("backgroundColor")
+            graphic = icon("backgroundColor")
             setOnAction {
                 val picker = ColorPicker(Config.render.backgroundColor)
                 picker.setOnAction { Config.update { it.copy(backgroundColor = picker.value) } }
@@ -222,7 +223,7 @@ class MainMenuBar(
     private fun createTextureMenu(): Menu {
         val tex = Menu("纹理")
         val showTexItem = CheckMenuItem("显示纹理").apply {
-                graphic = icon("texture")
+            graphic = icon("texture")
             selectedProperty().bindBidirectional(Config.showTextureProperty)
         }
         val baseColorItem = MenuItem("基础颜色...").apply {
@@ -236,7 +237,7 @@ class MainMenuBar(
             }
         }
         val ambientItem = MenuItem("环境光强度...").apply {
-                graphic = icon("ambientLight")
+            graphic = icon("ambientLight")
             setOnAction {
                 val slider = Slider(0.0, 1.5, Config.render.ambientStrength.toDouble())
                 slider.isShowTickLabels = true; slider.isShowTickMarks = true
@@ -256,16 +257,16 @@ class MainMenuBar(
         val tools = Menu("工具")
 
         val gpuProfilerItem = MenuItem("GPU 性能分析").apply {
-                graphic = icon("GPU")
+            graphic = icon("GPU")
             setOnAction { com.bingbaihanji.fxgl3d.view.ui.profiler.GPUProfiler.show() }
         }
 
         val measureDistItem = RadioMenuItem("距离测量").apply {
-                graphic = icon("distance")
+            graphic = icon("distance")
             setOnAction { sceneManager.measureManager.activateMode(com.bingbaihanji.fxgl3d.controller.MeasureMode.DISTANCE) }
         }
         val measureAngleItem = RadioMenuItem("角度测量").apply {
-                graphic = icon("angle")
+            graphic = icon("angle")
             setOnAction { sceneManager.measureManager.activateMode(com.bingbaihanji.fxgl3d.controller.MeasureMode.ANGLE) }
         }
         val measureOffItem = RadioMenuItem("关闭测量").apply {

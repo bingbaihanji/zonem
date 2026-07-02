@@ -2,17 +2,23 @@ package com.bingbaihanji.fxgl3d.controller
 
 import com.bingbaihanji.fxgl3d.loader.GltfLoader
 import com.bingbaihanji.fxgl3d.loader.LoaderRegistry
+import com.bingbaihanji.fxgl3d.method.cloud.CloudCleaning
+import com.bingbaihanji.fxgl3d.method.cloud.CloudClustering
+import com.bingbaihanji.fxgl3d.method.cloud.CloudSampling
+import com.bingbaihanji.fxgl3d.method.cloud.RansacPlane
 import com.bingbaihanji.fxgl3d.method.common.KdTree
-import com.bingbaihanji.fxgl3d.method.cloud.*
-import com.bingbaihanji.fxgl3d.method.feature.*
+import com.bingbaihanji.fxgl3d.method.feature.CurvatureEstimation
+import com.bingbaihanji.fxgl3d.method.feature.IssKeypoints
+import com.bingbaihanji.fxgl3d.method.feature.PointCloudNormals
 import com.bingbaihanji.fxgl3d.method.geometry.*
-import com.bingbaihanji.fxgl3d.method.registration.*
+import com.bingbaihanji.fxgl3d.method.registration.FastGlobalRegistration
+import com.bingbaihanji.fxgl3d.method.registration.IcpPlane
+import com.bingbaihanji.fxgl3d.method.registration.PoseGraph
 import com.bingbaihanji.fxgl3d.model.*
-
-import com.bingbaihanji.fxgl3d.view.renderer.Renderer
-import com.bingbaihanji.fxgl3d.view.renderer.GridHelper
 import com.bingbaihanji.fxgl3d.scene.project.ProjectFile
 import com.bingbaihanji.fxgl3d.util.*
+import com.bingbaihanji.fxgl3d.view.renderer.GridHelper
+import com.bingbaihanji.fxgl3d.view.renderer.Renderer
 import javafx.application.Platform
 import org.joml.Matrix4f
 import org.joml.Quaternionf
@@ -73,6 +79,7 @@ object SceneManager : Disposable {
     private var nextPickId = 1
     private var gridSize = 200
     private var gridStep = 1.0f
+
     @Volatile
     private var currentTask: Future<*>? = null
     private val taskVersion = AtomicLong(0)

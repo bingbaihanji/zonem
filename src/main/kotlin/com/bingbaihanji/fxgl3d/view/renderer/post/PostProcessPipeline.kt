@@ -1,9 +1,9 @@
 package com.bingbaihanji.fxgl3d.view.renderer.post
 
 import com.bingbaihanji.fxgl3d.graphics.ScreenQuad
-import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.Disposable
+import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import org.lwjgl.opengl.GL30.*
 import org.slf4j.LoggerFactory
 

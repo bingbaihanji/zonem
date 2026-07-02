@@ -1,7 +1,7 @@
 package com.bingbaihanji.fxgl3d.graphics
 
-import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import com.bingbaihanji.fxgl3d.util.Disposable
+import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import org.lwjgl.BufferUtils
 import org.lwjgl.opengl.GL30.*
 import org.lwjgl.stb.STBImage.*

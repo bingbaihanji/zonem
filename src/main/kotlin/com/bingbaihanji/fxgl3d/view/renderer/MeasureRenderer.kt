@@ -2,7 +2,6 @@ package com.bingbaihanji.fxgl3d.view.renderer
 
 import com.bingbaihanji.fxgl3d.controller.MeasureManager
 import com.bingbaihanji.fxgl3d.model.Measurement
-import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import org.joml.Matrix4f
 import org.joml.Vector3f
 import org.lwjgl.BufferUtils

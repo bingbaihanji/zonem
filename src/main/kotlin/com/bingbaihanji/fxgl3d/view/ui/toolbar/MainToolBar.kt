@@ -2,9 +2,9 @@ package com.bingbaihanji.fxgl3d.view.ui.toolbar
 
 import com.bingbaihanji.fxgl3d.controller.ArcballCamera
 import com.bingbaihanji.fxgl3d.controller.SceneManager
-import com.bingbaihanji.fxgl3d.view.ui.DarkTheme
 import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.FileDialog
+import com.bingbaihanji.fxgl3d.view.ui.DarkTheme
 import javafx.scene.control.*
 import javafx.scene.image.Image
 import javafx.scene.image.ImageView
@@ -44,7 +44,12 @@ class MainToolBar(
                 tooltip = Tooltip("清空场景")
                 setOnAction {
                     if (sceneManager.sceneGraph.allObjects.isEmpty()) return@setOnAction
-                    val alert = Alert(Alert.AlertType.CONFIRMATION, "确定要清空所有已加载的模型吗？", ButtonType.YES, ButtonType.NO)
+                    val alert = Alert(
+                        Alert.AlertType.CONFIRMATION,
+                        "确定要清空所有已加载的模型吗？",
+                        ButtonType.YES,
+                        ButtonType.NO
+                    )
                     alert.dialogPane.stylesheets.add(DarkTheme.CSS)
                     alert.title = "清空场景"
                     alert.showAndWait().ifPresent { result ->

@@ -1,16 +1,15 @@
 package com.bingbaihanji.fxgl3d.view.ui
 
 import com.bingbaihanji.fxgl3d.controller.ArcballCamera
-import com.bingbaihanji.fxgl3d.loader.LoaderRegistry
 import com.bingbaihanji.fxgl3d.controller.LoadErrorEvent
-import com.bingbaihanji.fxgl3d.view.ui.DarkTheme
 import com.bingbaihanji.fxgl3d.controller.SceneManager
+import com.bingbaihanji.fxgl3d.loader.LoaderRegistry
+import com.bingbaihanji.fxgl3d.util.Disposable
+import com.bingbaihanji.fxgl3d.util.EventBus
 import com.bingbaihanji.fxgl3d.view.ui.menu.MainMenuBar
 import com.bingbaihanji.fxgl3d.view.ui.panels.*
 import com.bingbaihanji.fxgl3d.view.ui.toolbar.MainToolBar
 import com.bingbaihanji.fxgl3d.view.ui.viewport.ViewportPanel
-import com.bingbaihanji.fxgl3d.util.Disposable
-import com.bingbaihanji.fxgl3d.util.EventBus
 import javafx.scene.control.Alert
 import javafx.scene.control.SplitPane
 import javafx.scene.input.TransferMode

@@ -14,10 +14,13 @@ object SceneGraph : Disposable {
     /** 测量数据（JavaFX 线程写，GL 线程读 — @Volatile 保证可见性） */
     @Volatile
     var measurements: List<com.bingbaihanji.fxgl3d.model.Measurement> = emptyList()
+
     @Volatile
     var pendingMeasurePoints: List<org.joml.Vector3f> = emptyList()
+
     @Volatile
     var previewPoint: org.joml.Vector3f? = null
+
     @Volatile
     var measureSnapPoints: List<MeasureManager.SnapPoint> = emptyList()
 

@@ -1,9 +1,9 @@
 package com.bingbaihanji.fxgl3d.view.renderer.pass
 
-import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import com.bingbaihanji.fxgl3d.controller.SceneObject
 import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.toFloatArray
+import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import org.joml.Matrix4f
 
 /** 法线可视化通道，从顶点着色器绘制法线向量。 */

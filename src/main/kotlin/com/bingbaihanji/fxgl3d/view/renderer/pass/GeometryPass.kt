@@ -1,11 +1,11 @@
 package com.bingbaihanji.fxgl3d.view.renderer.pass
 
-import com.bingbaihanji.fxgl3d.view.renderer.LightManager
-import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
-import com.bingbaihanji.fxgl3d.view.renderer.ShadowMap
 import com.bingbaihanji.fxgl3d.controller.SceneObject
 import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.toFloatArray
+import com.bingbaihanji.fxgl3d.view.renderer.LightManager
+import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
+import com.bingbaihanji.fxgl3d.view.renderer.ShadowMap
 import org.joml.Matrix4f
 import org.joml.Vector3f
 import org.lwjgl.opengl.GL11.glPointSize
@@ -132,7 +132,11 @@ class GeometryPass(
             // Select LOD level
             if (com.bingbaihanji.fxgl3d.util.Config.render.lodEnabled && obj.entries.any { it.lodBuffers != null }) {
                 val lodLevel =
-                    com.bingbaihanji.fxgl3d.view.renderer.LODSelector.selectLOD(obj.transform, cameraPos, obj.boundingRadius)
+                    com.bingbaihanji.fxgl3d.view.renderer.LODSelector.selectLOD(
+                        obj.transform,
+                        cameraPos,
+                        obj.boundingRadius
+                    )
                 for (entry in obj.entries) entry.activeLOD = lodLevel
             }
 

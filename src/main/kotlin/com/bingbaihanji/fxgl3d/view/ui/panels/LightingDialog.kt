@@ -1,8 +1,8 @@
 package com.bingbaihanji.fxgl3d.view.ui.panels
 
 import com.bingbaihanji.fxgl3d.controller.SceneManager
-import com.bingbaihanji.fxgl3d.view.ui.DarkTheme
 import com.bingbaihanji.fxgl3d.util.Config
+import com.bingbaihanji.fxgl3d.view.ui.DarkTheme
 import javafx.geometry.Insets
 import javafx.scene.control.*
 import javafx.scene.layout.GridPane
@@ -178,7 +178,9 @@ object LightingDialog {
         val dialog = Dialog<ButtonType>().also { it.dialogPane.stylesheets.add(DarkTheme.CSS) }
         dialog.title = "光源设置"
         dialog.isResizable = false
-        dialog.dialogPane.stylesheets.add(javaClass.getResource("/styles/dark-theme.css")!!.toExternalForm()); dialog.dialogPane.content = pane
+        dialog.dialogPane.stylesheets.add(
+            javaClass.getResource("/styles/dark-theme.css")!!.toExternalForm()
+        ); dialog.dialogPane.content = pane
         dialog.dialogPane.buttonTypes.add(ButtonType.CLOSE)
         dialog.show()
     }

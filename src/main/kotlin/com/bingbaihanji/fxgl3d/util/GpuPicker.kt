@@ -1,7 +1,7 @@
 package com.bingbaihanji.fxgl3d.util
 
-import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import com.bingbaihanji.fxgl3d.controller.SceneObject
+import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import org.joml.Matrix4f
 import org.lwjgl.BufferUtils
 import org.lwjgl.opengl.GL30.*

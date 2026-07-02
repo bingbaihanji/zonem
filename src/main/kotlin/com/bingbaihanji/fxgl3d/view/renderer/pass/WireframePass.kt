@@ -1,8 +1,8 @@
 package com.bingbaihanji.fxgl3d.view.renderer.pass
 
-import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import com.bingbaihanji.fxgl3d.controller.SceneObject
 import com.bingbaihanji.fxgl3d.util.toFloatArray
+import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import org.joml.Matrix4f
 import org.lwjgl.opengl.GL30.*
 

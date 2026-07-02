@@ -1,9 +1,9 @@
 package com.bingbaihanji.fxgl3d.controller
 
-import com.bingbaihanji.fxgl3d.model.AnimationClip
 import com.bingbaihanji.fxgl3d.graphics.GPUBuffer
 import com.bingbaihanji.fxgl3d.graphics.Texture
 import com.bingbaihanji.fxgl3d.graphics.VertexLayout
+import com.bingbaihanji.fxgl3d.model.AnimationClip
 import com.bingbaihanji.fxgl3d.model.Model
 import com.bingbaihanji.fxgl3d.model.RenderMode
 import com.bingbaihanji.fxgl3d.model.Transform

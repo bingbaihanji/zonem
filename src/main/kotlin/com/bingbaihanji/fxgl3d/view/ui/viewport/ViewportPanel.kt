@@ -2,11 +2,11 @@ package com.bingbaihanji.fxgl3d.view.ui.viewport
 
 import com.bingbaihanji.fxgl3d.controller.ArcballCamera
 import com.bingbaihanji.fxgl3d.controller.SceneManager
-import com.bingbaihanji.fxgl3d.view.ui.panels.StatusBar
 import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.util.EventBus
 import com.bingbaihanji.fxgl3d.util.ScreenshotRequestEvent
+import com.bingbaihanji.fxgl3d.view.ui.panels.StatusBar
 import com.huskerdev.grapl.gl.GLProfile
 import com.huskerdev.openglfx.canvas.GLCanvas
 import com.huskerdev.openglfx.internal.GLInteropType

@@ -1,7 +1,7 @@
 package com.bingbaihanji.fxgl3d.util
 
-import com.bingbaihanji.fxgl3d.model.Vertex
 import com.bingbaihanji.fxgl3d.controller.SceneObject
+import com.bingbaihanji.fxgl3d.model.Vertex
 import org.joml.Vector3f
 import kotlin.math.max
 import kotlin.math.min

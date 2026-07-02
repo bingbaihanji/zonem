@@ -1,5 +1,6 @@
 package com.bingbaihanji.fxgl3d.controller
 
+import com.bingbaihanji.fxgl3d.util.ArcballMath
 import org.joml.Matrix4f
 import org.joml.Quaternionf
 import org.joml.Vector3f
@@ -58,7 +59,7 @@ object ArcballCamera {
     // using a hyperbolic sheet for points outside the sphere disk (smoother than planar fallback).
 
     private fun hitSphere(sx: Double, sy: Double): Vector3f =
-        com.bingbaihanji.fxgl3d.util.ArcballMath.projectToSphere(sx, sy, viewportW, viewportH)
+        ArcballMath.projectToSphere(sx, sy, viewportW, viewportH)
 
     // ---- Snapshot-based rotation (MeshLab style) ----
     // Saves the rotation at mouse-press and always computes delta from press → current.
