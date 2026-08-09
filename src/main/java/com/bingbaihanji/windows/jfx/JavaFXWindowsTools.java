@@ -27,7 +27,9 @@ import java.util.Set;
 public final class JavaFXWindowsTools {
 
     private static final Logger LOG = LoggerFactory.getLogger(JavaFXWindowsTools.class);
+
     private static final Set<Window> TRACKED_WINDOWS = new HashSet<>();
+
     private static volatile boolean registered = false;
 
     private JavaFXWindowsTools() {

@@ -1,6 +1,7 @@
 package com.bingbaihanji.fxgl3d.view.ui.viewport
 
 import com.bingbaihanji.fxgl3d.controller.ArcballCamera
+import com.bingbaihanji.fxgl3d.controller.CommandHistory
 import com.bingbaihanji.fxgl3d.controller.SceneManager
 import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
@@ -116,6 +117,18 @@ class InputHandler(
             KeyCode.ESCAPE -> {
                 sceneManager.selectObject(null)
                 sceneManager.measureManager.activateMode(com.bingbaihanji.fxgl3d.controller.MeasureMode.OFF)
+            }
+
+            KeyCode.Z -> {
+                if (e.isControlDown && e.isShiftDown) {
+                    CommandHistory.redo()
+                } else if (e.isControlDown) {
+                    CommandHistory.undo()
+                }
+            }
+
+            KeyCode.Y -> {
+                if (e.isControlDown) CommandHistory.redo()
             }
 
             else -> {}

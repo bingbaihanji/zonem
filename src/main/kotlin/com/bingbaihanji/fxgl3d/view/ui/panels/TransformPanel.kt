@@ -1,8 +1,6 @@
 package com.bingbaihanji.fxgl3d.view.ui.panels
 
-import com.bingbaihanji.fxgl3d.controller.SceneManager
-import com.bingbaihanji.fxgl3d.controller.SceneObject
-import com.bingbaihanji.fxgl3d.controller.SelectionChangedEvent
+import com.bingbaihanji.fxgl3d.controller.*
 import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.util.EventBus
 import javafx.geometry.Pos
@@ -11,12 +9,19 @@ import javafx.scene.layout.GridPane
 import javafx.scene.layout.HBox
 import javafx.scene.layout.Priority
 import javafx.scene.layout.VBox
+import org.joml.Quaternionf
+import org.joml.Vector3f
 
 /** 变换面板，提供位置、旋转、缩放的滑块和数值调节。 */
 class TransformPanel(private val sceneManager: SceneManager) : VBox(6.0), Disposable {
     private var currentObj: SceneObject? = null
     private var updatingUI = false // prevent feedback loops
     private val subscriptions = mutableListOf<EventBus.Subscription>()
+
+    // Undo/Redo snapshot tracking
+    private var pendingOldPos: Vector3f? = null
+    private var pendingOldRot: Quaternionf? = null
+    private var pendingOldScale: Vector3f? = null
 
     // Position
     private val pxSlider = createSlider(-100.0, 100.0, 0.0)
@@ -101,9 +106,14 @@ class TransformPanel(private val sceneManager: SceneManager) : VBox(6.0), Dispos
                 val z = sliderToValue(zSlider)
                 apply(x, y, z)
             }
+            // Undo snapshot on drag start/end
+            slider.valueChangingProperty().addListener { _, _, changing ->
+                if (changing) snapshotBefore() else snapshotAfter()
+            }
             // Field → slider (on Enter or focus lost)
             field.setOnAction {
                 val v = field.text.toFloatOrNull() ?: return@setOnAction
+                snapshotBefore()
                 updatingUI = true
                 slider.value = v.toDouble().coerceIn(slider.min, slider.max)
                 updatingUI = false
@@ -111,14 +121,17 @@ class TransformPanel(private val sceneManager: SceneManager) : VBox(6.0), Dispos
                 val y = sliderToValue(ySlider)
                 val z = sliderToValue(zSlider)
                 apply(x, y, z)
+                snapshotAfter()
             }
             field.focusedProperty().addListener { _, _, focused ->
                 if (!focused) {
                     val v = field.text.toFloatOrNull() ?: return@addListener
+                    snapshotBefore()
                     updatingUI = true
                     slider.value = v.toDouble().coerceIn(slider.min, slider.max)
                     updatingUI = false
                     apply(xSlider.value.toFloat(), ySlider.value.toFloat(), zSlider.value.toFloat())
+                    snapshotAfter()
                 }
             }
         }
@@ -188,6 +201,34 @@ class TransformPanel(private val sceneManager: SceneManager) : VBox(6.0), Dispos
         syField.text = "%.3f".format(t.scale.y)
         szField.text = "%.3f".format(t.scale.z)
         updatingUI = false
+    }
+
+    private fun snapshotBefore() {
+        val t = currentObj?.transform ?: return
+        if (pendingOldPos == null) {
+            pendingOldPos = Vector3f(t.position)
+            pendingOldRot = Quaternionf(t.rotation)
+            pendingOldScale = Vector3f(t.scale)
+        }
+    }
+
+    private fun snapshotAfter() {
+        val obj = currentObj ?: return
+        val oldPos = pendingOldPos ?: return
+        val oldRot = pendingOldRot ?: return
+        val oldScale = pendingOldScale ?: return
+        val t = obj.transform
+        val newPos = Vector3f(t.position)
+        val newRot = Quaternionf(t.rotation)
+        val newScale = Vector3f(t.scale)
+        if (!oldPos.equals(newPos) || !oldRot.equals(newRot) || !oldScale.equals(newScale)) {
+            CommandHistory.record(TransformCommand(obj, oldPos, oldRot, oldScale, newPos, newRot, newScale))
+        }
+        clearSnapshot()
+    }
+
+    private fun clearSnapshot() {
+        pendingOldPos = null; pendingOldRot = null; pendingOldScale = null
     }
 
     override fun dispose() {

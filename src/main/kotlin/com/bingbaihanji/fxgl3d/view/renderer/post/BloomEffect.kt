@@ -1,13 +1,13 @@
 package com.bingbaihanji.fxgl3d.view.renderer.post
 
 import com.bingbaihanji.fxgl3d.graphics.ScreenQuad
+import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import org.lwjgl.opengl.GL30.*
 
-/** Dual Kawase Bloom：亮度提取 → 4 级降采样链 → 4 级升采样链 → 合成 */
+/** Dual Kawase Bloom：亮度提取 → 4 级降采样链 → 4 级升采样链 → 合成。
+ *  参数（threshold / intensity）从 Config.render 实时读取。 */
 class BloomEffect(
-    private val threshold: Float = 1.0f,
-    private val intensity: Float = 0.5f,
     private val filterRadius: Float = 1.0f,
 ) : PostProcessEffect {
     private val extractShader by lazy { ShaderManager.get("bloom_extract") }
@@ -54,6 +54,10 @@ class BloomEffect(
     override fun apply(sourceTexture: Int, targetFBO: Int, width: Int, height: Int) {
         resize(width, height)
         glDisable(GL_DEPTH_TEST)
+
+        val cfg = Config.render
+        val threshold = cfg.bloomThreshold
+        val intensity = cfg.bloomIntensity
 
         // 1. Extract bright pixels → extractFBO
         glBindFramebuffer(GL_FRAMEBUFFER, extractFBO)

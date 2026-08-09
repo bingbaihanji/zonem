@@ -3,7 +3,8 @@ package com.bingbaihanji.fxgl3d.model
 import org.joml.Vector3f
 
 /** 材质数据，包含颜色、纹理和 PBR 参数 */
-data class Material(
+data class
+Material(
     val name: String = "default",
 
     // ---- 经典 Phong 颜色参数 ----

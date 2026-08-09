@@ -474,6 +474,9 @@ class MainMenuBar(
         val ssaoItem = CheckMenuItem("SSAO 环境光遮蔽").apply {
             selectedProperty().bindBidirectional(Config.ssaoEnabledProperty)
         }
+        val ssrItem = CheckMenuItem("SSR 屏幕空间反射").apply {
+            selectedProperty().bindBidirectional(Config.ssrEnabledProperty)
+        }
         val bloomItem = CheckMenuItem("Bloom 泛光").apply {
             selectedProperty().bindBidirectional(Config.bloomEnabledProperty)
         }
@@ -490,13 +493,124 @@ class MainMenuBar(
             selectedProperty().bindBidirectional(Config.showSkyboxProperty)
         }
 
+        // ---- SSAO 参数 ----
+        val ssaoParamsItem = MenuItem("SSAO 参数...").apply {
+            setOnAction {
+                val radiusSlider = Slider(0.1, 5.0, Config.render.ssaoRadius.toDouble()).apply {
+                    isShowTickLabels = true; isShowTickMarks = true; prefWidth = 250.0
+                }
+                val intensitySlider = Slider(0.0, 3.0, Config.render.ssaoIntensity.toDouble()).apply {
+                    isShowTickLabels = true; isShowTickMarks = true; prefWidth = 250.0
+                }
+                val samplesBox = ComboBox<Int>().apply {
+                    items.addAll(8, 16, 32, 64)
+                    val validSamples = listOf(8, 16, 32, 64)
+                    val idx = validSamples.indexOfFirst { it >= Config.render.ssaoSamples }.coerceAtLeast(0)
+                    selectionModel.select(validSamples[idx])
+                }
+                val grid = javafx.scene.layout.GridPane().apply {
+                    hgap = 10.0; vgap = 8.0; padding = javafx.geometry.Insets(12.0)
+                    add(Label("半径:"), 0, 0); add(radiusSlider, 1, 0)
+                    add(Label("强度:"), 0, 1); add(intensitySlider, 1, 1)
+                    add(Label("采样数:"), 0, 2); add(samplesBox, 1, 2)
+                }
+                val dialog = Dialog<ButtonType>().also { it.dialogPane.stylesheets.add(DarkTheme.CSS) }
+                dialog.title = "SSAO 参数"
+                dialog.dialogPane.content = grid
+                dialog.dialogPane.buttonTypes.addAll(ButtonType.OK, ButtonType.CANCEL)
+                dialog.showAndWait().ifPresent { result ->
+                    if (result != ButtonType.OK) return@ifPresent
+                    Config.update {
+                        it.copy(
+                            ssaoRadius = radiusSlider.value.toFloat(),
+                            ssaoIntensity = intensitySlider.value.toFloat(),
+                            ssaoSamples = samplesBox.value ?: 16
+                        )
+                    }
+                }
+            }
+        }
+
+        // ---- Bloom 参数 ----
+        val bloomParamsItem = MenuItem("Bloom 参数...").apply {
+            setOnAction {
+                val thresholdSlider = Slider(0.1, 5.0, Config.render.bloomThreshold.toDouble()).apply {
+                    isShowTickLabels = true; isShowTickMarks = true; prefWidth = 250.0
+                }
+                val intensitySlider = Slider(0.0, 2.0, Config.render.bloomIntensity.toDouble()).apply {
+                    isShowTickLabels = true; isShowTickMarks = true; prefWidth = 250.0
+                }
+                val grid = javafx.scene.layout.GridPane().apply {
+                    hgap = 10.0; vgap = 8.0; padding = javafx.geometry.Insets(12.0)
+                    add(Label("亮度阈值:"), 0, 0); add(thresholdSlider, 1, 0)
+                    add(Label("混合强度:"), 0, 1); add(intensitySlider, 1, 1)
+                }
+                val dialog = Dialog<ButtonType>().also { it.dialogPane.stylesheets.add(DarkTheme.CSS) }
+                dialog.title = "Bloom 参数"
+                dialog.dialogPane.content = grid
+                dialog.dialogPane.buttonTypes.addAll(ButtonType.OK, ButtonType.CANCEL)
+                dialog.showAndWait().ifPresent { result ->
+                    if (result != ButtonType.OK) return@ifPresent
+                    Config.update {
+                        it.copy(
+                            bloomThreshold = thresholdSlider.value.toFloat(),
+                            bloomIntensity = intensitySlider.value.toFloat()
+                        )
+                    }
+                }
+            }
+        }
+
+        // ---- 雾效参数 ----
+        val fogParamsItem = MenuItem("雾效设置...").apply {
+            setOnAction {
+                val modeBox = ComboBox<String>().apply {
+                    items.addAll("关闭", "指数雾", "高度雾")
+                    selectionModel.select(Config.render.fogMode.coerceIn(0, 2))
+                }
+                val densitySlider = Slider(0.001, 0.5, Config.render.fogDensity.toDouble()).apply {
+                    isShowTickLabels = true; isShowTickMarks = true; prefWidth = 250.0
+                }
+                val falloffSlider = Slider(0.001, 0.1, Config.render.fogHeightFalloff.toDouble()).apply {
+                    isShowTickLabels = true; isShowTickMarks = true; prefWidth = 250.0
+                }
+                val fogColorPicker = ColorPicker(Config.render.fogColor)
+                val grid = javafx.scene.layout.GridPane().apply {
+                    hgap = 10.0; vgap = 8.0; padding = javafx.geometry.Insets(12.0)
+                    add(Label("模式:"), 0, 0); add(modeBox, 1, 0)
+                    add(Label("密度:"), 0, 1); add(densitySlider, 1, 1)
+                    add(Label("高度衰减:"), 0, 2); add(falloffSlider, 1, 2)
+                    add(Label("颜色:"), 0, 3); add(fogColorPicker, 1, 3)
+                }
+                val dialog = Dialog<ButtonType>().also { it.dialogPane.stylesheets.add(DarkTheme.CSS) }
+                dialog.title = "雾效设置"
+                dialog.dialogPane.content = grid
+                dialog.dialogPane.buttonTypes.addAll(ButtonType.OK, ButtonType.CANCEL)
+                dialog.showAndWait().ifPresent { result ->
+                    if (result != ButtonType.OK) return@ifPresent
+                    val mode = modeBox.selectionModel.selectedIndex
+                    Config.update {
+                        it.copy(
+                            fogMode = mode,
+                            fogDensity = densitySlider.value.toFloat(),
+                            fogHeightFalloff = falloffSlider.value.toFloat(),
+                            fogColor = fogColorPicker.value
+                        )
+                    }
+                    // Keep fogEnabledProperty synced with mode
+                    Config.fogEnabledProperty.set(mode > 0)
+                }
+            }
+        }
+
         val lightItem = MenuItem("光源设置...").apply {
             setOnAction { LightingDialog.show(sceneManager) }
         }
 
         settings.items.addAll(
             cameraItem, SeparatorMenuItem(), msaaItem, SeparatorMenuItem(),
-            pbrItem, ssaoItem, bloomItem, fxaaItem, tonemapItem, postItem, skyboxItem,
+            pbrItem, ssaoItem, ssrItem, bloomItem, fxaaItem, tonemapItem, postItem, skyboxItem,
+            SeparatorMenuItem(), ssaoParamsItem, bloomParamsItem, fogParamsItem,
             SeparatorMenuItem(), lightItem
         )
         return settings

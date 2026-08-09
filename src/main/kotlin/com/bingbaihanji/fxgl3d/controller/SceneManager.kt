@@ -71,6 +71,12 @@ object SceneManager : Disposable {
 
     private val pendingDisposals = mutableListOf<SceneObject>()
 
+    /** 取消对象的待销毁计划（Undo 删除时调用，防止 GPU 数据被误销毁）。 */
+    @Synchronized
+    fun cancelPendingDisposal(obj: SceneObject) {
+        pendingDisposals.remove(obj)
+    }
+
     val gizmo = GizmoController
     val measureManager = MeasureManager
     private lateinit var importer: ModelImporter
@@ -135,6 +141,7 @@ object SceneManager : Disposable {
 
             EventBus.publish(ModelLoadedEvent(result.sceneObject))
             EventBus.publish(StatusMessageEvent("模型已载入，正在上传 GPU: ${result.sceneObject.name}"))
+            CommandHistory.record(AddObjectCommand(sceneGraph, result.sceneObject))
             result.sceneObject
         } catch (e: Exception) {
             EventBus.publish(LoadErrorEvent(e.message ?: "Unknown error", path))
@@ -175,6 +182,7 @@ object SceneManager : Disposable {
     fun removeModel(obj: SceneObject) {
         sceneGraph.detach(obj)
         synchronized(this) { pendingDisposals.add(obj) }
+        CommandHistory.record(RemoveObjectCommand(sceneGraph, this, obj))
         EventBus.publish(ModelRemovedEvent(obj))
         if (selectedObject == obj) selectObject(null)
     }
@@ -189,6 +197,7 @@ object SceneManager : Disposable {
     @Synchronized
     fun clearAll() {
         pendingDisposals.addAll(sceneGraph.detachAll())
+        CommandHistory.clear()
         selectObject(null)
         resetCamera()
     }

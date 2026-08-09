@@ -57,10 +57,13 @@ public final class FxWindowFactory {
     private static final Logger LOG = LoggerFactory.getLogger(FxWindowFactory.class);
 
     private static final int MAX_STYLE_ATTEMPTS = 8;
+
     private static final double STYLE_RETRY_DELAY_MILLIS = 50.0;
 
     private static final Set<Window> STYLED = Collections.newSetFromMap(new ConcurrentHashMap<>());
+
     private static final Set<Window> STYLING = Collections.newSetFromMap(new ConcurrentHashMap<>());
+
     private static volatile boolean registered = false;
 
     private FxWindowFactory() {
@@ -154,8 +157,12 @@ public final class FxWindowFactory {
 
     private static void retransformLoadedClasses(Instrumentation inst) {
         for (Class<?> clazz : inst.getAllLoadedClasses()) {
-            if (!Window.class.isAssignableFrom(clazz)) continue;
-            if (clazz.isInterface() || clazz.isSynthetic() || clazz.isAnonymousClass()) continue;
+            if (!Window.class.isAssignableFrom(clazz)) {
+                continue;
+            }
+            if (clazz.isInterface() || clazz.isSynthetic() || clazz.isAnonymousClass()) {
+                continue;
+            }
             try {
                 if (inst.isModifiableClass(clazz)) {
                     inst.retransformClasses(clazz);

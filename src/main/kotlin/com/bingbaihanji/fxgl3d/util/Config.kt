@@ -98,6 +98,10 @@ data class RenderConfig(
     // ---- 后处理特效开关 ----
     /** 启用 Bloom 泛光 */
     val bloomEnabled: Boolean = false,
+    /** Bloom 亮度阈值（高于此值的像素才提取） */
+    val bloomThreshold: Float = 1.0f,
+    /** Bloom 混合强度 */
+    val bloomIntensity: Float = 0.5f,
     /** 启用 FXAA 抗锯齿 */
     val fxaaEnabled: Boolean = true,
     /** 启用 ACES 色调映射 */
@@ -145,42 +149,81 @@ object Config {
 
     @JvmField
     val showWireframeProperty = SimpleBooleanProperty(false)
+
     @JvmField
     val showNormalsProperty = SimpleBooleanProperty(false)
+
     @JvmField
     val showBoundingBoxProperty = SimpleBooleanProperty(false)
+
     @JvmField
     val showGridProperty = SimpleBooleanProperty(true)
+
     @JvmField
     val showCoordinateAxesProperty = SimpleBooleanProperty(false)
+
     @JvmField
     val usePBRProperty = SimpleBooleanProperty(true)
+
     @JvmField
     val postProcessingProperty = SimpleBooleanProperty(true)
+
     @JvmField
     val ssaoEnabledProperty = SimpleBooleanProperty(false)
+
     @JvmField
     val bloomEnabledProperty = SimpleBooleanProperty(false)
+
     @JvmField
     val fxaaEnabledProperty = SimpleBooleanProperty(true)
+
     @JvmField
     val tonemapEnabledProperty = SimpleBooleanProperty(true)
+
     @JvmField
     val showSkyboxProperty = SimpleBooleanProperty(false)
+
     @JvmField
     val cullFaceProperty = SimpleBooleanProperty(true)
+
     @JvmField
     val showTextureProperty = SimpleBooleanProperty(true)
+
     @JvmField
     val fogEnabledProperty = SimpleBooleanProperty(false)
 
     // 数值属性
     @JvmField
     val pointSizeProperty = SimpleDoubleProperty(0.8)
+
     @JvmField
     val ambientStrengthProperty = SimpleDoubleProperty(0.65)
+
     @JvmField
     val emissiveIntensityProperty = SimpleDoubleProperty(0.25)
+
+    // 交互/视口
+    @JvmField
+    val showMeasurementsProperty = SimpleBooleanProperty(true)
+
+    @JvmField
+    val showTrackballProperty = SimpleBooleanProperty(true)
+
+    @JvmField
+    val showStatsProperty = SimpleBooleanProperty(true)
+
+    // 渲染管线
+    @JvmField
+    val ssrEnabledProperty = SimpleBooleanProperty(false)
+
+    @JvmField
+    val occlusionCullingProperty = SimpleBooleanProperty(true)
+
+    @JvmField
+    val lodEnabledProperty = SimpleBooleanProperty(false)
+
+    @JvmField
+    val autoRotateProperty = SimpleBooleanProperty(false)
 
     init {
         // 属性变更时同步到 RenderConfig
@@ -203,6 +246,14 @@ object Config {
         pointSizeProperty.addListener { _, _, v -> update { it.copy(pointSize = v.toFloat()) } }
         ambientStrengthProperty.addListener { _, _, v -> update { it.copy(ambientStrength = v.toFloat()) } }
         emissiveIntensityProperty.addListener { _, _, v -> update { it.copy(emissiveIntensity = v.toFloat()) } }
+
+        showMeasurementsProperty.addListener { _, _, v -> update { it.copy(showMeasurements = v) } }
+        showTrackballProperty.addListener { _, _, v -> update { it.copy(showTrackball = v) } }
+        showStatsProperty.addListener { _, _, v -> update { it.copy(showStats = v) } }
+        ssrEnabledProperty.addListener { _, _, v -> update { it.copy(ssrEnabled = v) } }
+        occlusionCullingProperty.addListener { _, _, v -> update { it.copy(occlusionCulling = v) } }
+        lodEnabledProperty.addListener { _, _, v -> update { it.copy(lodEnabled = v) } }
+        autoRotateProperty.addListener { _, _, v -> update { it.copy(autoRotate = v) } }
     }
 
     private fun syncPropertiesFrom(config: RenderConfig) {
@@ -224,5 +275,12 @@ object Config {
         pointSizeProperty.set(config.pointSize.toDouble())
         ambientStrengthProperty.set(config.ambientStrength.toDouble())
         emissiveIntensityProperty.set(config.emissiveIntensity.toDouble())
+        showMeasurementsProperty.set(config.showMeasurements)
+        showTrackballProperty.set(config.showTrackball)
+        showStatsProperty.set(config.showStats)
+        ssrEnabledProperty.set(config.ssrEnabled)
+        occlusionCullingProperty.set(config.occlusionCulling)
+        lodEnabledProperty.set(config.lodEnabled)
+        autoRotateProperty.set(config.autoRotate)
     }
 }
