@@ -130,3 +130,20 @@ class RemoveObjectCommand(
 
     override fun description() = "删除 ${obj.name}"
 }
+
+/** 一次操作产生多个对象的命令（如连通分量拆分、DBSCAN 聚类、RANSAC 平面），撤销时整体移除。 */
+class AddObjectsCommand(
+    private val sceneGraph: SceneGraph,
+    private val objs: List<SceneObject>,
+    private val desc: String,
+) : Command {
+    override fun execute() {
+        objs.forEach { sceneGraph.add(it) }
+    }
+
+    override fun undo() {
+        objs.forEach { sceneGraph.detach(it) }
+    }
+
+    override fun description() = desc
+}

@@ -5,14 +5,18 @@ import org.lwjgl.opengl.GL30.*
 import java.nio.FloatBuffer
 import java.nio.IntBuffer
 
-/** OpenGL GPU 缓冲区：封装 VAO/VBO/EBO，管理顶点和索引数据的上传与渲染 */
+/** OpenGL GPU 缓冲区：封装 VAO/VBO/EBO，管理顶点和索引数据的上传与渲染。
+ * [sharedVbo] >= 0 时不创建自己的 VBO，而是引用外部（主缓冲区）的 VBO，
+ * 用于点云 LOD 等只换索引不换顶点数据的场景；dispose 时不会删除共享 VBO。 */
 class GPUBuffer(
     val vertexCount: Int,
     val indexCount: Int,
     val renderMode: Int = GL_TRIANGLES,
+    sharedVbo: Int = -1,
 ) : Disposable {
     val vao: Int = glGenVertexArrays()
-    val vbo: Int = glGenBuffers()
+    val vbo: Int = if (sharedVbo >= 0) sharedVbo else glGenBuffers()
+    private val ownsVbo = sharedVbo < 0
     val ebo: Int = glGenBuffers()
     private var disposed = false
 
@@ -21,6 +25,14 @@ class GPUBuffer(
         glBindVertexArray(vao)
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
         glBufferData(GL_ARRAY_BUFFER, data, GL_STATIC_DRAW)
+        layout.apply()
+        glBindVertexArray(0)
+    }
+
+    /** 不重新上传数据，仅把共享 VBO 按 [layout] 挂到本 VAO 的属性指针上 */
+    fun attachSharedVertexData(layout: VertexLayout) {
+        glBindVertexArray(vao)
+        glBindBuffer(GL_ARRAY_BUFFER, vbo)
         layout.apply()
         glBindVertexArray(0)
     }
@@ -50,7 +62,7 @@ class GPUBuffer(
     override fun dispose() {
         if (!disposed) {
             glDeleteVertexArrays(vao)
-            glDeleteBuffers(vbo)
+            if (ownsVbo) glDeleteBuffers(vbo)
             glDeleteBuffers(ebo)
             disposed = true
         }

@@ -81,6 +81,7 @@ class EnvironmentMap : Disposable {
             if (ret != 0) {
                 val ep = perr[0]
                 val msg = if (ep != 0L) org.lwjgl.system.MemoryUtil.memUTF8(ep) else "code=$ret"
+                if (ep != 0L) org.lwjgl.util.tinyexr.TinyEXR.nFreeEXRErrorMessage(ep)
                 logger.error("EnvMap: EXR load failed: {}", msg)
                 return false
             }

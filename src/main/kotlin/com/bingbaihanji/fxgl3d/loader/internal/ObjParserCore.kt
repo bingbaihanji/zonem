@@ -19,10 +19,10 @@ class ObjParserCore {
     private val _mtllibFiles = linkedSetOf<String>()
     private val _referencedMaterials = linkedSetOf<String>()
 
-    // 顶点数据
-    private val positions = ArrayList<Float>(4096 * 3)
-    private val normals = ArrayList<Float>(4096 * 3)
-    private val texCoords = ArrayList<Float>(4096 * 2)
+    // 顶点数据（免装箱存储，大模型下比 ArrayList<Float> 省 4 倍以上内存）
+    private val positions = FloatList(4096 * 3)
+    private val normals = FloatList(4096 * 3)
+    private val texCoords = FloatList(4096 * 2)
 
     // 材质 -> 该材质下的面顶点引用（按出现顺序）
     private val materialGroups = linkedMapOf<String, FaceGroup>()
@@ -80,7 +80,7 @@ class ObjParserCore {
         }
     }
 
-    private fun parseVec3Into(line: String, offset: Int, sink: ArrayList<Float>) {
+    private fun parseVec3Into(line: String, offset: Int, sink: FloatList) {
         var i = offset
         val n = line.length
         var count = 0
@@ -98,7 +98,7 @@ class ObjParserCore {
         }
     }
 
-    private fun parseVec2Into(line: String, offset: Int, sink: ArrayList<Float>) {
+    private fun parseVec2Into(line: String, offset: Int, sink: FloatList) {
         var i = offset
         val n = line.length
         var count = 0
@@ -119,10 +119,10 @@ class ObjParserCore {
     private fun parseFace(line: String) {
         val group = materialGroups.getOrPut(currentMaterial) { FaceGroup() }
 
-        // 一次性收集本面的所有顶点
-        val pIdxs = IntArray(16);
-        val tIdxs = IntArray(16);
-        val nIdxs = IntArray(16)
+        // 一次性收集本面的所有顶点（数组按需倍增，支持任意边数的多边形）
+        var pIdxs = IntArray(32)
+        var tIdxs = IntArray(32)
+        var nIdxs = IntArray(32)
         var vCount = 0
 
         var i = 2
@@ -134,7 +134,11 @@ class ObjParserCore {
             while (i < n && line[i] != ' ' && line[i] != '\t') i++
             val tok = line.substring(start, i)
             val (pi, ti, ni) = parseFaceToken(tok)
-            if (vCount >= pIdxs.size) return  // 异常面，超过 16 顶点，直接放弃
+            if (vCount >= pIdxs.size) {
+                pIdxs = pIdxs.copyOf(pIdxs.size * 2)
+                tIdxs = tIdxs.copyOf(tIdxs.size * 2)
+                nIdxs = nIdxs.copyOf(nIdxs.size * 2)
+            }
             pIdxs[vCount] = pi; tIdxs[vCount] = ti; nIdxs[vCount] = ni
             vCount++
         }
@@ -192,9 +196,8 @@ class ObjParserCore {
             if (group.posIdx.isEmpty()) continue
             val materialIndex = matNameToIndex[matName] ?: 0
 
-            // 用 Long 编码的 (pos, tex, norm) 三元组去重
-            // 22 位每段 → 4,194,304 上限，对 OBJ 已足够
-            val keyToVertexIndex = HashMap<Long, Int>(group.posIdx.size / 2 + 1)
+            // 用 (pos, tex, norm) 三元组去重（data class 做 key，无位数上限与碰撞问题）
+            val keyToVertexIndex = HashMap<VKey, Int>(group.posIdx.size / 2 + 1)
             val outVerts = ArrayList<Vertex>(group.posIdx.size / 2)
             val outIdx = ArrayList<Int>(group.posIdx.size)
 
@@ -202,7 +205,7 @@ class ObjParserCore {
                 val pi = group.posIdx[i]
                 val ti = group.texIdx[i]
                 val ni = group.normIdx[i]
-                val key = encodeKey(pi, ti, ni)
+                val key = VKey(pi, ti, ni)
                 val existing = keyToVertexIndex[key]
                 if (existing != null) {
                     outIdx.add(existing)
@@ -219,12 +222,21 @@ class ObjParserCore {
         return result
     }
 
-    private fun encodeKey(pi: Int, ti: Int, ni: Int): Long {
-        // 用 22 位段（0..4194303 上限，含 -1 表示偏移 +1）
-        val p = (pi + 1).toLong() and 0x3FFFFF
-        val t = (ti + 1).toLong() and 0x3FFFFF
-        val nm = (ni + 1).toLong() and 0x3FFFFF
-        return (p shl 44) or (t shl 22) or nm
+    /** 面顶点去重 key：位置/UV/法线索引三元组（-1 表示缺失） */
+    private data class VKey(val p: Int, val t: Int, val n: Int)
+
+    /** 免装箱的可扩容 Float 列表（大模型下显著降低堆占用） */
+    private class FloatList(initialCapacity: Int) {
+        private var data = FloatArray(initialCapacity)
+        var size = 0
+            private set
+
+        fun add(v: Float) {
+            if (size == data.size) data = data.copyOf(data.size * 2)
+            data[size++] = v
+        }
+
+        operator fun get(i: Int): Float = data[i]
     }
 
     private fun makeVertex(pi: Int, ti: Int, ni: Int): Vertex {

@@ -55,19 +55,71 @@ object RayPicker {
                 val indices = mesh.indices
                 if (indices.isEmpty()) continue
 
-                for (ti in indices.indices step 3) {
-                    if (ti + 2 >= indices.size) break
-                    val i0 = indices[ti]
-                    val i1 = indices[ti + 1]
-                    val i2 = indices[ti + 2]
-                    val v0 = transformVertex(verts[i0], transformed)
-                    val v1 = transformVertex(verts[i1], transformed)
-                    val v2 = transformVertex(verts[i2], transformed)
+                when (mesh.renderMode) {
+                    // 点云：不能把连续索引当三角形求交，改用射线-点球最近距离判定
+                    com.bingbaihanji.fxgl3d.model.RenderMode.POINTS -> {
+                        val pickRadius = max(obj.boundingRadius * 0.02f, 1e-6f)
+                        val pickR2 = pickRadius * pickRadius
+                        for (vi in indices) {
+                            if (vi !in verts.indices) continue
+                            val wp = transformVertex(verts[vi], transformed)
+                            val t = Vector3f(wp).sub(rayOrigin).dot(rayDir)
+                            if (t <= 0.001f) continue
+                            val closest = Vector3f(rayDir).mul(t).add(rayOrigin)
+                            if (closest.distanceSquared(wp) <= pickR2) {
+                                if (best == null || t < best.distance) {
+                                    best = HitResult(obj, mi, t, closest)
+                                }
+                            }
+                        }
+                    }
+                    // 线框：按顶点近似拾取（线段中点也参与，兼顾细长线段）
+                    com.bingbaihanji.fxgl3d.model.RenderMode.LINES -> {
+                        val pickRadius = max(obj.boundingRadius * 0.02f, 1e-6f)
+                        val pickR2 = pickRadius * pickRadius
+                        var li = 0
+                        while (li + 1 < indices.size) {
+                            val i0 = indices[li];
+                            val i1 = indices[li + 1]
+                            li += 2
+                            if (i0 !in verts.indices || i1 !in verts.indices) continue
+                            val w0 = transformVertex(verts[i0], transformed)
+                            val w1 = transformVertex(verts[i1], transformed)
+                            for (wp in listOf(w0, Vector3f(w0).add(w1).mul(0.5f), w1)) {
+                                val t = Vector3f(wp).sub(rayOrigin).dot(rayDir)
+                                if (t <= 0.001f) continue
+                                val closest = Vector3f(rayDir).mul(t).add(rayOrigin)
+                                if (closest.distanceSquared(wp) <= pickR2) {
+                                    if (best == null || t < best.distance) {
+                                        best = HitResult(obj, mi, t, closest)
+                                    }
+                                }
+                            }
+                        }
+                    }
 
-                    val dist = rayTriangleIntersect(rayOrigin, rayDir, v0, v1, v2)
-                    if (dist != null && dist > 0.001f) {
-                        if (best == null || dist < best.distance) {
-                            best = HitResult(obj, mi, dist, Vector3f(rayOrigin).add(rayDir.mul(dist, Vector3f())))
+                    else -> {
+                        for (ti in indices.indices step 3) {
+                            if (ti + 2 >= indices.size) break
+                            val i0 = indices[ti]
+                            val i1 = indices[ti + 1]
+                            val i2 = indices[ti + 2]
+                            if (i0 !in verts.indices || i1 !in verts.indices || i2 !in verts.indices) continue
+                            val v0 = transformVertex(verts[i0], transformed)
+                            val v1 = transformVertex(verts[i1], transformed)
+                            val v2 = transformVertex(verts[i2], transformed)
+
+                            val dist = rayTriangleIntersect(rayOrigin, rayDir, v0, v1, v2)
+                            if (dist != null && dist > 0.001f) {
+                                if (best == null || dist < best.distance) {
+                                    best = HitResult(
+                                        obj,
+                                        mi,
+                                        dist,
+                                        Vector3f(rayOrigin).add(rayDir.mul(dist, Vector3f()))
+                                    )
+                                }
+                            }
                         }
                     }
                 }

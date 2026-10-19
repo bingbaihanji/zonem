@@ -41,6 +41,11 @@ class ShaderProgram private constructor(val id: Int) : Disposable {
         glUniform3f(getUniform(name), x, y, z)
     }
 
+    /** 设置 vec4 类型 uniform。 */
+    fun setVec4(name: String, x: Float, y: Float, z: Float, w: Float) {
+        glUniform4f(getUniform(name), x, y, z, w)
+    }
+
     /** 设置 mat4 类型 uniform。 */
     fun setMat4(name: String, value: FloatArray) {
         glUniformMatrix4fv(getUniform(name), false, value)

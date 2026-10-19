@@ -67,6 +67,10 @@ class GeometryPass(
             cfg.fogColor.red.toFloat(), cfg.fogColor.green.toFloat(), cfg.fogColor.blue.toFloat()
         )
 
+        // Clipping plane (world space)
+        shader.setInt("clipEnabled", if (cfg.clipPlaneEnabled) 1 else 0)
+        shader.setVec4("clipPlane", cfg.clipNormalX, cfg.clipNormalY, cfg.clipNormalZ, -cfg.clipOffset)
+
         // Directional lights
         val dirLights = lightManager.directionalLights
         for (i in dirLights.indices) {
@@ -129,7 +133,7 @@ class GeometryPass(
                 cfg.baseColor.red.toFloat(), cfg.baseColor.green.toFloat(), cfg.baseColor.blue.toFloat()
             )
 
-            // Select LOD level
+            // Select LOD level（关闭 LOD 时复位 activeLOD，避免残留低细节缓冲区）
             if (com.bingbaihanji.fxgl3d.util.Config.render.lodEnabled && obj.entries.any { it.lodBuffers != null }) {
                 val lodLevel =
                     com.bingbaihanji.fxgl3d.view.renderer.LODSelector.selectLOD(
@@ -138,10 +142,13 @@ class GeometryPass(
                         obj.boundingRadius
                     )
                 for (entry in obj.entries) entry.activeLOD = lodLevel
+            } else {
+                for (entry in obj.entries) entry.activeLOD = 0
             }
 
-            for ((mi, entry) in obj.entries.withIndex()) {
-                val meshMatIdx = obj.model.meshes.getOrNull(mi)?.materialIndex ?: -1
+            for (entry in obj.entries) {
+                // entry 顺序不对应 model.meshes（空网格被跳过），必须用记录的原始下标
+                val meshMatIdx = obj.model.meshes.getOrNull(entry.meshIndex)?.materialIndex ?: -1
                 val mat = if (meshMatIdx in obj.model.materials.indices) obj.model.materials[meshMatIdx] else null
                 val gpuBuf = entry.getActiveBuffer();
                 val texture = entry.diffuseTexture

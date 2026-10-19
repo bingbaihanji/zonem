@@ -25,6 +25,7 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
     private var _msaaFBO = 0
     private var msaaColorRBO = 0
     private var msaaDepthRBO = 0
+    private var builtSamples = 0  // 当前 MSAA FBO 实际使用的采样数
 
     /** When msaaSamples > 0, returns MSAA FBO for scene rendering; otherwise returns sceneFBO */
     val msaaFBO: Int get() = if (_msaaFBO != 0) _msaaFBO else fboA
@@ -49,12 +50,12 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
     /** 调整所有帧缓冲器尺寸以匹配视口变化。 */
     fun resize(w: Int, h: Int) {
         val samples = Config.render.msaaSamples
-        val msaaActive = _msaaFBO != 0
-        if (w == width && h == height && (samples > 0) == msaaActive) return
+        // 尺寸、MSAA 开关、MSAA 采样数任一变化都需要重建
+        if (w == width && h == height && samples == builtSamples) return
         width = w; height = h
         disposeResources()
         createResources()
-        if (samples > 0) buildMsaaFbo(w, h, samples)
+        if (samples > 0) buildMsaaFbo(w, h, samples) else builtSamples = 0
     }
 
     /** 依次应用所有已注册的后处理特效，使用双 FBO 乒乓传递纹理。 */
@@ -119,6 +120,11 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
         glActiveTexture(GL_TEXTURE0)
         ScreenQuad.draw()
         glBindTexture(GL_TEXTURE_2D, 0)
+        // texA 是乒乓复用的场景纹理，恢复默认过滤参数，避免污染后续 effect 的采样
+        glBindTexture(GL_TEXTURE_2D, texA)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+        glBindTexture(GL_TEXTURE_2D, 0)
         glEnable(GL_DEPTH_TEST)
         if (Config.render.cullFace) glEnable(GL_CULL_FACE)
     }
@@ -149,6 +155,9 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
         if (status != GL_FRAMEBUFFER_COMPLETE) {
             logger.warn("MSAA FBO incomplete (0x{}), falling back to no MSAA", status.toString(16))
             disposeMsaaResources()  // _msaaFBO → 0, msaaFBO getter falls back to fboA
+            builtSamples = 0
+        } else {
+            builtSamples = samples
         }
     }
 

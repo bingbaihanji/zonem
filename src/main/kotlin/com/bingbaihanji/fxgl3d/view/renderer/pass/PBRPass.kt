@@ -88,6 +88,10 @@ class PBRPass(
             cfg.fogColor.red.toFloat(), cfg.fogColor.green.toFloat(), cfg.fogColor.blue.toFloat()
         )
 
+        // Clipping plane (world space)
+        shader.setInt("clipEnabled", if (cfg.clipPlaneEnabled) 1 else 0)
+        shader.setVec4("clipPlane", cfg.clipNormalX, cfg.clipNormalY, cfg.clipNormalZ, -cfg.clipOffset)
+
         // Ambient
         val ambient = lightManager.ambientColor
         shader.setVec3("ambientColor", ambient.x, ambient.y, ambient.z)
@@ -193,16 +197,19 @@ class PBRPass(
                 cfg.baseColor.blue.toFloat()
             )
 
-            // Select LOD level
+            // Select LOD level（关闭 LOD 时复位 activeLOD，避免残留低细节缓冲区）
             if (Config.render.lodEnabled && obj.entries.any { it.lodBuffers != null }) {
                 val radius = obj.boundingRadius
                 val lodLevel =
                     com.bingbaihanji.fxgl3d.view.renderer.LODSelector.selectLOD(obj.transform, cameraPos, radius)
                 for (entry in obj.entries) entry.activeLOD = lodLevel
+            } else {
+                for (entry in obj.entries) entry.activeLOD = 0
             }
 
-            for ((mi, entry) in obj.entries.withIndex()) {
-                val meshMatIdx = obj.model.meshes.getOrNull(mi)?.materialIndex ?: -1
+            for (entry in obj.entries) {
+                // entry 顺序不对应 model.meshes（空网格被跳过），必须用记录的原始下标
+                val meshMatIdx = obj.model.meshes.getOrNull(entry.meshIndex)?.materialIndex ?: -1
                 val mat = if (meshMatIdx in obj.model.materials.indices) obj.model.materials[meshMatIdx] else null
                 val gpuBuf = entry.getActiveBuffer()
 
@@ -247,7 +254,7 @@ class PBRPass(
                 }
 
                 // Emissive factor from material
-                val ef = mat?.emissiveFactor ?: org.joml.Vector3f(1f, 1f, 1f)
+                val ef = mat?.emissiveFactor ?: org.joml.Vector3f(0f, 0f, 0f)
                 shader.setVec3("emissiveFactor", ef.x, ef.y, ef.z)
 
                 // Specular (unit 10)

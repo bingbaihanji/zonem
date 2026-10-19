@@ -38,5 +38,5 @@ Material(
     val aoTexturePath: String? = null,                    // map_Ao
     val displacementTexturePath: String? = null,          // disp（仅记录）
 
-    val emissiveFactor: Vector3f = Vector3f(1f, 1f, 1f),
+    val emissiveFactor: Vector3f = Vector3f(0f, 0f, 0f),
 )

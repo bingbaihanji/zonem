@@ -5,6 +5,7 @@ import com.bingbaihanji.fxgl3d.loader.LoaderRegistry
 import com.bingbaihanji.fxgl3d.method.cloud.CloudCleaning
 import com.bingbaihanji.fxgl3d.method.cloud.CloudClustering
 import com.bingbaihanji.fxgl3d.method.cloud.CloudSampling
+import com.bingbaihanji.fxgl3d.method.cloud.PointCloudOctree
 import com.bingbaihanji.fxgl3d.method.cloud.RansacPlane
 import com.bingbaihanji.fxgl3d.method.common.KdTree
 import com.bingbaihanji.fxgl3d.method.feature.CurvatureEstimation
@@ -161,6 +162,7 @@ object SceneManager : Disposable {
         for (obj in sceneGraph.allObjects) {
             if (obj.needsGpuUpload) {
                 obj.uploadToGPU()
+                scheduleLodGeneration(obj)
                 EventBus.publish(ModelGpuReadyEvent(obj))
                 EventBus.publish(StatusMessageEvent("模型已显示: ${obj.name}"))
             }
@@ -177,11 +179,71 @@ object SceneManager : Disposable {
         animationPlayer.update(deltaTime)
     }
 
+    /** 已调度 LOD 生成的对象（避免重复提交后台任务） */
+    private val lodScheduled =
+        java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<SceneObject, Boolean>())
+
+    /**
+     * 后台线程为大网格/大点云生成 LOD 数据，完成后经 GlTaskQueue 在 GL 线程挂到 MeshEntry。
+     * 三角形网格（≥5000 面）用 QEM 简化生成 50%/25% 两级；
+     * 点云（≥10 万点）用八叉树代表点抽样生成 1/4、1/16 两级索引 LOD（共享主 VBO）。
+     */
+    fun scheduleLodGeneration(obj: SceneObject) {
+        if (!Config.render.lodEnabled) return
+        if (!lodScheduled.add(obj)) return
+        processingExecutor.submit {
+            try {
+                val data = mutableMapOf<Int, MutableList<SceneObject.LodLevelData>>()
+                for ((meshIndex, mesh) in obj.model.meshes.withIndex()) {
+                    when (mesh.renderMode) {
+                        RenderMode.TRIANGLES -> {
+                            if (mesh.indices.size / 3 < 5000) continue
+                            val lods = LODGenerator.generateLODs(mesh, floatArrayOf(0.5f, 0.25f))
+                            for (lod in lods) {
+                                if (lod.indices.size >= mesh.indices.size) continue  // 简化无效
+                                data.getOrPut(meshIndex) { mutableListOf() }.add(
+                                    SceneObject.LodLevelData(
+                                        SceneObject.packVertexData(lod.vertices),
+                                        SceneObject.packIndexData(lod.indices),
+                                        lod.vertices.size, lod.indices.size,
+                                    )
+                                )
+                            }
+                        }
+
+                        RenderMode.POINTS -> {
+                            if (mesh.vertices.size < 100_000) continue
+                            val octree = PointCloudOctree(mesh.vertices.map { it.position })
+                            for (target in intArrayOf(mesh.vertices.size / 4, mesh.vertices.size / 16)) {
+                                if (target < 1000) continue
+                                val sampled = octree.sampleRepresentatives(target)
+                                data.getOrPut(meshIndex) { mutableListOf() }.add(
+                                    SceneObject.LodLevelData(
+                                        null, SceneObject.packIndexData(sampled.toList()),
+                                        mesh.vertices.size, sampled.size,
+                                    )
+                                )
+                            }
+                        }
+
+                        else -> {}
+                    }
+                }
+                if (data.isNotEmpty()) {
+                    GlTaskQueue.submit(Runnable { obj.attachLodBuffers(data) })
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
     /** 从场景中移除指定模型并触发移除事件。
      * GPU 资源延迟到渲染线程销毁（通过 pendingDisposals）。 */
     fun removeModel(obj: SceneObject) {
         sceneGraph.detach(obj)
         synchronized(this) { pendingDisposals.add(obj) }
+        lodScheduled.remove(obj)
         CommandHistory.record(RemoveObjectCommand(sceneGraph, this, obj))
         EventBus.publish(ModelRemovedEvent(obj))
         if (selectedObject == obj) selectObject(null)
@@ -423,6 +485,7 @@ object SceneManager : Disposable {
                     val model = Model(name = "${baseName}_poisson", meshes = listOf(finalMesh))
                     val newObj = SceneObject(model).also { it.sourceDir = sourceDir; it.prepareGPUData() }
                     graph.add(newObj)
+                    CommandHistory.record(AddObjectCommand(graph, newObj))
                     selectObject(newObj)
                     EventBus.publish(ModelLoadedEvent(newObj))
                     publishStatus("Poisson: $triCount triangles (depth=$depth)")
@@ -504,6 +567,7 @@ object SceneManager : Disposable {
                     publishStatus("连通分量: 1 component (already connected)"); return@runProcessing
                 }
                 runOnFx {
+                    val created = mutableListOf<SceneObject>()
                     for (ci in components.indices) {
                         val (cVerts, cIdx) = components[ci]
                         val vList = (0 until cVerts.size / 3).map { i ->
@@ -517,9 +581,11 @@ object SceneManager : Disposable {
                         val model = Model(name = "${baseName}_comp$ci", meshes = listOf(mesh))
                         val newObj = SceneObject(model).also { it.sourceDir = srcDir; it.prepareGPUData() }
                         graph.add(newObj)
+                        created.add(newObj)
                         if (ci == 0) selectObject(newObj)
                         EventBus.publish(ModelLoadedEvent(newObj))
                     }
+                    CommandHistory.record(AddObjectsCommand(graph, created, "分离连通分量 (${created.size} 个)"))
                     publishStatus("连通分量: ${components.size} components")
                 }
             } catch (e: Exception) {
@@ -541,6 +607,7 @@ object SceneManager : Disposable {
                 val (clusters, noise) = CloudClustering.dbscan(pointsList, eps, minPts)
                 ensureActive()
                 runOnFx {
+                    val created = mutableListOf<SceneObject>()
                     // Noise cluster
                     if (noise.isNotEmpty()) {
                         val noiseVerts = noise.map { i ->
@@ -554,6 +621,7 @@ object SceneManager : Disposable {
                         val noiseModel = Model(name = "${baseName}_noise", meshes = listOf(noiseMesh))
                         val noiseObj = SceneObject(noiseModel).also { it.sourceDir = srcDir; it.prepareGPUData() }
                         graph.add(noiseObj)
+                        created.add(noiseObj)
                         EventBus.publish(ModelLoadedEvent(noiseObj))
                     }
                     for ((ci, cluster) in clusters.withIndex()) {
@@ -565,9 +633,11 @@ object SceneManager : Disposable {
                         val cModel = Model(name = "${baseName}_cluster$ci", meshes = listOf(cMesh))
                         val cObj = SceneObject(cModel).also { it.sourceDir = srcDir; it.prepareGPUData() }
                         graph.add(cObj)
+                        created.add(cObj)
                         if (ci == 0) selectObject(cObj)
                         EventBus.publish(ModelLoadedEvent(cObj))
                     }
+                    CommandHistory.record(AddObjectsCommand(graph, created, "DBSCAN 聚类 (${clusters.size} 类)"))
                     val noiseText = if (noise.isNotEmpty()) " + ${noise.size} noise" else ""
                     publishStatus("DBSCAN: ${clusters.size} clusters$noiseText (eps=$eps)")
                 }
@@ -612,6 +682,7 @@ object SceneManager : Disposable {
             it.prepareGPUData()
         }
         sceneGraph.add(newObj)
+        CommandHistory.record(AddObjectCommand(sceneGraph, newObj))
         selectObject(newObj)
         // Auto-enable normals visualization when estinating normals
         if (suffix == "normals") Config.update { it.copy(showNormals = true) }
@@ -740,6 +811,99 @@ object SceneManager : Disposable {
                     rmsD
                 )
             )
+        }
+    }
+
+    /**
+     * 模型对比/偏差分析：计算选中对象每个顶点到目标对象的最近距离（世界空间），
+     * 生成按偏差着色的热力图模型（蓝=小偏差 → 红=大偏差），叠加到场景中。
+     */
+    fun compareSelectedWithTarget() {
+        val obj = selectedObject ?: return
+        val others = sceneGraph.allObjects.filter { it != obj && it.visible }
+        if (others.isEmpty()) {
+            publishStatus("偏差对比: 需要至少两个物体")
+            return
+        }
+        val target = others.first()
+        val srcMat = obj.transform.getMatrix()
+        val tgtMat = target.transform.getMatrix()
+        runProcessing("偏差热力图计算中...") {
+            // 世界空间目标点云 + KdTree
+            val tgtPts = target.model.meshes.flatMap { m ->
+                m.vertices.map { tgtMat.transformPosition(Vector3f(it.position)) }
+            }
+            if (tgtPts.isEmpty()) {
+                publishStatus("偏差对比: 目标对象无顶点")
+                return@runProcessing
+            }
+            val kd = KdTree(tgtPts)
+
+            // 逐网格计算每个源顶点的最近距离，保持原网格结构
+            val srcMeshes = obj.model.meshes.filter { it.vertices.isNotEmpty() }
+            val distPerMesh = srcMeshes.map { m ->
+                FloatArray(m.vertices.size) { i ->
+                    val wp = srcMat.transformPosition(Vector3f(m.vertices[i].position))
+                    kotlin.math.sqrt(kd.nearest(wp)?.second ?: 0f)
+                }
+            }
+            ensureActive()
+
+            // 统计 + P95 归一化（抗离群值）
+            val allDist = distPerMesh.flatMap { it.asIterable() }
+            if (allDist.isEmpty()) return@runProcessing
+            val sorted = allDist.sorted()
+            val p95 = sorted[(sorted.size * 0.95).toInt().coerceIn(0, sorted.size - 1)]
+            val maxD = sorted.last()
+            val meanD = allDist.average()
+            val rmsD = kotlin.math.sqrt(allDist.map { it * it }.average())
+            val norm = if (p95 > 1e-12f) p95 else 1f
+
+            runOnFx {
+                // 蓝→青→绿→黄→红 分段渐变
+                fun heatColor(t: Float): FloatArray {
+                    val x = t.coerceIn(0f, 1f) * 4f
+                    val seg = x.toInt().coerceIn(0, 3)
+                    val f = x - seg
+                    return when (seg) {
+                        0 -> floatArrayOf(0f, f, 1f, 1f)          // 蓝→青
+                        1 -> floatArrayOf(0f, 1f, 1f - f, 1f)     // 青→绿
+                        2 -> floatArrayOf(f, 1f, 0f, 1f)          // 绿→黄
+                        else -> floatArrayOf(1f, 1f - f, 0f, 1f)  // 黄→红
+                    }
+                }
+
+                val newMeshes = srcMeshes.mapIndexed { mi, m ->
+                    val verts = m.vertices.mapIndexed { i, v ->
+                        val wp = srcMat.transformPosition(Vector3f(v.position))
+                        v.copy(
+                            position = wp,
+                            normal = srcMat.transformDirection(Vector3f(v.normal)).normalize(),
+                            color = heatColor(distPerMesh[mi][i] / norm),
+                        )
+                    }
+                    Mesh(vertices = verts, indices = m.indices, renderMode = m.renderMode)
+                }
+                val model = Model(name = "${obj.name}_deviation", meshes = newMeshes)
+                val newObj = SceneObject(model).also {
+                    it.sourceDir = obj.sourceDir
+                    // 顶点已烘焙为世界坐标，包围盒即世界包围盒；据此回填中心/半径，
+                    // 否则 trackball / 重置视角 / LOD 会按默认 (0,0,0)+1.0 错误处理
+                    val (mn, mx) = model.boundingBox
+                    it.modelCenter = Vector3f(mn).add(mx).mul(0.5f)
+                    it.boundingRadius = mn.distance(mx) * 0.5f
+                    it.prepareGPUData()
+                }
+                sceneGraph.add(newObj)
+                CommandHistory.record(AddObjectCommand(sceneGraph, newObj))
+                selectObject(newObj)
+                EventBus.publish(ModelLoadedEvent(newObj))
+                publishStatus(
+                    "偏差(${obj.name}→${target.name}): max=%.4f mean=%.4f rms=%.4f p95=%.4f".format(
+                        maxD, meanD, rmsD, p95
+                    )
+                )
+            }
         }
     }
 
@@ -1030,6 +1194,7 @@ object SceneManager : Disposable {
                 val model = Model(name = "${obj.name}_keypoints", meshes = listOf(kpMesh))
                 val newObj = SceneObject(model).also { it.sourceDir = obj.sourceDir; it.prepareGPUData() }
                 sceneGraph.add(newObj)
+                CommandHistory.record(AddObjectCommand(sceneGraph, newObj))
                 selectObject(newObj)
                 EventBus.publish(ModelLoadedEvent(newObj))
                 publishStatus("ISS: ${keypoints.size} keypoints")
@@ -1045,6 +1210,7 @@ object SceneManager : Disposable {
             val planes = RansacPlane.detectPlanes(positions)
             ensureActive()
             runOnFx {
+                val created = mutableListOf<SceneObject>()
                 for ((pi, plane) in planes.withIndex()) {
                     val inlierVerts = plane.inliers.map { i ->
                         Vertex(position = Vector3f(positions[i]))
@@ -1056,8 +1222,12 @@ object SceneManager : Disposable {
                     val model = Model(name = "${obj.name}_plane$pi", meshes = listOf(inlierMesh))
                     val newObj = SceneObject(model).also { it.sourceDir = obj.sourceDir; it.prepareGPUData() }
                     sceneGraph.add(newObj)
+                    created += newObj
                     if (pi == 0) selectObject(newObj)
                     EventBus.publish(ModelLoadedEvent(newObj))
+                }
+                if (created.isNotEmpty()) {
+                    CommandHistory.record(AddObjectsCommand(sceneGraph, created, "RANSAC 平面检测 (${planes.size} 个平面)"))
                 }
                 publishStatus("RANSAC: ${planes.size} planes detected")
             }
@@ -1088,6 +1258,7 @@ object SceneManager : Disposable {
         val model = Model(name = "${obj.name}_$suffix", meshes = listOf(mesh))
         val newObj = SceneObject(model).also { it.sourceDir = obj.sourceDir; it.prepareGPUData() }
         sceneGraph.add(newObj)
+        CommandHistory.record(AddObjectCommand(sceneGraph, newObj))
         selectObject(newObj)
         EventBus.publish(ModelLoadedEvent(newObj))
     }
@@ -1132,5 +1303,6 @@ object SceneManager : Disposable {
     override fun dispose() {
         processingExecutor.shutdownNow()
         renderer.dispose(); gpuPicker.dispose(); gridHelper.dispose(); sceneGraph.dispose()
+        com.bingbaihanji.fxgl3d.graphics.TextureCache.clear()
     }
 }

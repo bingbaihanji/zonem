@@ -183,7 +183,48 @@ class MainMenuBar(
                 dialog.showAndWait()
             }
         }
-        view.items.addAll(resetItem, SeparatorMenuItem(), orthoItem, perspItem, SeparatorMenuItem(), bgColorItem)
+        // ---- 剖切平面 ----
+        val clipItem = CheckMenuItem("剖切平面").apply {
+            selectedProperty().bindBidirectional(Config.clipPlaneEnabledProperty)
+        }
+        fun setClipNormal(x: Float, y: Float, z: Float) {
+            Config.update { it.copy(clipNormalX = x, clipNormalY = y, clipNormalZ = z) }
+        }
+        fun moveClip(sign: Float) {
+            val step = (sceneManager.selectedObject?.boundingRadius ?: 1f) * 0.05f
+            Config.update { it.copy(clipOffset = it.clipOffset + sign * step) }
+        }
+        val clipMenu = Menu("剖切设置").apply {
+            val nxItem = MenuItem("法线 +X").apply { setOnAction { setClipNormal(1f, 0f, 0f) } }
+            val nyItem = MenuItem("法线 +Y").apply { setOnAction { setClipNormal(0f, 1f, 0f) } }
+            val nzItem = MenuItem("法线 +Z").apply { setOnAction { setClipNormal(0f, 0f, 1f) } }
+            val flipItem = MenuItem("翻转法线").apply {
+                setOnAction {
+                    Config.update {
+                        it.copy(clipNormalX = -it.clipNormalX, clipNormalY = -it.clipNormalY, clipNormalZ = -it.clipNormalZ)
+                    }
+                }
+            }
+            val inItem = MenuItem("推进平面").apply { setOnAction { moveClip(1f) } }
+            val outItem = MenuItem("外移平面").apply { setOnAction { moveClip(-1f) } }
+            val centerItem = MenuItem("居中到选中对象").apply {
+                setOnAction {
+                    val obj = sceneManager.selectedObject ?: return@setOnAction
+                    val worldCenter = obj.transform.getMatrix().transformPosition(org.joml.Vector3f(obj.modelCenter))
+                    val cfg = Config.render
+                    val offset = cfg.clipNormalX * worldCenter.x + cfg.clipNormalY * worldCenter.y + cfg.clipNormalZ * worldCenter.z
+                    Config.update { it.copy(clipOffset = offset) }
+                }
+            }
+            items.addAll(
+                nxItem, nyItem, nzItem, flipItem, SeparatorMenuItem(),
+                inItem, outItem, centerItem
+            )
+        }
+        view.items.addAll(
+            resetItem, SeparatorMenuItem(), orthoItem, perspItem, SeparatorMenuItem(), bgColorItem,
+            SeparatorMenuItem(), clipItem, clipMenu
+        )
         return view
     }
 
@@ -350,7 +391,11 @@ class MainMenuBar(
             MenuItem("拓扑测量").apply { setOnAction { sceneManager.processSelectedMeshTopoMeasures() } }
         val pcaAxesItem = MenuItem("PCA 主轴分析").apply { setOnAction { sceneManager.processSelectedPCA() } }
         val hausdorffItem = MenuItem("Hausdorff 距离").apply { setOnAction { sceneManager.processSelectedHausdorff() } }
-        analysisMenu.items.addAll(curvatureItem, geomMeasureItem, topoMeasureItem, pcaAxesItem, hausdorffItem)
+        val deviationItem =
+            MenuItem("偏差热力图对比").apply { setOnAction { sceneManager.compareSelectedWithTarget() } }
+        analysisMenu.items.addAll(
+            curvatureItem, geomMeasureItem, topoMeasureItem, pcaAxesItem, hausdorffItem, deviationItem
+        )
 
         val cancelProcItem = MenuItem("取消当前处理").apply {
             setOnAction { sceneManager.cancelCurrentProcessing() }
@@ -492,6 +537,19 @@ class MainMenuBar(
         val skyboxItem = CheckMenuItem("天空盒").apply {
             selectedProperty().bindBidirectional(Config.showSkyboxProperty)
         }
+        val lodItem = CheckMenuItem("LOD 层级细节").apply {
+            selectedProperty().bindBidirectional(Config.lodEnabledProperty)
+            setOnAction {
+                if (isSelected) {
+                    // 对已加载对象补生成 LOD（后台线程生成，GL 线程挂载）
+                    for (obj in sceneManager.sceneGraph.allObjects) {
+                        if (obj.gpuReady && obj.entries.none { it.lodBuffers != null }) {
+                            sceneManager.scheduleLodGeneration(obj)
+                        }
+                    }
+                }
+            }
+        }
 
         // ---- SSAO 参数 ----
         val ssaoParamsItem = MenuItem("SSAO 参数...").apply {
@@ -609,7 +667,7 @@ class MainMenuBar(
 
         settings.items.addAll(
             cameraItem, SeparatorMenuItem(), msaaItem, SeparatorMenuItem(),
-            pbrItem, ssaoItem, ssrItem, bloomItem, fxaaItem, tonemapItem, postItem, skyboxItem,
+            pbrItem, ssaoItem, ssrItem, bloomItem, fxaaItem, tonemapItem, postItem, skyboxItem, lodItem,
             SeparatorMenuItem(), ssaoParamsItem, bloomParamsItem, fogParamsItem,
             SeparatorMenuItem(), lightItem
         )

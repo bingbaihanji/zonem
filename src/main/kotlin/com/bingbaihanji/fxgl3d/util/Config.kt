@@ -95,6 +95,16 @@ data class RenderConfig(
     /** LOD 切换距离（乘以包围球半径） */
     val lodDistances: FloatArray = floatArrayOf(15f, 30f, 60f),
 
+    // ---- 剖切平面 ----
+    /** 启用剖切平面（shader discard 实现） */
+    val clipPlaneEnabled: Boolean = false,
+    /** 剖切平面法线（世界空间，归一化） */
+    val clipNormalX: Float = 0f,
+    val clipNormalY: Float = -1f,
+    val clipNormalZ: Float = 0f,
+    /** 剖切平面偏移：平面上一点到原点沿法线的有向距离 */
+    val clipOffset: Float = 0f,
+
     // ---- 后处理特效开关 ----
     /** 启用 Bloom 泛光 */
     val bloomEnabled: Boolean = false,
@@ -223,6 +233,9 @@ object Config {
     val lodEnabledProperty = SimpleBooleanProperty(false)
 
     @JvmField
+    val clipPlaneEnabledProperty = SimpleBooleanProperty(false)
+
+    @JvmField
     val autoRotateProperty = SimpleBooleanProperty(false)
 
     init {
@@ -253,6 +266,7 @@ object Config {
         ssrEnabledProperty.addListener { _, _, v -> update { it.copy(ssrEnabled = v) } }
         occlusionCullingProperty.addListener { _, _, v -> update { it.copy(occlusionCulling = v) } }
         lodEnabledProperty.addListener { _, _, v -> update { it.copy(lodEnabled = v) } }
+        clipPlaneEnabledProperty.addListener { _, _, v -> update { it.copy(clipPlaneEnabled = v) } }
         autoRotateProperty.addListener { _, _, v -> update { it.copy(autoRotate = v) } }
     }
 
@@ -281,6 +295,7 @@ object Config {
         ssrEnabledProperty.set(config.ssrEnabled)
         occlusionCullingProperty.set(config.occlusionCulling)
         lodEnabledProperty.set(config.lodEnabled)
+        clipPlaneEnabledProperty.set(config.clipPlaneEnabled)
         autoRotateProperty.set(config.autoRotate)
     }
 }

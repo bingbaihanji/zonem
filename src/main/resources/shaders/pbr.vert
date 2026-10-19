@@ -8,6 +8,7 @@ layout (location = 4) in vec4 aTangent;
 out vec3 WorldPos;
 out vec3 Normal;
 out vec2 TexCoord;
+out vec4 VertColor;
 out mat3 TBN;
 
 uniform mat4 model;
@@ -33,6 +34,7 @@ void main() {
     Normal = N;
 
     TexCoord = aTexCoord;
+    VertColor = aColor;
     gl_Position = projection * view * worldPos;
     gl_PointSize = uPointSize;
 }

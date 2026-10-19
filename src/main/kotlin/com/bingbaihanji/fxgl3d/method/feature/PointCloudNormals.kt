@@ -6,16 +6,19 @@ import java.util.*
 
 object PointCloudNormals {
 
-    /** PCA 法线估计。使用逆幂迭代求协方差矩阵最小特征向量。 */
+    /** PCA 法线估计。使用逆幂迭代求协方差矩阵最小特征向量。
+     * 逐点估计阶段多线程并行（KdTree 查询为只读，线程安全）；方向一致化保持串行。 */
     fun estimateNormals(points: List<Vector3f>, kNeighbors: Int = 16): List<Vector3f> {
         if (points.size < 3) return points.map { Vector3f(0f, 1f, 0f) }
         val kd = KdTree(points)
-        val normals = mutableListOf<Vector3f>()
+        val arr = arrayOfNulls<Vector3f>(points.size)
 
-        for (p in points) {
+        java.util.stream.IntStream.range(0, points.size).parallel().forEach { i ->
+            val p = points[i]
             val neighbors = kd.kNearest(p, kNeighbors)
             if (neighbors.size < 3) {
-                normals.add(Vector3f(0f, 1f, 0f)); continue
+                arr[i] = Vector3f(0f, 1f, 0f)
+                return@forEach
             }
 
             val centroid = Vector3f()
@@ -31,18 +34,19 @@ object PointCloudNormals {
                 cov[6] = cov[2]; cov[7] = cov[5]; cov[8] += d.z * d.z
             }
             val n = neighbors.size.toFloat()
-            for (i in cov.indices) cov[i] /= n
+            for (j in cov.indices) cov[j] /= n
 
             // Shifted inverse power iteration for smallest eigenvector
             // Shift by trace (sum of eigenvalues) to make smallest become dominant
             val trace = cov[0] + cov[4] + cov[8]
             val shift = FloatArray(9)
-            for (i in 0 until 9) shift[i] = if (i % 4 == 0) cov[i] - trace else cov[i]
+            for (j in 0 until 9) shift[j] = if (j % 4 == 0) cov[j] - trace else cov[j]
 
             val nrm = smallestEigenVector(shift)
-            normals.add(nrm.normalize())
+            arr[i] = nrm.normalize()
         }
 
+        val normals = arr.map { it ?: Vector3f(0f, 1f, 0f) }.toMutableList()
         orientConsistently(normals, points, kd)
         return normals
     }
@@ -199,13 +203,15 @@ object PointCloudNormals {
     fun smoothNormals(points: List<Vector3f>, normals: List<Vector3f>, kNeighbors: Int = 8): List<Vector3f> {
         if (points.size < 2) return normals.toList()
         val kd = KdTree(points)
-        return points.indices.map { i ->
+        val arr = arrayOfNulls<Vector3f>(points.size)
+        java.util.stream.IntStream.range(0, points.size).parallel().forEach { i ->
             val smoothed = Vector3f(normals[i])
             for ((idx, _) in kd.kNearest(points[i], kNeighbors)) {
                 if (normals[idx].dot(smoothed) > 0f) smoothed.add(normals[idx])
                 else smoothed.sub(normals[idx])
             }
-            smoothed.normalize()
+            arr[i] = smoothed.normalize()
         }
+        return arr.map { it ?: Vector3f(0f, 1f, 0f) }
     }
 }

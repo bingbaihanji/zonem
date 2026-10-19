@@ -41,6 +41,7 @@ class KdTree(points: List<Vector3f>) {
 
     /** 查找距离 [query] 最近的 [k] 个邻域点，返回 (index, distance) 列表。 */
     fun kNearest(query: Vector3f, k: Int): List<Pair<Int, Float>> {
+        if (k <= 0 || root == null) return emptyList()
         val pq = PriorityQueue<Pair<Int, Float>>(k, compareByDescending { it.second })
         knnSearch(root, query, k, pq)
         return pq.toList().sortedBy { it.second }

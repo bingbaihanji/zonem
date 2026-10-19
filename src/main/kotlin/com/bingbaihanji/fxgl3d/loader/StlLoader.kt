@@ -54,8 +54,7 @@ class StlLoader : ModelLoader {
 
     private fun parseAscii(file: File): Model {
         val text = file.readText(Charsets.US_ASCII)
-        val vertices = mutableListOf<Vertex>()
-        val indices = mutableListOf<Int>()
+        val welder = VertexWelder()
 
         val normalPattern = Regex("""facet\s+normal\s+([-\d.eE+]+)\s+([-\d.eE+]+)\s+([-\d.eE+]+)""")
         val vertexPattern = Regex("""vertex\s+([-\d.eE+]+)\s+([-\d.eE+]+)\s+([-\d.eE+]+)""")
@@ -72,8 +71,8 @@ class StlLoader : ModelLoader {
                 val normal = Vector3f(nx, ny, nz)
 
                 // Collect 3 vertices
-                val triVerts = mutableListOf<Vertex>()
-                while (triVerts.size < 3 && i + 1 < lines.size) {
+                var collected = 0
+                while (collected < 3 && i + 1 < lines.size) {
                     i++
                     val nextLine = lines[i].trim()
                     val vMatch = vertexPattern.find(nextLine)
@@ -81,37 +80,27 @@ class StlLoader : ModelLoader {
                         val vx = vMatch.groupValues[1].toFloat()
                         val vy = vMatch.groupValues[2].toFloat()
                         val vz = vMatch.groupValues[3].toFloat()
-                        triVerts.add(Vertex(position = Vector3f(vx, vy, vz), normal = normal))
+                        welder.add(Vector3f(vx, vy, vz), normal)
+                        collected++
                     }
-                }
-
-                for (v in triVerts) {
-                    val idx = vertices.size
-                    vertices.add(v)
-                    indices.add(idx)
                 }
             }
             i++
         }
 
-        val mesh = Mesh(vertices = vertices, indices = indices)
-        return Model(
-            name = file.nameWithoutExtension,
-            meshes = listOf(mesh),
-            boundingBox = Model.computeAABB(listOf(mesh)),
-        )
+        return welder.toModel(file.nameWithoutExtension)
     }
 
     private fun parseBinary(file: File): Model {
         val bytes = file.readBytes()
+        if (bytes.size < 84) throw ModelLoadException("Invalid binary STL (too small): ${file.path}")
         val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
 
         // Skip 80-byte header
         buffer.position(80)
 
         val triangleCount = buffer.getInt()
-        val vertices = mutableListOf<Vertex>()
-        val indices = mutableListOf<Int>()
+        val welder = VertexWelder()
 
         for (t in 0 until triangleCount) {
             if (buffer.remaining() < 50) break // 12+36+2 = 50 bytes per triangle
@@ -124,22 +113,47 @@ class StlLoader : ModelLoader {
                 val vx = buffer.getFloat()
                 val vy = buffer.getFloat()
                 val vz = buffer.getFloat()
-                val vertex = Vertex(position = Vector3f(vx, vy, vz), normal = normal)
-                val idx = vertices.size
-                vertices.add(vertex)
-                indices.add(idx)
+                welder.add(Vector3f(vx, vy, vz), normal)
             }
 
             // Skip 2-byte attribute byte count
             buffer.getShort()
         }
 
-        val mesh = Mesh(vertices = vertices, indices = indices)
-        return Model(
-            name = file.nameWithoutExtension,
-            meshes = listOf(mesh),
-            boundingBox = Model.computeAABB(listOf(mesh)),
-        )
+        return welder.toModel(file.nameWithoutExtension)
+    }
+
+    /**
+     * STL 顶点焊接：按 (位置 + 法线) 去重，消除每三角形 3 个独立顶点的 3 倍内存浪费。
+     * 法线参与 key，保持逐面法线的平直着色语义不变。
+     */
+    private class VertexWelder {
+        private data class Key(val x: Int, val y: Int, val z: Int, val nx: Int, val ny: Int, val nz: Int)
+
+        private val map = HashMap<Key, Int>()
+        private val vertices = mutableListOf<Vertex>()
+        private val indices = mutableListOf<Int>()
+
+        fun add(pos: Vector3f, normal: Vector3f) {
+            val key = Key(
+                pos.x.toRawBits(), pos.y.toRawBits(), pos.z.toRawBits(),
+                normal.x.toRawBits(), normal.y.toRawBits(), normal.z.toRawBits(),
+            )
+            val idx = map.getOrPut(key) {
+                vertices.add(Vertex(position = pos, normal = normal))
+                vertices.size - 1
+            }
+            indices.add(idx)
+        }
+
+        fun toModel(name: String): Model {
+            val mesh = Mesh(vertices = vertices, indices = indices)
+            return Model(
+                name = name,
+                meshes = listOf(mesh),
+                boundingBox = Model.computeAABB(listOf(mesh)),
+            )
+        }
     }
 
     private fun probeAscii(file: File): ModelInfo {

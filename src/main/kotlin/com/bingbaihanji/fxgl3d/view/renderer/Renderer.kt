@@ -87,6 +87,8 @@ class Renderer(
         val prevFBO = glGetInteger(GL_FRAMEBUFFER_BINDING)
 
         envMap.processPendingLoad()
+        // IBL 预计算会把 viewport 改成 512x512 等小尺寸，必须立即恢复，否则当帧场景渲染错位
+        glViewport(0, 0, viewportW, viewportH)
         postPipeline.resize(viewportW, viewportH)
         if (Config.render.postProcessing) {
             glBindFramebuffer(GL_FRAMEBUFFER, postPipeline.msaaFBO)
@@ -255,13 +257,24 @@ class Renderer(
         val camRight = camRot.transform(Vector3f(1f, 0f, 0f)).normalize()
         val camNear = cam.nearPlane
         val camFar = cam.farPlane
-        val halfFovTan = kotlin.math.tan(cam.fov / 2f)
         val aspect = viewportW.toFloat() / viewportH.toFloat()
-        val maxHExtent = halfFovTan * kotlin.math.max(1f, aspect)
+        // 正交投影下视锥截面不随距离变化，直接用正交半高；透视才用 tan(fov) 推算
+        val nearH: Float
+        val farH: Float
+        if (cam.orthographic) {
+            val camDist = cam.getPosition().distance(cam.getTarget())
+            val h = camDist * 0.8f * kotlin.math.max(1f, aspect)
+            nearH = h; farH = h
+        } else {
+            val halfFovTan = kotlin.math.tan(cam.fov / 2f)
+            val maxHExtent = halfFovTan * kotlin.math.max(1f, aspect)
+            nearH = maxHExtent * camNear
+            farH = maxHExtent * camFar
+        }
         shadowMap.renderDepthMap(
             objects, shadowLight.direction, cameraPos,
             camForward, camUp, camRight, camNear, camFar,
-            maxHExtent * camNear, maxHExtent * camFar
+            nearH, farH
         )
     }
 

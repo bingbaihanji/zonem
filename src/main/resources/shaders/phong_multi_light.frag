@@ -51,6 +51,10 @@ uniform vec3 specularColor;      // MTL Ks
 uniform float normalScale;
 uniform int outputLinear;
 
+// Clipping plane (world space): dot(WorldPos, clipPlane.xyz) + clipPlane.w < 0 → discard
+uniform int clipEnabled;
+uniform vec4 clipPlane;
+
 float ShadowCalculation(vec4 fragPosLightSpace, vec3 N, vec3 L) {
     vec3 projCoords = fragPosLightSpace.xyz / fragPosLightSpace.w;
     projCoords = projCoords * 0.5 + 0.5;
@@ -68,6 +72,9 @@ float ShadowCalculation(vec4 fragPosLightSpace, vec3 N, vec3 L) {
 }
 
 void main() {
+    // Clipping plane
+    if (clipEnabled == 1 && dot(WorldPos, clipPlane.xyz) + clipPlane.w < 0.0) discard;
+
     // Normal (with optional normal map)
     vec3 tbnN = normalize(TBN[2]);
     vec3 tbnT = normalize(TBN[0] - dot(TBN[0], tbnN) * tbnN);
@@ -92,6 +99,7 @@ void main() {
         albedo = baseColor;
         alpha = 1.0;
     }
+    albedo *= VertColor.rgb;  // 顶点颜色（偏差热力图 / 点云颜色）
 
     vec3 V = normalize(camPos - WorldPos);
 

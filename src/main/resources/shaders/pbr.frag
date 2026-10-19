@@ -2,6 +2,7 @@
 in vec3 WorldPos;
 in vec3 Normal;
 in vec2 TexCoord;
+in vec4 VertColor;
 in mat3 TBN;
 
 out vec4 FragColor;
@@ -74,6 +75,10 @@ uniform vec3 fogColor;
 uniform float fogDensity;
 uniform float fogHeightFalloff;
 
+// Clipping plane (world space): dot(WorldPos, clipPlane.xyz) + clipPlane.w < 0 → discard
+uniform int clipEnabled;
+uniform vec4 clipPlane;
+
 const float PI = 3.14159265359;
 
 vec3 fresnelSchlick(float cosTheta, vec3 F0) {
@@ -129,6 +134,9 @@ float ShadowCalculation(vec3 worldPos, vec3 N, vec3 L) {
 }
 
 void main() {
+    // Clipping plane
+    if (clipEnabled == 1 && dot(WorldPos, clipPlane.xyz) + clipPlane.w < 0.0) discard;
+
     // ---- Normal (with optional normal map) ----
     // Re-orthogonalize TBN after interpolation
     vec3 tbnN = normalize(TBN[2]);
@@ -156,6 +164,7 @@ void main() {
         diffuseSample = vec4(0.0);
         albedo = baseColor;
     }
+    albedo *= VertColor.rgb;  // 顶点颜色（偏差热力图 / 点云颜色）
 
 
     // ---- MetallicRoughness ----

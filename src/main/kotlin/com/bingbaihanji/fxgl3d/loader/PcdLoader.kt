@@ -170,8 +170,7 @@ class PcdLoader : ModelLoader {
             )
             val color = if (rgbIdx >= 0) {
                 val rawStr = parts.getOrElse(rgbIdx) { "0" }
-                val raw = rawStr.toLong().toInt()
-                unpackRgb(raw)
+                unpackRgb(parsePackedRgb(rawStr))
             } else {
                 null
             }
@@ -251,10 +250,24 @@ class PcdLoader : ModelLoader {
         }
     }
 
+    /**
+     * 解析 PCD 中打包的 rgb/rgba 字段。
+     * ASCII PCD 通常把打包的 uint32 按 float 位模式写出（如 "4.2108e+06"），
+     * 部分工具直接写十进制整数，两者都兼容。
+     */
+    private fun parsePackedRgb(rawStr: String): Int {
+        return if (rawStr.any { it == '.' || it == 'e' || it == 'E' }) {
+            java.lang.Float.floatToRawIntBits(rawStr.toFloat())
+        } else {
+            rawStr.toLong().toInt()
+        }
+    }
+
+    /** PCD 打包格式为 (r << 16) | (g << 8) | b */
     private fun unpackRgb(rgb: Int): FloatArray {
-        val r = (rgb and 0xFF) / 255f
+        val r = ((rgb shr 16) and 0xFF) / 255f
         val g = ((rgb shr 8) and 0xFF) / 255f
-        val b = ((rgb shr 16) and 0xFF) / 255f
+        val b = (rgb and 0xFF) / 255f
         return floatArrayOf(r, g, b, 1f)
     }
 }
