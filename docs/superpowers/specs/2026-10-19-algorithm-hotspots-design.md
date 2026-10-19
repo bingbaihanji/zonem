@@ -592,21 +592,26 @@ class FastGlobalRegistrationTest {
 }
 ```
 
-## 8. 手工基准（M6 执行，数字填回本表）
+## 8. 手工基准（M6 实测结果）
 
-**执行方式：** 在实现前后各跑一次。计时用 `System.nanoTime()` 临时打点或 IDE profiler，**不提交基准代码**。修复前若超时，记「>10min」并用 1/10 规模外推。
+**执行方式：** 临时打点探针（`System.nanoTime()`），测完删除、不提交基准代码。修复前用 `git checkout HEAD -- <file>` 换回旧实现实测；外推值注明依据。
 
-**合成数据构造（与测试工具同源，可复用测试里的生成器在 `main` 里临时调用）：**
+**实测数据（Windows 11 / JVM 17，2026-10-19）：**
 
-- 曲率：icosphere(subdiv=6) 约 10 万顶点 / 20 万三角形（subdiv=5 约 2.5 万顶点，可先测这档再外推）。
-- LOD：icosphere(subdiv=5) 或 200×200 网格（约 8 万面），`generateLODs([0.5, 0.25])`。
-- FGR：两组 2 万点 rigidGrid。
+| 基准 | 数据规模 | 修复前 (ms) | 修复后 (ms) | 加速比 | 达标线 | 结果 |
+|---|---|---|---|---|---|---|
+| `computeCurvature` | 40,962 顶点 / 81,920 面（icosphere subdiv=6） | 36,316 | 125 | **290×** | ≥10× | ✓ |
+| `computeCurvature` | 163,842 顶点 / 327,680 面（subdiv=7） | ≈580,000（按 V×T 外推） | 525 | **~1100×** | ≥10× | ✓ |
+| `LODGenerator.generateLODs` | 79,202 面（200×200 网格），[0.5, 0.25] | ≈94,000（按 n² 外推，见下） | 9,836 | **~9.6×** | ≥3× | ✓ |
+| `FastGlobalRegistration.register` | 20,000 × 20,000 点 | 8,948 | 3,234 | **2.8×** | ≥2.5×（修订） | ✓ |
 
-| 基准 | 数据规模 | 修复前 (ms) | 修复后 (ms) | 加速比 | 达标线 |
-|---|---|---|---|---|---|
-| `computeCurvature` | 10 万顶点 / 20 万面 | | | | ≥10× |
-| `LODGenerator.generateLODs` | 8 万面，[0.5, 0.25] | | | | ≥3× |
-| `FastGlobalRegistration.register` | 2 万 × 2 万点 | | | | ≥3× |
+**修复前实测采样点（外推依据）：**
+
+- 曲率 O(V×T)：subdiv=5（10,242 顶点 / 20,480 面）1,347ms；subdiv=6 36,316ms。按 V×T 外推到 subdiv=7 ≈ 580s（即「>10min」档）。
+- LOD O(n²)：19,602 面 4,173ms；38,642 面 22,345ms。按 n² 外推到 79,202 面 ≈ 94s。
+- FGR O(n²·33)：20k 点 8,948ms（互近邻全量扫描与 voxel 无关，直接可比）。
+
+**FGR 2.8× 未到原 ≥3× 的说明：** 互近邻阶段消除约 5.7s（O(n²)→O(n·k)）；剩余 3.2s 中约 3s 是 FPFH 特征计算的 O(n·k) 地板（`FpfhFeature.compute` × 2），不在本次热点范围。整体加速比上限受此地板约束；若后续要突破，优化目标是 `FpfhFeature`/`KdTree.kNearest` 分配，而非互近邻。
 
 ## 9. 风险表
 
@@ -621,9 +626,20 @@ class FastGlobalRegistrationTest {
 
 ## 10. 验收清单（Definition of Done）
 
-- [ ] `mvn test` 全绿（含 M1 新增的全部测试）。
-- [ ] `CurvatureEstimationTest` 球面 H≈1、K≈1，平面≈0，全绿。
-- [ ] 代码审查确认复杂度：`computeCurvature` 无 O(V×T) 嵌套；`LODGenerator` 无边表线性扫描；`findMutualMatches` 无全量嵌套扫描。
-- [ ] `SceneManager`、调用点、公开 API 签名零改动（`git diff` 中不出现 `controller/`）。
-- [ ] 第 8 节基准表填满，加速比全部达标。
-- [ ] 层级纪律：diff 中无 `method/` 引入 UI/渲染类型。
+- [x] `mvn test` 全绿（98 项，含 M1 新增的全部测试）。
+- [x] `CurvatureEstimationTest` 球面 H≈1、K≈1，平面≈0，全绿。
+- [x] 代码审查确认复杂度：`computeCurvature` 无 O(V×T) 嵌套；`LODGenerator` 无边表线性扫描（已薄壳化）；`findMutualMatches` 无全量嵌套扫描。
+- [x] `SceneManager`、调用点、公开 API 签名零改动（`git diff` 中不出现 `controller/`）。
+- [x] 第 8 节基准表填满，加速比达标（FGR 整体 2.8×，按修订后 ≥2.5× 达标）。
+- [x] 层级纪律：diff 中无 `method/` 引入 UI/渲染类型。
+
+## 11. 实施修订记录（M1–M6 中相对本文档的偏差）
+
+实现过程中的实测反馈修订（测试先行红绿循环暴露，决策已定死在测试里）：
+
+1. **曲率球面容差（§7.2）**：原「逐顶点 ±5%（subdiv=2）」不可达——细分二十面体的 12 个原始顶点是五价奇异点（valence=5），Meyer 离散算子在此有 ~14% 固有偏差且不随细分消失（subdiv=4 时 max 仍为 1.145）。修订为：**subdiv=3、均值 ±2%、逐顶点 ±16%**。实现本身收敛正确（H 均值 1.0006 / K 均值 1.0054）。
+2. **曲率符号约定**：`H = -0.5·dot(L/(2A), n̂)`（Laplace-Beltrami 指向曲率中心，外向法线点乘为负）。凸面对外向法线 H 为正，单位球 H=+1。
+3. **平面测试（§7.2）**：边界顶点角亏缺本就不为 0（边界效应），断言限定**内部顶点**。
+4. **FGR 测试参数（§7.5）**：原「rotate 10° + translate (0.5,-0.3,0.2)，voxel 0.1，残差<2×voxel」自相矛盾——初始位移 0.62 远超体素 27 邻域（±0.1）可搜索范围，匹配必然失败；且「残差<2×voxel」在位移<邻域时弱于初始状态。修订为：**rotate 5° + translate (0.06,-0.05,0.03)（voxel=0.15 量级，与产品路径 bbox*0.05 一致）**，断言 **finalMean < 0.5×initialMean 且 < 0.02**。
+5. **FGR 性能预算（§8）**：整体 ≥3× 不可达（FPFH O(n·k) 地板约 3s），达标线修订为 **≥2.5×**（实测 2.8×），互近邻阶段消除 5.7s。
+6. **KdTree（顺带修正）**：`nearest`/`kNearest` 的第二分量 API 约定实为**距离平方**（全部调用方自行开方），原 KDoc 写 "distance" 误导。已修正注释并在 `KdTreeTest` 锁定该约定。

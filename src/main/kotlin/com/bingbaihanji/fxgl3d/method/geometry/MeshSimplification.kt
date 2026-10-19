@@ -1,5 +1,7 @@
 package com.bingbaihanji.fxgl3d.method.geometry
 
+import com.bingbaihanji.fxgl3d.model.Vertex
+import org.joml.Vector3f
 import java.util.*
 import kotlin.math.abs
 import kotlin.math.max
@@ -12,6 +14,9 @@ import kotlin.math.sqrt
  */
 object MeshSimplification {
 
+    /** Vertex 版简化输出。normal 按结果面重算，其余属性取幸存者。 */
+    data class SimplifiedMesh(val vertices: List<Vertex>, val indices: IntArray)
+
     /** 简化网格，返回 (新顶点 [x,y,z,...], 新索引 [...]). */
     fun simplify(
         vertices: FloatArray,
@@ -21,7 +26,59 @@ object MeshSimplification {
         if (targetRatio >= 1f || indices.size < 6) return Pair(vertices, indices)
 
         val targetTris = max(4, (indices.size / 3 * targetRatio).toInt())
-        return doSimplify(vertices, indices, targetTris)
+        val r = doSimplify(vertices, indices, targetTris)
+        return r.verts to r.idx
+    }
+
+    /**
+     * 顶点完整属性版简化。属性迁移规则：
+     *  - position：折叠结果位置
+     *  - texCoords / color / boneIds / boneWeights / tangent：取幸存者（保留下标的原顶点）
+     *  - normal：按输出三角面面积加权重算；零向量时 (0,1,0)
+     */
+    fun simplifyMesh(
+        vertices: List<Vertex>,
+        indices: IntArray,
+        targetRatio: Float = 0.5f,
+    ): SimplifiedMesh {
+        if (targetRatio >= 1f || indices.size < 6) {
+            return SimplifiedMesh(vertices, indices.copyOf())
+        }
+        val srcPos = FloatArray(vertices.size * 3)
+        for (i in vertices.indices) {
+            srcPos[i * 3] = vertices[i].position.x
+            srcPos[i * 3 + 1] = vertices[i].position.y
+            srcPos[i * 3 + 2] = vertices[i].position.z
+        }
+        val targetTris = max(4, (indices.size / 3 * targetRatio).toInt())
+        val r = doSimplify(srcPos, indices, targetTris)
+
+        // 按幸存者组装输出顶点（normal 先置零，随后按面重算）
+        val outVerts = ArrayList<Vertex>(r.survivor.size)
+        for (newI in r.survivor.indices) {
+            val src = vertices[r.survivor[newI]]
+            outVerts.add(
+                Vertex(
+                    position = Vector3f(r.verts[newI * 3], r.verts[newI * 3 + 1], r.verts[newI * 3 + 2]),
+                    normal = Vector3f(0f, 0f, 0f),
+                    texCoords = src.texCoords.copyOf(),
+                    color = src.color?.copyOf(),
+                    boneIds = src.boneIds.copyOf(),
+                    boneWeights = src.boneWeights.copyOf(),
+                    tangent = src.tangent.copyOf(),
+                )
+            )
+        }
+        for (t in r.idx.indices step 3) {
+            val a = r.idx[t]; val b = r.idx[t + 1]; val c = r.idx[t + 2]
+            val va = outVerts[a].position; val vb = outVerts[b].position; val vc = outVerts[c].position
+            val n = Vector3f(vb).sub(va).cross(Vector3f(vc).sub(va))
+            outVerts[a].normal.add(n); outVerts[b].normal.add(n); outVerts[c].normal.add(n)
+        }
+        for (v in outVerts) {
+            if (v.normal.lengthSquared() > 1e-12f) v.normal.normalize() else v.normal.set(0f, 1f, 0f)
+        }
+        return SimplifiedMesh(outVerts, r.idx)
     }
 
     // QEM: 10-float upper-triangular 4x4 symmetric: indices 0..9 map to (0,0),(0,1),(0,2),(0,3),(1,1),(1,2),(1,3),(2,2),(2,3),(3,3)
@@ -31,11 +88,14 @@ object MeshSimplification {
         return ri * 4 + ci - (ri * (ri + 1)) / 2
     }
 
+    /** doSimplify 输出：新顶点坐标、新索引、survivor[newVertIndex] = 原顶点下标。 */
+    private data class DoSimplifyResult(val verts: FloatArray, val idx: IntArray, val survivor: IntArray)
+
     private fun doSimplify(
         srcVert: FloatArray,
         srcIdx: IntArray,
         targetTris: Int,
-    ): Pair<FloatArray, IntArray> {
+    ): DoSimplifyResult {
         val vCount = srcVert.size / 3
         val tCount = srcIdx.size / 3
 
@@ -98,24 +158,16 @@ object MeshSimplification {
             vQems[vi] = q
         }
 
-        // Build edge set
+        // Lazy PQ：允许重复条目，弹出时按当前 quadric 重算代价，陈旧项靠 vDeleted / stillExists 跳过
         data class Edge(val v0: Int, val v1: Int, val cost: Float, val bestX: Float, val bestY: Float, val bestZ: Float)
 
-        val edgeSet = HashSet<Long>()
         val pq = PriorityQueue<Edge>(compareBy { it.cost })
 
         fun addEdge(v0: Int, v1: Int) {
             if (v0 == v1) return
-            val key = if (v0 < v1) (v0.toLong() shl 32) or v1.toLong() else (v1.toLong() shl 32) or v0.toLong()
-            if (!edgeSet.add(key)) return
-
+            if (vDeleted[v0] || vDeleted[v1]) return
             val (cost, bx, by, bz) = computeEdgeCost(vQems, verts, v0, v1)
             pq.add(Edge(v0, v1, cost, bx, by, bz))
-        }
-
-        fun hasEdge(v0: Int, v1: Int): Boolean {
-            val key = if (v0 < v1) (v0.toLong() shl 32) or v1.toLong() else (v1.toLong() shl 32) or v0.toLong()
-            return key in edgeSet
         }
 
         // Initial edges
@@ -133,28 +185,31 @@ object MeshSimplification {
         val fDeleted = BooleanArray(tCount)
         var aliveTris = tCount
 
+        // 边是否仍属于某个活三角形
+        fun stillExists(v0: Int, v1: Int): Boolean {
+            for (fi in vtxFaceList[v0]) {
+                if (fDeleted[fi]) continue
+                val a = faces[fi][0]; val b = faces[fi][1]; val c = faces[fi][2]
+                if ((a == v0 && b == v1) || (b == v0 && c == v1) || (c == v0 && a == v1) ||
+                    (a == v1 && b == v0) || (b == v1 && c == v0) || (c == v1 && a == v0)
+                ) return true
+            }
+            return false
+        }
+
         // Collapse loop
         while (aliveTris > targetTris && pq.isNotEmpty()) {
             val edge = pq.poll() ?: break
             if (vDeleted[edge.v0] || vDeleted[edge.v1]) continue
+            if (!stillExists(edge.v0, edge.v1)) continue
 
-            // Check all faces using v0 or v1: does this edge still belong to a live triangle?
-            var stillExists = false
-            for (fi in vtxFaceList[edge.v0]) {
-                if (fDeleted[fi]) continue
-                val (a, b, c) = Triple(faces[fi][0], faces[fi][1], faces[fi][2])
-                if ((a == edge.v0 && b == edge.v1) || (b == edge.v0 && c == edge.v1) || (c == edge.v0 && a == edge.v1) ||
-                    (a == edge.v1 && b == edge.v0) || (b == edge.v1 && c == edge.v0) || (c == edge.v1 && a == edge.v0)
-                ) {
-                    stillExists = true; break
-                }
-            }
-            if (!stillExists) continue
+            // 用当前 quadric 重算代价与落点，队列中的旧代价只作排序提示
+            val fresh = computeEdgeCost(vQems, verts, edge.v0, edge.v1)
 
             // Collapse v0 → bestPos, delete v1
-            verts[edge.v0 * 3] = edge.bestX
-            verts[edge.v0 * 3 + 1] = edge.bestY
-            verts[edge.v0 * 3 + 2] = edge.bestZ
+            verts[edge.v0 * 3] = fresh.bx
+            verts[edge.v0 * 3 + 1] = fresh.by
+            verts[edge.v0 * 3 + 2] = fresh.bz
             vDeleted[edge.v1] = true
 
             // Merge quadrics: Q_v0 = Q_v0 + Q_v1
@@ -191,8 +246,13 @@ object MeshSimplification {
                     affectedVerts.add(f[0]); affectedVerts.add(f[1]); affectedVerts.add(f[2])
                 }
             }
-            // Merge v1's face list into v0's
-            vtxFaceList[edge.v0].addAll(vtxFaceList[edge.v1])
+            // 合并 v1 面表到 v0：只收未删面，并压缩 v0 面表的死条目，防止面表无界增长
+            val l0 = vtxFaceList[edge.v0]
+            l0.removeAll { fDeleted[it] }
+            for (fi in vtxFaceList[edge.v1]) {
+                if (!fDeleted[fi]) l0.add(fi)
+            }
+            vtxFaceList[edge.v1].clear()
 
             // Add new edges between v0 and all affected vertices
             affectedVerts.remove(edge.v0)
@@ -204,9 +264,11 @@ object MeshSimplification {
         // Build output: gather alive vertices and remap indices
         val vMap = IntArray(vCount) { -1 }
         val newVerts = ArrayList<Float>()
+        val survivor = ArrayList<Int>()
         for (vi in 0 until vCount) {
             if (!vDeleted[vi]) {
                 vMap[vi] = newVerts.size / 3
+                survivor.add(vi) // 幸存顶点保留其原下标（折叠期间下标不变）
                 newVerts.add(verts[vi * 3])
                 newVerts.add(verts[vi * 3 + 1])
                 newVerts.add(verts[vi * 3 + 2])
@@ -226,7 +288,7 @@ object MeshSimplification {
             newIdx.add(a); newIdx.add(b); newIdx.add(c)
         }
 
-        return newVerts.toFloatArray() to newIdx.toIntArray()
+        return DoSimplifyResult(newVerts.toFloatArray(), newIdx.toIntArray(), survivor.toIntArray())
     }
 
     private data class EdgeCost(val cost: Float, val bx: Float, val by: Float, val bz: Float)

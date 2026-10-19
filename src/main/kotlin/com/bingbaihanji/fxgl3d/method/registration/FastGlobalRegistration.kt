@@ -52,56 +52,70 @@ object FastGlobalRegistration {
         return optimizeTransform(source, target, correspondences)
     }
 
+    /** 体素键打包（floor 处理负坐标；每轴 16 bit） */
+    private fun voxelKey(invVoxel: Float, px: Float, py: Float, pz: Float, dx: Int = 0, dy: Int = 0, dz: Int = 0): Long =
+        ((floor(px * invVoxel).toLong() + dx) and 0xFFFF) or
+                (((floor(py * invVoxel).toLong() + dy) and 0xFFFF) shl 16) or
+                (((floor(pz * invVoxel).toLong() + dz) and 0xFFFF) shl 32)
+
+    /**
+     * 对称体素互近邻：正向（源→目标）与反向（目标→源）都在空间 27 邻域内检索，
+     * 反向结果一次算完，互近邻判定 O(1)。复杂度 O((S+T)·k·33)。
+     */
     private fun findMutualMatches(
         source: List<Vector3f>, target: List<Vector3f>,
         srcFpfh: Array<FloatArray>, tgtFpfh: Array<FloatArray>,
         voxelSize: Float,
     ): List<Pair<Int, Int>> {
-        // Use voxel grid to speed up feature matching
-        val voxelMap = HashMap<Long, MutableList<Int>>()
         val invVoxel = 1f / voxelSize
 
-        // Voxel hashing: use floor() for correct negative coordinate handling
-        fun voxelKey(px: Float, py: Float, pz: Float, dx: Int = 0, dy: Int = 0, dz: Int = 0): Long =
-            ((floor(px * invVoxel).toLong() + dx) and 0xFFFF) or
-                    (((floor(py * invVoxel).toLong() + dy) and 0xFFFF) shl 16) or
-                    (((floor(pz * invVoxel).toLong() + dz) and 0xFFFF) shl 32)
-
+        // 目标体素图（正向查询）+ 源体素图（反向查询）
+        val tgtVoxel = HashMap<Long, MutableList<Int>>()
         for (j in target.indices) {
             val p = target[j]
-            voxelMap.getOrPut(voxelKey(p.x, p.y, p.z)) { ArrayList<Int>(4) }.add(j)
+            tgtVoxel.getOrPut(voxelKey(invVoxel, p.x, p.y, p.z)) { ArrayList(4) }.add(j)
+        }
+        val srcVoxel = HashMap<Long, MutableList<Int>>()
+        for (i in source.indices) {
+            val p = source[i]
+            srcVoxel.getOrPut(voxelKey(invVoxel, p.x, p.y, p.z)) { ArrayList(4) }.add(i)
         }
 
+        // 反向最优：每个目标点 j 在源体素 27 邻域中的最近特征源点（一次算完）
+        val backBest = IntArray(target.size) { -1 }
+        for (j in target.indices) {
+            val p = target[j]
+            var bestDist = Float.MAX_VALUE
+            var bestI = -1
+            for (dz in -1..1) for (dy in -1..1) for (dx in -1..1) {
+                for (i in srcVoxel[voxelKey(invVoxel, p.x, p.y, p.z, dx, dy, dz)] ?: continue) {
+                    val d = FpfhFeature.distance(tgtFpfh[j], srcFpfh[i])
+                    if (d < bestDist) {
+                        bestDist = d; bestI = i
+                    }
+                }
+            }
+            backBest[j] = bestI
+        }
+
+        // 正向匹配 + 互近邻判定（O(1) 查询反向结果）
         val matches = ArrayList<Pair<Int, Int>>()
         for (i in source.indices) {
             val p = source[i]
-            var bestDist = Float.MAX_VALUE;
+            var bestDist = Float.MAX_VALUE
             var bestJ = -1
             for (dz in -1..1) for (dy in -1..1) for (dx in -1..1) {
-                val nKey = voxelKey(p.x, p.y, p.z, dx, dy, dz)
-                for (j in voxelMap[nKey] ?: continue) {
+                for (j in tgtVoxel[voxelKey(invVoxel, p.x, p.y, p.z, dx, dy, dz)] ?: continue) {
                     val d = FpfhFeature.distance(srcFpfh[i], tgtFpfh[j])
                     if (d < bestDist) {
                         bestDist = d; bestJ = j
                     }
                 }
             }
-
-            // Mutual check
-            if (bestJ >= 0) {
-                var backBest = -1;
-                var backMinDist = Float.MAX_VALUE
-                for (si in source.indices) {
-                    val dist = FpfhFeature.distance(tgtFpfh[bestJ], srcFpfh[si])
-                    if (dist < backMinDist) {
-                        backMinDist = dist; backBest = si
-                    }
-                }
-                if (backBest == i && bestDist < 0.5f) matches.add(i to bestJ)
+            if (bestJ >= 0 && backBest[bestJ] == i && bestDist < 0.5f) {
+                matches.add(i to bestJ)
             }
         }
-
-        // If too few feature matches, use geometry-based
         return if (matches.size >= 6) matches else emptyList()
     }
 

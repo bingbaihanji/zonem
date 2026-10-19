@@ -39,7 +39,10 @@ class KdTree(points: List<Vector3f>) {
         )
     }
 
-    /** 查找距离 [query] 最近的 [k] 个邻域点，返回 (index, distance) 列表。 */
+    /**
+     * 查找距离 [query] 最近的 [k] 个邻域点，返回 (index, 距离平方) 列表（按距离平方升序）。
+     * 注意：第二分量是距离的平方，使用真距离请自行开方。
+     */
     fun kNearest(query: Vector3f, k: Int): List<Pair<Int, Float>> {
         if (k <= 0 || root == null) return emptyList()
         val pq = PriorityQueue<Pair<Int, Float>>(k, compareByDescending { it.second })
@@ -94,7 +97,7 @@ class KdTree(points: List<Vector3f>) {
         if (diff * diff <= r2) radiusSearch(if (splitVal < nodeVal) node.right else node.left, query, r2, result)
     }
 
-    /** 查找距离 [query] 最近的单点，返回 (index, distance)。点集为空时返回 null。 */
+    /** 查找距离 [query] 最近的单点，返回 (index, 距离平方)。点集为空时返回 null。 */
     fun nearest(query: Vector3f): Pair<Int, Float>? {
         val neighbors = kNearest(query, 1)
         return neighbors.firstOrNull()
