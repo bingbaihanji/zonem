@@ -1,5 +1,8 @@
 package com.bingbaihanji.fxgl3d.view.ui.menu
 
+import com.bingbaihanji.fxgl3d.controller.AlgorithmController
+import com.bingbaihanji.fxgl3d.controller.TaskRunner
+
 import com.bingbaihanji.fxgl3d.controller.SceneManager
 import com.bingbaihanji.fxgl3d.controller.StatusMessageEvent
 import com.bingbaihanji.fxgl3d.util.Config
@@ -326,28 +329,28 @@ class MainMenuBar(
         // Point cloud processing
         val pcMenu = Menu("点云处理")
         val estNormalsItem = MenuItem("估计法线 (PCA)").apply {
-            setOnAction { sceneManager.processSelectedCloudNormals() }
+            setOnAction { AlgorithmController.processSelectedCloudNormals() }
         }
         val smoothNormsItem = MenuItem("平滑法线").apply {
-            setOnAction { sceneManager.processSelectedCloudSmoothNormals() }
+            setOnAction { AlgorithmController.processSelectedCloudSmoothNormals() }
         }
         val cleanCloudItem = MenuItem("清洗点云 (去重+去离群)").apply {
-            setOnAction { sceneManager.processSelectedCloudClean() }
+            setOnAction { AlgorithmController.processSelectedCloudClean() }
         }
         val sampleCloudItem = MenuItem("降采样 (体素)").apply {
-            setOnAction { sceneManager.processSelectedCloudSample() }
+            setOnAction { AlgorithmController.processSelectedCloudSample() }
         }
         val bprItem = MenuItem("曲面重建 (Ball Pivoting)").apply {
-            setOnAction { sceneManager.reconstructSurface() }
+            setOnAction { AlgorithmController.reconstructSurface() }
         }
         val poissonItem = MenuItem("曲面重建 (Poisson)").apply {
-            setOnAction { sceneManager.reconstructSurfacePoisson() }
+            setOnAction { AlgorithmController.reconstructSurfacePoisson() }
         }
         val dbscanItem = MenuItem("DBSCAN 聚类").apply {
-            setOnAction { sceneManager.clusterSelectedCloud() }
+            setOnAction { AlgorithmController.clusterSelectedCloud() }
         }
-        val issKeypointsItem = MenuItem("ISS 关键点").apply { setOnAction { sceneManager.detectKeypoints() } }
-        val ransacPlaneItem = MenuItem("RANSAC 平面检测").apply { setOnAction { sceneManager.detectPlanes() } }
+        val issKeypointsItem = MenuItem("ISS 关键点").apply { setOnAction { AlgorithmController.detectKeypoints() } }
+        val ransacPlaneItem = MenuItem("RANSAC 平面检测").apply { setOnAction { AlgorithmController.detectPlanes() } }
         pcMenu.items.addAll(
             estNormalsItem, smoothNormsItem, cleanCloudItem, sampleCloudItem,
             SeparatorMenuItem(), dbscanItem, issKeypointsItem, ransacPlaneItem,
@@ -357,17 +360,17 @@ class MainMenuBar(
         // Mesh processing
         val meshMenu = Menu("网格处理")
         val smoothLapItem =
-            MenuItem("Laplacian 平滑").apply { setOnAction { sceneManager.processSelectedMeshSmooth("laplacian") } }
+            MenuItem("Laplacian 平滑").apply { setOnAction { AlgorithmController.processSelectedMeshSmooth("laplacian") } }
         val smoothTaubinItem =
-            MenuItem("Taubin 平滑").apply { setOnAction { sceneManager.processSelectedMeshSmooth("taubin") } }
+            MenuItem("Taubin 平滑").apply { setOnAction { AlgorithmController.processSelectedMeshSmooth("taubin") } }
         val recomputeNormsItem =
-            MenuItem("重新计算法线").apply { setOnAction { sceneManager.processSelectedMeshRecalcNormals() } }
+            MenuItem("重新计算法线").apply { setOnAction { AlgorithmController.processSelectedMeshRecalcNormals() } }
         val qemSimplifyItem =
-            MenuItem("QEM 简化 (50%)").apply { setOnAction { sceneManager.simplifySelectedMesh(0.5f) } }
-        val splitCompItem = MenuItem("分离连通分量").apply { setOnAction { sceneManager.splitSelectedByComponents() } }
-        val loopSubdiv1Item = MenuItem("Loop 细分 (×1)").apply { setOnAction { sceneManager.subdivideSelectedMesh(1) } }
-        val convexHullItem = MenuItem("凸包 (QuickHull)").apply { setOnAction { sceneManager.computeConvexHull() } }
-        val laplacianDefItem = MenuItem("Laplacian 变形").apply { setOnAction { sceneManager.deformSelectedMesh() } }
+            MenuItem("QEM 简化 (50%)").apply { setOnAction { AlgorithmController.simplifySelectedMesh(0.5f) } }
+        val splitCompItem = MenuItem("分离连通分量").apply { setOnAction { AlgorithmController.splitSelectedByComponents() } }
+        val loopSubdiv1Item = MenuItem("Loop 细分 (×1)").apply { setOnAction { AlgorithmController.subdivideSelectedMesh(1) } }
+        val convexHullItem = MenuItem("凸包 (QuickHull)").apply { setOnAction { AlgorithmController.computeConvexHull() } }
+        val laplacianDefItem = MenuItem("Laplacian 变形").apply { setOnAction { AlgorithmController.deformSelectedMesh() } }
         meshMenu.items.addAll(
             smoothLapItem, smoothTaubinItem, recomputeNormsItem,
             SeparatorMenuItem(), qemSimplifyItem, splitCompItem,
@@ -377,28 +380,28 @@ class MainMenuBar(
         // Registration
         val regMenu = Menu("配准")
         val icpPlaneItem =
-            MenuItem("Point-to-Plane ICP").apply { setOnAction { sceneManager.registerSelectedICPPlane() } }
-        val fgrItem = MenuItem("Fast Global Registration").apply { setOnAction { sceneManager.registerFastGlobal() } }
-        val poseGraphItem = MenuItem("位姿图优化").apply { setOnAction { sceneManager.optimizePoseGraph() } }
+            MenuItem("Point-to-Plane ICP").apply { setOnAction { AlgorithmController.registerSelectedICPPlane() } }
+        val fgrItem = MenuItem("Fast Global Registration").apply { setOnAction { AlgorithmController.registerFastGlobal() } }
+        val poseGraphItem = MenuItem("位姿图优化").apply { setOnAction { AlgorithmController.optimizePoseGraph() } }
         regMenu.items.addAll(icpPlaneItem, fgrItem, SeparatorMenuItem(), poseGraphItem)
 
         // Analysis
         val analysisMenu = Menu("分析")
-        val curvatureItem = MenuItem("计算曲率").apply { setOnAction { sceneManager.processSelectedMeshCurvature() } }
+        val curvatureItem = MenuItem("计算曲率").apply { setOnAction { AlgorithmController.processSelectedMeshCurvature() } }
         val geomMeasureItem =
-            MenuItem("几何测量").apply { setOnAction { sceneManager.processSelectedMeshGeomMeasures() } }
+            MenuItem("几何测量").apply { setOnAction { AlgorithmController.processSelectedMeshGeomMeasures() } }
         val topoMeasureItem =
-            MenuItem("拓扑测量").apply { setOnAction { sceneManager.processSelectedMeshTopoMeasures() } }
-        val pcaAxesItem = MenuItem("PCA 主轴分析").apply { setOnAction { sceneManager.processSelectedPCA() } }
-        val hausdorffItem = MenuItem("Hausdorff 距离").apply { setOnAction { sceneManager.processSelectedHausdorff() } }
+            MenuItem("拓扑测量").apply { setOnAction { AlgorithmController.processSelectedMeshTopoMeasures() } }
+        val pcaAxesItem = MenuItem("PCA 主轴分析").apply { setOnAction { AlgorithmController.processSelectedPCA() } }
+        val hausdorffItem = MenuItem("Hausdorff 距离").apply { setOnAction { AlgorithmController.processSelectedHausdorff() } }
         val deviationItem =
-            MenuItem("偏差热力图对比").apply { setOnAction { sceneManager.compareSelectedWithTarget() } }
+            MenuItem("偏差热力图对比").apply { setOnAction { AlgorithmController.compareSelectedWithTarget() } }
         analysisMenu.items.addAll(
             curvatureItem, geomMeasureItem, topoMeasureItem, pcaAxesItem, hausdorffItem, deviationItem
         )
 
         val cancelProcItem = MenuItem("取消当前处理").apply {
-            setOnAction { sceneManager.cancelCurrentProcessing() }
+            setOnAction { TaskRunner.cancelCurrent() }
         }
         tools.items.addAll(
             gpuProfilerItem, SeparatorMenuItem(),

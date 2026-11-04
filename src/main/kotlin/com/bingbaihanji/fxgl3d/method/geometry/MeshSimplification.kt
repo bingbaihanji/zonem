@@ -1,5 +1,6 @@
 package com.bingbaihanji.fxgl3d.method.geometry
 
+import com.bingbaihanji.fxgl3d.method.common.TaskSignal
 import com.bingbaihanji.fxgl3d.model.Vertex
 import org.joml.Vector3f
 import java.util.*
@@ -22,11 +23,12 @@ object MeshSimplification {
         vertices: FloatArray,
         indices: IntArray,
         targetRatio: Float = 0.5f,
+        signal: TaskSignal = TaskSignal.NONE,
     ): Pair<FloatArray, IntArray> {
         if (targetRatio >= 1f || indices.size < 6) return Pair(vertices, indices)
 
         val targetTris = max(4, (indices.size / 3 * targetRatio).toInt())
-        val r = doSimplify(vertices, indices, targetTris)
+        val r = doSimplify(vertices, indices, targetTris, signal)
         return r.verts to r.idx
     }
 
@@ -40,6 +42,7 @@ object MeshSimplification {
         vertices: List<Vertex>,
         indices: IntArray,
         targetRatio: Float = 0.5f,
+        signal: TaskSignal = TaskSignal.NONE,
     ): SimplifiedMesh {
         if (targetRatio >= 1f || indices.size < 6) {
             return SimplifiedMesh(vertices, indices.copyOf())
@@ -51,7 +54,7 @@ object MeshSimplification {
             srcPos[i * 3 + 2] = vertices[i].position.z
         }
         val targetTris = max(4, (indices.size / 3 * targetRatio).toInt())
-        val r = doSimplify(srcPos, indices, targetTris)
+        val r = doSimplify(srcPos, indices, targetTris, signal)
 
         // 按幸存者组装输出顶点（normal 先置零，随后按面重算）
         val outVerts = ArrayList<Vertex>(r.survivor.size)
@@ -95,6 +98,7 @@ object MeshSimplification {
         srcVert: FloatArray,
         srcIdx: IntArray,
         targetTris: Int,
+        signal: TaskSignal = TaskSignal.NONE,
     ): DoSimplifyResult {
         val vCount = srcVert.size / 3
         val tCount = srcIdx.size / 3
@@ -197,8 +201,13 @@ object MeshSimplification {
             return false
         }
 
-        // Collapse loop
+        // Collapse loop（每 pop 查活；每 64 次成功折叠报进度）
+        var collapsedCount = 0
         while (aliveTris > targetTris && pq.isNotEmpty()) {
+            signal.ensureActive()
+            if (collapsedCount % 64 == 0) {
+                signal.onProgress(1f - aliveTris.toFloat() / tCount, "QEM 折叠")
+            }
             val edge = pq.poll() ?: break
             if (vDeleted[edge.v0] || vDeleted[edge.v1]) continue
             if (!stillExists(edge.v0, edge.v1)) continue
@@ -259,6 +268,7 @@ object MeshSimplification {
             for (av in affectedVerts) {
                 if (!vDeleted[av] && av != edge.v0) addEdge(edge.v0, av)
             }
+            collapsedCount++
         }
 
         // Build output: gather alive vertices and remap indices

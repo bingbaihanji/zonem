@@ -77,6 +77,7 @@ class SparseMatrix(val rows: Int, val cols: Int) {
         maxIter: Int = 200,
         tol: Float = 1e-6f,
         diagPrecond: Boolean = true,
+        signal: TaskSignal = TaskSignal.NONE,
     ): FloatArray {
         check(frozen) { "Matrix must be frozen before solving." }
         check(rhs.size == rows)
@@ -98,6 +99,8 @@ class SparseMatrix(val rows: Int, val cols: Int) {
         val tol2 = tol * tol * delta0
 
         for (iter in 0 until maxIter) {
+            signal.ensureActive()
+            signal.onProgress(iter.toFloat() / maxIter, "")
             mul(d, q)
             val alpha = deltaNew / dot(d, q)
             for (i in 0 until rows) x[i] += alpha * d[i]

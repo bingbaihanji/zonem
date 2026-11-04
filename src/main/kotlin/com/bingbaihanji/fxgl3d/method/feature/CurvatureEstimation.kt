@@ -1,5 +1,6 @@
 package com.bingbaihanji.fxgl3d.method.feature
 
+import com.bingbaihanji.fxgl3d.method.common.TaskSignal
 import org.joml.Vector3f
 import kotlin.math.abs
 import kotlin.math.atan
@@ -65,7 +66,11 @@ object CurvatureEstimation {
     }
 
     /** 对三角网格计算逐顶点曲率（Meyer 离散微分几何方法）。复杂度 O(T)。 */
-    fun computeCurvature(vertices: List<Vector3f>, indices: List<Int>): List<VertexCurvature> {
+    fun computeCurvature(
+        vertices: List<Vector3f>,
+        indices: List<Int>,
+        signal: TaskSignal = TaskSignal.NONE,
+    ): List<VertexCurvature> {
         val n = vertices.size
         val tCount = indices.size / 3
         if (n == 0 || tCount == 0) return emptyList()
@@ -78,6 +83,11 @@ object CurvatureEstimation {
         val vertNormals = Array(n) { Vector3f() }
 
         for (ti in 0 until tCount * 3 step 3) {
+            val fi = ti / 3
+            if (fi % 256 == 0) {
+                signal.ensureActive()
+                signal.onProgress(fi / (2f * tCount), "曲率: 累加面数据")
+            }
             val ia = indices[ti]; val ib = indices[ti + 1]; val ic = indices[ti + 2]
             val a = vertices[ia]; val b = vertices[ib]; val c = vertices[ic]
             val areaVec = Vector3f(b).sub(a).cross(Vector3f(c).sub(a))
@@ -109,6 +119,10 @@ object CurvatureEstimation {
         val result = ArrayList<VertexCurvature>(n)
         val pi2 = Math.PI.toFloat()
         for (i in 0 until n) {
+            if (i % 256 == 0) {
+                signal.ensureActive()
+                signal.onProgress(0.5f + i / (2f * n), "曲率: 汇总顶点")
+            }
             val area = voronoiAreas[i]
             if (area < 1e-10f) {
                 result.add(VertexCurvature(0f, 0f, 0f, 0f, 0f, 0f))
