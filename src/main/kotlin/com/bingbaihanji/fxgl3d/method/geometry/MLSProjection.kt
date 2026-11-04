@@ -1,5 +1,6 @@
 package com.bingbaihanji.fxgl3d.method.geometry
 
+import com.bingbaihanji.fxgl3d.method.common.TaskSignal
 import com.bingbaihanji.fxgl3d.method.common.KdTree
 import org.joml.Vector3f
 
@@ -15,13 +16,18 @@ object MLSProjection {
         points: List<Vector3f>,
         normals: List<Vector3f>,
         kNeighbors: Int = 16,
-        filterScale: Float = 1f
+        filterScale: Float = 1f,
+        signal: TaskSignal = TaskSignal.NONE,
     ): Pair<List<Vector3f>, List<Vector3f>> {
         val kd = KdTree(points)
         val resultPts = mutableListOf<Vector3f>()
         val resultNrm = mutableListOf<Vector3f>()
 
         for (i in points.indices) {
+            if (i % 1024 == 0) {
+                signal.ensureActive()
+                signal.onProgress(i / points.size.toFloat(), "MLS 投影")
+            }
             val neigh = kd.kNearest(points[i], kNeighbors)
             val nPts = neigh.map { points[it.first] }
             val nNorms = neigh.map { normals.getOrElse(it.first) { Vector3f(0f, 1f, 0f) } }

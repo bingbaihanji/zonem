@@ -1,5 +1,6 @@
 package com.bingbaihanji.fxgl3d.method.registration
 
+import com.bingbaihanji.fxgl3d.method.common.TaskSignal
 import com.bingbaihanji.fxgl3d.method.common.KdTree
 import com.bingbaihanji.fxgl3d.method.feature.FpfhFeature
 import org.joml.Matrix4f
@@ -30,6 +31,7 @@ object FastGlobalRegistration {
         sourceNormals: List<Vector3f>,
         targetNormals: List<Vector3f>,
         voxelSize: Float = 0.1f,
+        signal: TaskSignal = TaskSignal.NONE,
     ): FGRResult {
         require(source.size >= 10 && target.size >= 10) { "Need ≥10 points each" }
 
@@ -41,15 +43,15 @@ object FastGlobalRegistration {
         val tgtKd = KdTree(target)
 
         // Find mutual nearest neighbor correspondences in feature space
-        val correspondences = findMutualMatches(source, target, srcFpfh, tgtFpfh, voxelSize)
+        val correspondences = findMutualMatches(source, target, srcFpfh, tgtFpfh, voxelSize, signal)
         if (correspondences.size < 6) {
             // Fallback: use geometric nearest neighbor directly
             val fallback = findGeometricCorrespondences(source, target, tgtKd, 6)
             if (fallback.size < 6) return FGRResult(Matrix4f(), 0f, 0)
-            return optimizeTransform(source, target, fallback)
+            return optimizeTransform(source, target, fallback, signal)
         }
 
-        return optimizeTransform(source, target, correspondences)
+        return optimizeTransform(source, target, correspondences, signal)
     }
 
     /** 体素键打包（floor 处理负坐标；每轴 16 bit） */
@@ -66,6 +68,7 @@ object FastGlobalRegistration {
         source: List<Vector3f>, target: List<Vector3f>,
         srcFpfh: Array<FloatArray>, tgtFpfh: Array<FloatArray>,
         voxelSize: Float,
+        signal: TaskSignal = TaskSignal.NONE,
     ): List<Pair<Int, Int>> {
         val invVoxel = 1f / voxelSize
 
@@ -84,6 +87,10 @@ object FastGlobalRegistration {
         // 反向最优：每个目标点 j 在源体素 27 邻域中的最近特征源点（一次算完）
         val backBest = IntArray(target.size) { -1 }
         for (j in target.indices) {
+            if (j % 256 == 0) {
+                signal.ensureActive()
+                signal.onProgress(j / target.size.toFloat(), "FGR 匹配")
+            }
             val p = target[j]
             var bestDist = Float.MAX_VALUE
             var bestI = -1
@@ -101,6 +108,10 @@ object FastGlobalRegistration {
         // 正向匹配 + 互近邻判定（O(1) 查询反向结果）
         val matches = ArrayList<Pair<Int, Int>>()
         for (i in source.indices) {
+            if (i % 256 == 0) {
+                signal.ensureActive()
+                signal.onProgress(0.5f + i / (2f * source.size), "FGR 匹配")
+            }
             val p = source[i]
             var bestDist = Float.MAX_VALUE
             var bestJ = -1
@@ -136,6 +147,7 @@ object FastGlobalRegistration {
     private fun optimizeTransform(
         source: List<Vector3f>, target: List<Vector3f>,
         correspondences: List<Pair<Int, Int>>,
+        signal: TaskSignal = TaskSignal.NONE,
     ): FGRResult {
         var transform = Matrix4f()
 
@@ -143,7 +155,9 @@ object FastGlobalRegistration {
         val kSchedule = floatArrayOf(0.5f, 0.25f, 0.1f, 0.05f, 0.02f)
         var bestRmse = Float.MAX_VALUE
 
-        for (k in kSchedule) {
+        for ((stage, k) in kSchedule.withIndex()) {
+            signal.ensureActive()
+            signal.onProgress(0.75f + stage / 20f, "FGR 优化")
             val kernel = TukeyKernel(k)
             for (iter in 0..30) {
                 val A = Array(6) { FloatArray(6) }

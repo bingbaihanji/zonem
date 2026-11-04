@@ -1,5 +1,6 @@
 package com.bingbaihanji.fxgl3d.method.geometry
 
+import com.bingbaihanji.fxgl3d.method.common.TaskSignal
 import com.bingbaihanji.fxgl3d.method.common.KdTree
 import org.joml.Vector3f
 import java.util.*
@@ -22,7 +23,7 @@ object BallPivoting {
 
     private data class Candidate(val idx: Int, val score: Float)
 
-    fun reconstruct(points: List<Vector3f>, normals: List<Vector3f>, baseR: Float): ReconstructedMesh {
+    fun reconstruct(points: List<Vector3f>, normals: List<Vector3f>, baseR: Float, signal: TaskSignal = TaskSignal.NONE): ReconstructedMesh {
         if (points.size < 3 || points.size != normals.size) {
             return ReconstructedMesh(emptyList(), emptyList(), emptyList())
         }
@@ -38,7 +39,10 @@ object BallPivoting {
             1.5f to 2, 2.0f to 3, 3.0f to 4
         )
 
-        for ((ratio, maxIntruders) in passes) {
+        for ((passIdx, pass) in passes.withIndex()) {
+            val (ratio, maxIntruders) = pass
+            signal.ensureActive()
+            signal.onProgress(passIdx / passes.size.toFloat(), "Ball-Pivoting")
             val r = baseR * ratio
             val frontEdges = ArrayDeque<Edge>()
             val edgeAdjCount = HashMap<Long, Int>()
@@ -47,6 +51,10 @@ object BallPivoting {
 
             while (safety < points.size * 12) {
                 safety++
+                if (safety % 1024 == 0) {
+                    signal.ensureActive()
+                    signal.onProgress((passIdx + safety / (points.size * 12f)) / passes.size, "Ball-Pivoting")
+                }
                 if (frontEdges.isEmpty()) {
                     val seed = findSeed(points, normals, kd, r, coveredVerts, maxIntruders)
                     if (seed == null) {

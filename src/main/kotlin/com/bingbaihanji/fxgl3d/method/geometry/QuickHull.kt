@@ -1,5 +1,6 @@
 package com.bingbaihanji.fxgl3d.method.geometry
 
+import com.bingbaihanji.fxgl3d.method.common.TaskSignal
 import org.joml.Vector3f
 import kotlin.math.abs
 
@@ -16,7 +17,7 @@ object QuickHull {
         val d: Float
     )
 
-    fun convexHull(points: List<Vector3f>): Pair<FloatArray, IntArray> {
+    fun convexHull(points: List<Vector3f>, signal: TaskSignal = TaskSignal.NONE): Pair<FloatArray, IntArray> {
         val unique = points.distinct()
         if (unique.size < 4) return buildResult(unique, emptyList())
 
@@ -84,6 +85,10 @@ object QuickHull {
 
         // Add all remaining points incrementally
         for (vi in verts.indices) {
+            if (vi % 1024 == 0) {
+                signal.ensureActive()
+                signal.onProgress(vi / verts.size.toFloat(), "QuickHull")
+            }
             if (vi == i0 || vi == i1 || vi == i2 || vi == i3) continue
             val pt = verts[vi]
 

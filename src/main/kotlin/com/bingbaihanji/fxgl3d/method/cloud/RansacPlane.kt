@@ -1,5 +1,6 @@
 package com.bingbaihanji.fxgl3d.method.cloud
 
+import com.bingbaihanji.fxgl3d.method.common.TaskSignal
 import org.joml.Vector3f
 import kotlin.math.abs
 import kotlin.random.Random
@@ -23,6 +24,7 @@ object RansacPlane {
         maxIterations: Int = 200,
         minPoints: Int = 20,
         maxPlanes: Int = 5,
+        signal: TaskSignal = TaskSignal.NONE,
     ): List<PlaneModel> {
         if (points.size < 3) return emptyList()
 
@@ -33,7 +35,7 @@ object RansacPlane {
         while (remainingCount >= minPoints && (maxPlanes == 0 || planes.size < maxPlanes)) {
             val model = findBestPlane(
                 points, remaining, remainingCount, distanceThreshold,
-                minOf(maxIterations, remainingCount * 2), minPoints
+                minOf(maxIterations, remainingCount * 2), minPoints, signal
             )
             if (model == null || model.inliers.size < minPoints) break
 
@@ -55,6 +57,7 @@ object RansacPlane {
         threshold: Float,
         maxIter: Int,
         minPts: Int,
+        signal: TaskSignal = TaskSignal.NONE,
     ): PlaneModel? {
         // Build index of remaining points for random sampling
         val activeIdx = ArrayList<Int>(remainingCount)
@@ -64,6 +67,8 @@ object RansacPlane {
         var bestCount = 0
 
         for (iter in 0 until maxIter) {
+            signal.ensureActive()
+            signal.onProgress(iter.toFloat() / maxIter, "RANSAC 迭代")
             // Random 3 points
             val i1 = activeIdx[Random.nextInt(activeIdx.size)]
             var i2: Int;

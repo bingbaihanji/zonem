@@ -1,5 +1,6 @@
 package com.bingbaihanji.fxgl3d.method.geometry
 
+import com.bingbaihanji.fxgl3d.method.common.TaskSignal
 import org.joml.Vector3f
 
 /** 网格平滑算法集合：Laplacian、Taubin、HC Laplacian、Unsharp Masking。 */
@@ -10,11 +11,14 @@ object MeshSmoothing {
         vertices: List<Vector3f>,
         indices: List<Int>,
         iterations: Int = 5,
-        lambda: Float = 0.5f
+        lambda: Float = 0.5f,
+        signal: TaskSignal = TaskSignal.NONE,
     ): List<Vector3f> {
         val adj = buildAdjacency(vertices.size, indices)
         var result = vertices.map { Vector3f(it) }
         repeat(iterations) {
+            signal.ensureActive()
+            signal.onProgress(it / iterations.toFloat(), "平滑")
             val next = result.mapIndexed { i, v ->
                 val neigh = adj[i]
                 if (neigh.isEmpty()) v
@@ -35,11 +39,14 @@ object MeshSmoothing {
         indices: List<Int>,
         iterations: Int = 5,
         lambda: Float = 0.5f,
-        mu: Float = -0.53f
+        mu: Float = -0.53f,
+        signal: TaskSignal = TaskSignal.NONE,
     ): List<Vector3f> {
         val adj = buildAdjacency(vertices.size, indices)
         var result = vertices.map { Vector3f(it) }
         repeat(iterations) {
+            signal.ensureActive()
+            signal.onProgress(it / iterations.toFloat(), "平滑")
             // Positive pass
             result = laplacianStep(result, adj, lambda)
             // Negative pass

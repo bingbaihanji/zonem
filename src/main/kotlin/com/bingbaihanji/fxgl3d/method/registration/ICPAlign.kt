@@ -1,5 +1,6 @@
 package com.bingbaihanji.fxgl3d.method.registration
 
+import com.bingbaihanji.fxgl3d.method.common.TaskSignal
 import com.bingbaihanji.fxgl3d.method.common.KdTree
 import org.joml.Matrix3f
 import org.joml.Matrix4f
@@ -24,12 +25,14 @@ object ICPAlign {
      * @param maxIter 最大迭代次数
      * @param tolerance 误差收敛阈值
      */
-    fun align(source: List<Vector3f>, target: List<Vector3f>, maxIter: Int = 50, tolerance: Float = 1e-6f): ICPResult {
+    fun align(source: List<Vector3f>, target: List<Vector3f>, maxIter: Int = 50, tolerance: Float = 1e-6f, signal: TaskSignal = TaskSignal.NONE): ICPResult {
         val targetKd = KdTree(target)
         var transform = Matrix4f()
         var prevError = Float.MAX_VALUE
 
         for (iter in 0 until maxIter) {
+            signal.ensureActive()
+            signal.onProgress(iter.toFloat() / maxIter, "ICP 迭代")
             // 1. Find closest points
             val correspondences = mutableListOf<Pair<Int, Vector3f>>() // source index -> matched target
             for (i in source.indices) {

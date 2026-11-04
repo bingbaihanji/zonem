@@ -1,5 +1,6 @@
 package com.bingbaihanji.fxgl3d.method.cloud
 
+import com.bingbaihanji.fxgl3d.method.common.TaskSignal
 import com.bingbaihanji.fxgl3d.method.common.KdTree
 import org.joml.Vector3f
 
@@ -11,6 +12,7 @@ object CloudClustering {
         points: List<Vector3f>,
         eps: Float,
         minPts: Int = 10,
+        signal: TaskSignal = TaskSignal.NONE,
     ): Pair<List<IntArray>, IntArray> {
         if (points.isEmpty()) return Pair(emptyList(), IntArray(0))
 
@@ -19,6 +21,10 @@ object CloudClustering {
         var clusterId = 0
 
         for (i in points.indices) {
+            if (i % 1024 == 0) {
+                signal.ensureActive()
+                signal.onProgress(i / points.size.toFloat(), "DBSCAN")
+            }
             if (labels[i] != -1) continue
 
             val neighbors = kd.radiusSearch(points[i], eps)

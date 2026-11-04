@@ -1,11 +1,13 @@
 package com.bingbaihanji.fxgl3d.method.geometry
 
+import com.bingbaihanji.fxgl3d.method.common.TaskSignal
 import com.bingbaihanji.fxgl3d.model.Mesh
 import com.bingbaihanji.fxgl3d.model.Vertex
 import org.joml.Vector3f
 import org.junit.jupiter.api.Test
 import kotlin.math.abs
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class LODGeneratorTest {
@@ -73,5 +75,38 @@ class LODGeneratorTest {
     fun `generateLODs 空比例返回空列表`() {
         val mesh = gridMesh(20)
         assertTrue(LODGenerator.generateLODs(mesh, floatArrayOf()).isEmpty())
+    }
+
+    /** 第 n 次 onProgress 后，下一次 ensureActive 开始抛出。 */
+    private class CancelAfter(val n: Int) : TaskSignal {
+        var calls = 0
+        override fun onProgress(fraction: Float, message: String) { calls++ }
+        override fun ensureActive() { if (calls >= n) throw InterruptedException() }
+    }
+
+    private class Recording : TaskSignal {
+        val fractions = mutableListOf<Float>()
+        override fun onProgress(fraction: Float, message: String) { fractions.add(fraction) }
+        override fun ensureActive() {}
+    }
+
+    @Test
+    fun `generateLODs 中途取消抛 InterruptedException`() {
+        val mesh = gridMesh(70) // 9522 三角形，折叠循环足够多次检查点
+        assertFailsWith<InterruptedException> {
+            LODGenerator.generateLODs(mesh, floatArrayOf(0.5f, 0.25f), CancelAfter(5))
+        }
+    }
+
+    @Test
+    fun `generateLODs 进度跨级别单调递增`() {
+        val mesh = gridMesh(70)
+        val rec = Recording()
+        LODGenerator.generateLODs(mesh, floatArrayOf(0.5f, 0.25f), rec)
+        assertTrue(rec.fractions.isNotEmpty(), "应有进度上报")
+        for (i in 1 until rec.fractions.size) {
+            assertTrue(rec.fractions[i] >= rec.fractions[i - 1], "fraction 应单调不减: ${rec.fractions}")
+        }
+        assertTrue(rec.fractions.all { it in 0f..1f }, "fraction 应在 [0,1]")
     }
 }

@@ -1,5 +1,6 @@
 package com.bingbaihanji.fxgl3d.method.geometry
 
+import com.bingbaihanji.fxgl3d.method.common.TaskSignal
 import com.bingbaihanji.fxgl3d.method.common.SparseMatrix
 import org.joml.Vector3f
 
@@ -15,6 +16,7 @@ object LaplacianDeformation {
         handles: IntArray,
         handleTargets: Array<Vector3f>,
         lambda: Float = 10f,
+        signal: TaskSignal = TaskSignal.NONE,
     ): FloatArray {
         val n = vertices.size / 3
 
@@ -98,7 +100,7 @@ object LaplacianDeformation {
                     0 -> handleTargets[hi].x; 1 -> handleTargets[hi].y; else -> handleTargets[hi].z
                 }
             }
-            val sol = system.solveCG(rhs, maxIter = 500)
+            val sol = system.solveCG(rhs, maxIter = 500, signal = signal)
             for (i in 0 until n) newVerts[i * 3 + dim] = sol[i]
         }
 

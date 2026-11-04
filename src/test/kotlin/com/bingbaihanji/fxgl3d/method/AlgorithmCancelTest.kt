@@ -2,8 +2,12 @@ package com.bingbaihanji.fxgl3d.method
 
 import com.bingbaihanji.fxgl3d.method.common.SparseMatrix
 import com.bingbaihanji.fxgl3d.method.common.TaskSignal
+import com.bingbaihanji.fxgl3d.method.cloud.CloudClustering
+import com.bingbaihanji.fxgl3d.method.cloud.RansacPlane
 import com.bingbaihanji.fxgl3d.method.feature.CurvatureEstimation
 import com.bingbaihanji.fxgl3d.method.geometry.MeshSimplification
+import com.bingbaihanji.fxgl3d.method.registration.FastGlobalRegistration
+import com.bingbaihanji.fxgl3d.method.registration.IcpPlane
 import com.bingbaihanji.fxgl3d.model.Vertex
 import org.joml.Vector3f
 import org.junit.jupiter.api.Test
@@ -76,6 +80,55 @@ class AlgorithmCancelTest {
         val rhs = FloatArray(n) { 1f }
         assertFailsWith<InterruptedException> {
             a.solveCG(rhs, maxIter = 100, signal = CancelAfter(3))
+        }
+    }
+
+    @Test
+    fun `ICP 中途取消抛 InterruptedException`() {
+        // 波浪面 z=0.2·sin(3x)·cos(3y)：非共面且法线有变化，point-to-plane 6×6 系统非奇异
+        val pts = ArrayList<Vector3f>()
+        val nrm = ArrayList<Vector3f>()
+        for (gy in 0 until 20) for (gx in 0 until 20) {
+            val x = gx / 19f * 2f - 1f
+            val y = gy / 19f * 2f - 1f
+            val z = 0.2f * kotlin.math.sin(3f * x) * kotlin.math.cos(3f * y)
+            pts.add(Vector3f(x, y, z))
+            val dx = -0.6f * kotlin.math.cos(3f * x) * kotlin.math.cos(3f * y)
+            val dy = 0.6f * kotlin.math.sin(3f * x) * kotlin.math.sin(3f * y)
+            nrm.add(Vector3f(dx, dy, 1f).normalize())
+        }
+        // 源点带偏移且 toler=0：避免提前收敛，保证跑满迭代检查点
+        val src = pts.map { Vector3f(it).add(0.02f, 0f, 0.01f) }
+        assertFailsWith<InterruptedException> {
+            IcpPlane.align(src, pts, nrm, kernel = null, maxIter = 50, toler = 0f, signal = CancelAfter(2))
+        }
+    }
+
+    @Test
+    fun `FGR 中途取消抛 InterruptedException`() {
+        val (verts, _) = gridMesh(30) // 900 点
+        val pts = verts.map { it.position }
+        val nrm = List(pts.size) { Vector3f(0f, 0f, 1f) }
+        assertFailsWith<InterruptedException> {
+            FastGlobalRegistration.register(pts, pts, nrm, nrm, 0.5f, signal = CancelAfter(2))
+        }
+    }
+
+    @Test
+    fun `RANSAC 中途取消抛 InterruptedException`() {
+        val (verts, _) = gridMesh(20)
+        val pts = verts.map { it.position }
+        assertFailsWith<InterruptedException> {
+            RansacPlane.detectPlanes(pts, signal = CancelAfter(2))
+        }
+    }
+
+    @Test
+    fun `DBSCAN 中途取消抛 InterruptedException`() {
+        val (verts, _) = gridMesh(50) // 2500 点
+        val pts = verts.map { it.position }
+        assertFailsWith<InterruptedException> {
+            CloudClustering.dbscan(pts, eps = 1.5f, minPts = 4, signal = CancelAfter(2))
         }
     }
 

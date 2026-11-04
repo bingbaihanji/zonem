@@ -1,5 +1,6 @@
 package com.bingbaihanji.fxgl3d.method.registration
 
+import com.bingbaihanji.fxgl3d.method.common.TaskSignal
 import com.bingbaihanji.fxgl3d.method.common.KdTree
 import org.joml.Matrix4f
 import org.joml.Vector3f
@@ -38,6 +39,7 @@ object IcpPlane {
         maxIter: Int = 60,
         toler: Float = 1e-5f,
         maxDist: Float = Float.POSITIVE_INFINITY,
+        signal: TaskSignal = TaskSignal.NONE,
     ): ICPResult {
         require(target.size == targetNormals.size)
 
@@ -46,6 +48,8 @@ object IcpPlane {
         var prevRmse = Float.MAX_VALUE
 
         for (iter in 0 until maxIter) {
+            signal.ensureActive()
+            signal.onProgress(iter.toFloat() / maxIter, "ICP 迭代")
             // Transform source points
             val tSrc = source.map { transform.transformPosition(Vector3f(it)) }
 

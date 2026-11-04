@@ -638,10 +638,20 @@ class AlgorithmCancelTest {
 
 ## 11. 验收清单（Definition of Done）
 
-- [ ] `mvn test` 全绿（既有 97 + 新增 ≥12 用例）。
-- [ ] `AlgorithmCancelTest`：QEM/曲率/solveCG 取消抛 `InterruptedException`；「结果与 NONE 一致」逐位回归绿。
-- [ ] 手测清单 §9 八项全过。
-- [ ] `SceneManager.kt` < 700 行；`runProcessing`/`ProcessingContext`/`taskVersion`/`processingExecutor` 已删除。
-- [ ] `git diff` 中 `method/` 只出现 `signal` 尾参与检查点插入（无数值语义变化）。
-- [ ] 分层纪律：`method/common/TaskSignal.kt` 无 JavaFX/OpenGL import。
-- [ ] `MainMenuBar` 26 处调用点改毕；取消项走 `TaskRunner.cancelCurrent()`。
+- [x] `mvn test` 全绿（117 用例：既有 97 + 新增 20）。
+- [x] `AlgorithmCancelTest`：QEM/曲率/solveCG/ICP/FGR/RANSAC/DBSCAN 取消抛 `InterruptedException`；「结果与 NONE 一致」逐位回归绿。
+- [ ] 手测清单 §9 八项全过（待用户在应用中验证）。
+- [x] `SceneManager.kt` < 700 行（实测 424）；`runProcessing`/`ProcessingContext`/`taskVersion`/`processingExecutor` 已删除。
+- [x] `git diff` 中 `method/` 只出现 `signal` 尾参与检查点插入（无数值语义变化，已审计）。
+- [x] 分层纪律：`method/common/TaskSignal.kt` 无 JavaFX/OpenGL import。
+- [x] `MainMenuBar` 26 处调用点改毕；取消项走 `TaskRunner.cancelCurrent()`。
+
+## 12. 实施修订记录（M1–M6 相对本文档的偏差）
+
+实现中的实测反馈修订（红绿循环暴露，决策已定死在代码/测试里）：
+
+1. **`ProcessingProgressEvent` 补 `background: Boolean` 字段**（§4.2 原漏）：用户任务与 LOD 后台任务并行时，进度事件无从路由到主进度条还是后台指示。`RunnerSignal` 相应携带 background 标志。
+2. **机械替换表补一行**：方法内层 `catch (e: Exception)` 之前插入 `catch (e: InterruptedException) { throw e }`——否则 `ensureActive` 抛出的取消会被吞成「处理失败」，破坏 §4.2 的 CANCELLED 语义。搬迁后的4 处内层 catch 已全部处理。
+3. **M6 的 LOD 入队提前到 M4 落地**：删除 `processingExecutor` 后 `scheduleLodGeneration` 必须同步改为 `TaskRunner.submitBackground` 才能编译，故 lodTasks 句柄 / `removeModel` 定点取消 / `clearAll` 全量取消一并提前完成（本就是 M6 的代码部分）。`LODGenerator.generateLODs` 同步获得 `signal` 尾参，各级进度映射到全局子区间保证单调。
+4. **ICP 取消测试的数据约束**：point-to-plane 的 6×6 系统在共面点 + 平行法线下奇异（`solveCholesky6x6 ?: break` 提前退出），平面网格测试数据跑不满检查点。改为波浪面（`z=0.2·sin3x·cos3y` + 解析法线）且 `toler=0f` 防提前收敛。
+5. **PointCloudNormals 分块粒度**：`estimateNormals`/`smoothNormals` 的 parallel forEach 按 §4.6 #11 改为 4096 点分块，取消在块边界生效；`orientConsistently` 在种子循环每 4096 点检查。

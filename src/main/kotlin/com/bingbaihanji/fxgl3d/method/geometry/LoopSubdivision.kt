@@ -1,12 +1,18 @@
 package com.bingbaihanji.fxgl3d.method.geometry
 
+import com.bingbaihanji.fxgl3d.method.common.TaskSignal
+
 /** Loop 细分（三角形网格）。每轮 1→4 分裂。 */
 object LoopSubdivision {
 
-    fun subdivide(vertices: FloatArray, indices: IntArray, iterations: Int = 1): Pair<FloatArray, IntArray> {
+    fun subdivide(vertices: FloatArray, indices: IntArray, iterations: Int = 1, signal: TaskSignal = TaskSignal.NONE): Pair<FloatArray, IntArray> {
         var verts = vertices
         var idxs = indices
-        repeat(iterations) { val r = subdivideOnce(verts, idxs); verts = r.first; idxs = r.second }
+        repeat(iterations) {
+            signal.ensureActive()
+            signal.onProgress(it / iterations.toFloat(), "Loop 细分")
+            val r = subdivideOnce(verts, idxs); verts = r.first; idxs = r.second
+        }
         return Pair(verts, idxs)
     }
 

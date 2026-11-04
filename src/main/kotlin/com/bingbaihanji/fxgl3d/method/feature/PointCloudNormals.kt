@@ -1,6 +1,7 @@
 package com.bingbaihanji.fxgl3d.method.feature
 
 import com.bingbaihanji.fxgl3d.method.common.KdTree
+import com.bingbaihanji.fxgl3d.method.common.TaskSignal
 import org.joml.Vector3f
 import java.util.*
 
@@ -8,12 +9,20 @@ object PointCloudNormals {
 
     /** PCA 法线估计。使用逆幂迭代求协方差矩阵最小特征向量。
      * 逐点估计阶段多线程并行（KdTree 查询为只读，线程安全）；方向一致化保持串行。 */
-    fun estimateNormals(points: List<Vector3f>, kNeighbors: Int = 16): List<Vector3f> {
+    fun estimateNormals(
+        points: List<Vector3f>,
+        kNeighbors: Int = 16,
+        signal: TaskSignal = TaskSignal.NONE,
+    ): List<Vector3f> {
         if (points.size < 3) return points.map { Vector3f(0f, 1f, 0f) }
         val kd = KdTree(points)
         val arr = arrayOfNulls<Vector3f>(points.size)
 
-        java.util.stream.IntStream.range(0, points.size).parallel().forEach { i ->
+        // 分块并行：块边界检查取消（parallel forEach 内抛检查异常不可靠），进度按块推进
+        for (chunkStart in points.indices step 4096) {
+        signal.ensureActive()
+        val chunkEnd = minOf(chunkStart + 4096, points.size)
+        java.util.stream.IntStream.range(chunkStart, chunkEnd).parallel().forEach { i ->
             val p = points[i]
             val neighbors = kd.kNearest(p, kNeighbors)
             if (neighbors.size < 3) {
@@ -45,9 +54,11 @@ object PointCloudNormals {
             val nrm = smallestEigenVector(shift)
             arr[i] = nrm.normalize()
         }
+            signal.onProgress(chunkEnd / points.size.toFloat(), "估算法线")
+        }
 
         val normals = arr.map { it ?: Vector3f(0f, 1f, 0f) }.toMutableList()
-        orientConsistently(normals, points, kd)
+        orientConsistently(normals, points, kd, signal)
         return normals
     }
 
@@ -161,7 +172,8 @@ object PointCloudNormals {
     private fun orientConsistently(
         normals: MutableList<Vector3f>,
         points: List<Vector3f>,
-        kd: KdTree
+        kd: KdTree,
+        signal: TaskSignal = TaskSignal.NONE,
     ) {
         val centroid = Vector3f()
         for (p in points) centroid.add(p)
@@ -170,6 +182,10 @@ object PointCloudNormals {
         val visited = BooleanArray(points.size)
 
         for (seed in points.indices) {
+            if (seed % 4096 == 0) {
+                signal.ensureActive()
+                signal.onProgress(seed / points.size.toFloat(), "方向一致化")
+            }
             if (visited[seed]) continue
 
             // 每个连通分量的种子：法线朝外（背离重心）
@@ -200,17 +216,28 @@ object PointCloudNormals {
         }
     }
 
-    fun smoothNormals(points: List<Vector3f>, normals: List<Vector3f>, kNeighbors: Int = 8): List<Vector3f> {
+    fun smoothNormals(
+        points: List<Vector3f>,
+        normals: List<Vector3f>,
+        kNeighbors: Int = 8,
+        signal: TaskSignal = TaskSignal.NONE,
+    ): List<Vector3f> {
         if (points.size < 2) return normals.toList()
         val kd = KdTree(points)
         val arr = arrayOfNulls<Vector3f>(points.size)
-        java.util.stream.IntStream.range(0, points.size).parallel().forEach { i ->
+        // 分块并行：块边界检查取消，进度按块推进
+        for (chunkStart in points.indices step 4096) {
+        signal.ensureActive()
+        val chunkEnd = minOf(chunkStart + 4096, points.size)
+        java.util.stream.IntStream.range(chunkStart, chunkEnd).parallel().forEach { i ->
             val smoothed = Vector3f(normals[i])
             for ((idx, _) in kd.kNearest(points[i], kNeighbors)) {
                 if (normals[idx].dot(smoothed) > 0f) smoothed.add(normals[idx])
                 else smoothed.sub(normals[idx])
             }
             arr[i] = smoothed.normalize()
+        }
+            signal.onProgress(chunkEnd / points.size.toFloat(), "法线平滑")
         }
         return arr.map { it ?: Vector3f(0f, 1f, 0f) }
     }
