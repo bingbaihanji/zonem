@@ -55,6 +55,10 @@ class ShadowMap(
         glDrawBuffer(GL_NONE)
         glReadBuffer(GL_NONE)
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
+
+        // 不要把 2D_ARRAY 绑定遗留在默认纹理单元 0 上，否则 sampler2D 与它混用
+        glBindTexture(GL_TEXTURE_2D_ARRAY, 0)
+        glActiveTexture(GL_TEXTURE0)
     }
 
     /** 为所有级联从光源视角渲染深度图。 */

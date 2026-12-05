@@ -110,8 +110,11 @@ class GeometryPass(
             "lightSpaceMatrix",
             shadowMap?.lightSpaceMatrices?.getOrNull(0)?.toFloatArray() ?: FloatArray(16)
         )
+        // Phong shader 的 shadowMap 是 sampler2D；ShadowMap 是 2D_ARRAY，
+        // 不能把 array 纹理绑到该 sampler 的纹理单元，否则绘制触发 GL_INVALID_OPERATION。
         glActiveTexture(GL_TEXTURE2)
-        if (shadowMap != null) shadowMap.bind(2) else glBindTexture(GL_TEXTURE_2D, dummyTex2D)
+        glBindTexture(GL_TEXTURE_2D_ARRAY, 0)
+        glBindTexture(GL_TEXTURE_2D, dummyTex2D)
         shader.setInt("shadowMap", 2)
 
         val shadowFlags = IntArray(4) { i ->

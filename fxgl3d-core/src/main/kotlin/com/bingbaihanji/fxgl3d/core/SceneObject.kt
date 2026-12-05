@@ -17,6 +17,7 @@ import com.bingbaihanji.fxgl3d.util.Disposable
 import org.joml.Matrix4f
 import org.joml.Vector3f
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.nio.IntBuffer
 import java.util.UUID
@@ -260,7 +261,8 @@ class SceneObject(
             val needed = vCount * 16
             var newVertData = skinBuffer
             if (newVertData == null || newVertData.capacity() < needed) {
-                newVertData = ByteBuffer.allocateDirect(needed * Float.SIZE_BYTES).asFloatBuffer()
+                newVertData = ByteBuffer.allocateDirect(needed * Float.SIZE_BYTES)
+                    .order(ByteOrder.nativeOrder()).asFloatBuffer()
                 skinBuffer = newVertData
             }
             newVertData.clear()
@@ -313,7 +315,8 @@ class SceneObject(
         /** 把顶点列表打包成 16-float/顶点 的 direct FloatBuffer（pos3+norm3+uv2+color4+tangent4） */
         fun packVertexData(vertices: List<com.bingbaihanji.fxgl3d.model.Vertex>): FloatBuffer {
             val vertexSize = 3 + 3 + 2 + 4 + 4
-            val vertData = ByteBuffer.allocateDirect(vertices.size * vertexSize * Float.SIZE_BYTES).asFloatBuffer()
+            val vertData = ByteBuffer.allocateDirect(vertices.size * vertexSize * Float.SIZE_BYTES)
+                .order(ByteOrder.nativeOrder()).asFloatBuffer()
             for (v in vertices) {
                 vertData.put(v.position.x).put(v.position.y).put(v.position.z)
                 vertData.put(v.normal.x).put(v.normal.y).put(v.normal.z)
@@ -328,7 +331,8 @@ class SceneObject(
 
         /** 把索引列表打包成 direct IntBuffer */
         fun packIndexData(indices: List<Int>): IntBuffer {
-            val idxData = ByteBuffer.allocateDirect(indices.size * Int.SIZE_BYTES).asIntBuffer()
+            val idxData = ByteBuffer.allocateDirect(indices.size * Int.SIZE_BYTES)
+                .order(ByteOrder.nativeOrder()).asIntBuffer()
             indices.forEach { idxData.put(it) }
             idxData.flip()
             return idxData
