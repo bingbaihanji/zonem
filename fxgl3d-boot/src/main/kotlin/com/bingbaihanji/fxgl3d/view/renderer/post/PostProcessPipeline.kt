@@ -1,7 +1,7 @@
 package com.bingbaihanji.fxgl3d.view.renderer.post
 
+import com.bingbaihanji.fxgl3d.api.draw.RenderSettings
 import com.bingbaihanji.fxgl3d.graphics.ScreenQuad
-import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import org.lwjgl.opengl.GL30.*
@@ -26,6 +26,7 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
     private var msaaColorRBO = 0
     private var msaaDepthRBO = 0
     private var builtSamples = 0  // 当前 MSAA FBO 实际使用的采样数
+    private var msaaSamples = 4   // 来自 RenderFrame.settings.pipeline
 
     /** When msaaSamples > 0, returns MSAA FBO for scene rendering; otherwise returns sceneFBO */
     val msaaFBO: Int get() = if (_msaaFBO != 0) _msaaFBO else fboA
@@ -35,11 +36,11 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
     val sceneDepth: Int get() = depthTexA
 
     /** 初始化屏幕四边形及双 FBO 资源。 */
-    fun init() {
+    fun init(settings: RenderSettings) {
         ScreenQuad.init()
         createResources()
-        val samples = Config.render.msaaSamples
-        if (samples > 0) buildMsaaFbo(width, height, samples)
+        msaaSamples = settings.pipeline.msaaSamples
+        if (msaaSamples > 0) buildMsaaFbo(width, height, msaaSamples)
     }
 
     /** 向后处理链末尾添加一个特效。 */
@@ -48,10 +49,11 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
     }
 
     /** 调整所有帧缓冲器尺寸以匹配视口变化。 */
-    fun resize(w: Int, h: Int) {
-        val samples = Config.render.msaaSamples
+    fun resize(w: Int, h: Int, settings: RenderSettings) {
+        val samples = settings.pipeline.msaaSamples
         // 尺寸、MSAA 开关、MSAA 采样数任一变化都需要重建
-        if (w == width && h == height && samples == builtSamples) return
+        if (w == width && h == height && samples == builtSamples && samples == msaaSamples) return
+        msaaSamples = samples
         width = w; height = h
         disposeResources()
         createResources()
@@ -59,31 +61,32 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
     }
 
     /** 依次应用所有已注册的后处理特效，使用双 FBO 乒乓传递纹理。 */
-    fun apply() {
+    fun apply(settings: RenderSettings) {
         if (!enabled || effects.isEmpty()) return
         finalOutputLinear = true
         var srcTex = texA
         var dstFBO = fboB
         var effectCount = 0
+        val post = settings.postProcess
         for (effect in effects) {
             // Check config flags
             val skip = when (effect) {
                 // SSAO needs depthTexA populated; with MSAA active only color is resolved, depth is not
-                is SSAOEffect -> !Config.render.ssaoEnabled || _msaaFBO != 0
-                is SSREffect -> !Config.render.ssrEnabled || _msaaFBO != 0
-                is BloomEffect -> !Config.render.bloomEnabled
-                is FXAAEffect -> !Config.render.fxaaEnabled
-                is ACESToneMapEffect -> !Config.render.tonemapEnabled
+                is SSAOEffect -> !post.ssaoEnabled || _msaaFBO != 0
+                is SSREffect -> !post.ssrEnabled || _msaaFBO != 0
+                is BloomEffect -> !post.bloomEnabled
+                is FXAAEffect -> !post.fxaaEnabled
+                is ACESToneMapEffect -> !post.tonemapEnabled
                 else -> false
             }
             if (skip) continue
 
             if (effect is SSAOEffect) {
-                effect.apply(srcTex, depthTexA, projectionMatrix, dstFBO, width, height)
+                effect.apply(srcTex, depthTexA, projectionMatrix, dstFBO, width, height, settings)
             } else if (effect is SSREffect) {
-                effect.apply(srcTex, depthTexA, projectionMatrix, viewMatrix, dstFBO, width, height)
+                effect.apply(srcTex, depthTexA, projectionMatrix, viewMatrix, dstFBO, width, height, settings)
             } else {
-                effect.apply(srcTex, dstFBO, width, height)
+                effect.apply(srcTex, dstFBO, width, height, settings)
             }
             if (effect is ACESToneMapEffect) {
                 finalOutputLinear = false
@@ -105,7 +108,7 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
     private val blitShader by lazy { ShaderManager.get("blit") }
 
     /** 将最终渲染结果从 texA 着色器绘制到目标帧缓冲。 */
-    fun blitToScreen(targetFBO: Int) {
+    fun blitToScreen(targetFBO: Int, settings: RenderSettings) {
         glBindFramebuffer(GL_FRAMEBUFFER, targetFBO)
         glViewport(0, 0, width, height)
         glDisable(GL_DEPTH_TEST)
@@ -126,7 +129,7 @@ class PostProcessPipeline(private var width: Int, private var height: Int) : Dis
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
         glBindTexture(GL_TEXTURE_2D, 0)
         glEnable(GL_DEPTH_TEST)
-        if (Config.render.cullFace) glEnable(GL_CULL_FACE)
+        if (settings.pipeline.cullFace) glEnable(GL_CULL_FACE)
     }
 
     /** 绑定屏幕四边形用于全屏纹理绘制。 */

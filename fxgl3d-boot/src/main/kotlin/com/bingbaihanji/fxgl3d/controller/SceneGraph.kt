@@ -1,6 +1,7 @@
 package com.bingbaihanji.fxgl3d.controller
 
 import com.bingbaihanji.fxgl3d.util.Disposable
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantReadWriteLock
 
 /**
@@ -10,23 +11,17 @@ import java.util.concurrent.locks.ReentrantReadWriteLock
 object SceneGraph : Disposable {
     private val lock = ReentrantReadWriteLock()
     private val objects = mutableListOf<SceneObject>()
+    private val nextPickId = AtomicInteger(1)
 
-    /** 测量数据（JavaFX 线程写，GL 线程读 — @Volatile 保证可见性） */
-    @Volatile
-    var measurements: List<com.bingbaihanji.fxgl3d.model.Measurement> = emptyList()
-
-    @Volatile
-    var pendingMeasurePoints: List<org.joml.Vector3f> = emptyList()
-
-    @Volatile
-    var previewPoint: org.joml.Vector3f? = null
-
-    @Volatile
-    var measureSnapPoints: List<MeasureManager.SnapPoint> = emptyList()
+    /** 入场景时分配唯一 pickId（>0，供 GPU 拾取/选中匹配）。 */
+    private fun ensurePickId(obj: SceneObject) {
+        if (obj.pickId <= 0) obj.pickId = nextPickId.getAndIncrement()
+    }
 
     fun add(obj: SceneObject) {
         lock.writeLock().lock()
         try {
+            ensurePickId(obj)
             objects.add(obj)
         } finally {
             lock.writeLock().unlock()
@@ -45,16 +40,17 @@ object SceneGraph : Disposable {
     fun remove(obj: SceneObject): Boolean {
         lock.writeLock().lock()
         try {
-            obj.dispose(); return objects.remove(obj)
+            return objects.remove(obj)
         } finally {
             lock.writeLock().unlock()
         }
     }
 
+    /** 清空对象列表；GPU 资源由 SceneManager 通过 Renderer 级联释放。 */
     fun clear() {
         lock.writeLock().lock()
         try {
-            objects.forEach { it.dispose() }; objects.clear()
+            objects.clear()
         } finally {
             lock.writeLock().unlock()
         }
@@ -103,6 +99,7 @@ object SceneGraph : Disposable {
     fun addChild(parent: SceneObject, child: SceneObject) {
         lock.writeLock().lock()
         try {
+            ensurePickId(child)
             child.parent = parent; parent.children.add(child); objects.add(child)
         } finally {
             lock.writeLock().unlock()

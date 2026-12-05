@@ -1,6 +1,6 @@
 package com.bingbaihanji.fxgl3d
 
-import com.bingbaihanji.fxgl3d.loader.LoaderRegistry
+import com.bingbaihanji.fxgl3d.loader.createApiLoaderRegistry
 import com.bingbaihanji.fxgl3d.view.ui.MainWindow
 import com.bingbaihanji.windows.jfx.FxWindowFactory
 import javafx.application.Application
@@ -19,7 +19,7 @@ class App : Application() {
         stage.minHeight = 500.0
         stage.icons.add(javafx.scene.image.Image(javaClass.getResourceAsStream("/icon/logo.png")))
 
-        val registry = LoaderRegistry.createWithDefaults()
+        val registry = createApiLoaderRegistry()
         val mainWindow = MainWindow(stage, registry)
         val root = mainWindow.build()
         val scene = Scene(root)

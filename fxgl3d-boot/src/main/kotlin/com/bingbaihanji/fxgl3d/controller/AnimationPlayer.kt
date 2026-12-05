@@ -1,5 +1,6 @@
 package com.bingbaihanji.fxgl3d.controller
 
+import com.bingbaihanji.fxgl3d.api.draw.Renderer
 import com.bingbaihanji.fxgl3d.model.AnimationClip
 import com.bingbaihanji.fxgl3d.model.QuatKey
 import com.bingbaihanji.fxgl3d.model.VectorKey
@@ -8,6 +9,13 @@ import org.joml.Quaternionf
 import org.joml.Vector3f
 
 object AnimationPlayer {
+    private lateinit var renderer: Renderer
+
+    /** 注入渲染后端（蒙皮回写 GPU 缓冲时使用）。 */
+    fun init(renderer: Renderer) {
+        this.renderer = renderer
+    }
+
     var currentClip: AnimationClip? = null
     var currentTime: Double = 0.0
     var playing: Boolean = false
@@ -111,7 +119,7 @@ object AnimationPlayer {
         val skinData = obj.skinningData ?: return
         val matrices = computeBoneMatrices() ?: return
         if (matrices.isEmpty()) return
-        obj.skinAndUpdateGPU(matrices.toTypedArray(), skinData)
+        obj.skinAndUpdate(renderer, matrices.toTypedArray(), skinData)
     }
 
     private fun applyTRSAnimation() {

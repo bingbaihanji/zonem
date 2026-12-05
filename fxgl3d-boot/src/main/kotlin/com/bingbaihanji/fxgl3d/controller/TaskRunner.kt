@@ -1,8 +1,8 @@
 package com.bingbaihanji.fxgl3d.controller
 
+import com.bingbaihanji.fxgl3d.api.platform.UiDispatcher
 import com.bingbaihanji.fxgl3d.method.common.TaskSignal
 import com.bingbaihanji.fxgl3d.util.EventBus
-import javafx.application.Platform
 import org.slf4j.LoggerFactory
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
@@ -43,6 +43,15 @@ object TaskRunner {
     @Volatile
     private var userTask: Future<*>? = null
     private val backgroundTasks = ConcurrentHashMap<RunnerSignal, Future<*>>()
+
+    /** UI 线程派发器（由 SceneManager 装配注入）；未注入时退化为当前线程执行。 */
+    @Volatile
+    private var uiDispatcher: UiDispatcher? = null
+
+    /** 注入 UI 线程派发器。 */
+    fun init(dispatcher: UiDispatcher) {
+        uiDispatcher = dispatcher
+    }
 
     /** 任务句柄：用于（后台）任务的定点取消。 */
     class TaskHandle internal constructor(private val cancelAction: () -> Unit) {
@@ -96,14 +105,16 @@ object TaskRunner {
         } catch (_: InterruptedException) {
             return
         }
-        Platform.runLater {
+        val dispatcher = uiDispatcher
+        val task = Runnable {
             try {
                 signal.ensureActive()
             } catch (_: InterruptedException) {
-                return@runLater
+                return@Runnable
             }
             action()
         }
+        if (dispatcher != null) dispatcher.post(task) else task.run()
     }
 
     private fun runGuarded(label: String, signal: RunnerSignal, block: (TaskSignal) -> Unit, background: Boolean) {

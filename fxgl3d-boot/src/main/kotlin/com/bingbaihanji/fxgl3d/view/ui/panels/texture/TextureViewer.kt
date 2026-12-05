@@ -65,10 +65,22 @@ class TextureViewer private constructor(private val obj: SceneObject) {
 
     private fun buildSlots(obj: SceneObject): List<TextureSlot> {
         val out = mutableListOf<TextureSlot>()
+        // MeshEntry.texturePaths 顺序：diffuse, normal, metallicRoughness, ao, emissive, specular, opacity, roughness, metallic
+        val defs = listOf(
+            Triple("漫反射", "map_Kd", 0),
+            Triple("法线", "map_Bump", 1),
+            Triple("金属粗糙度", "map_MR", 2),
+            Triple("AO", "map_Ao", 3),
+            Triple("自发光", "map_Ke", 4),
+            Triple("高亮", "map_Ks", 5),
+            Triple("透明度", "map_d", 6),
+            Triple("粗糙度", "map_Pr", 7),
+            Triple("金属度", "map_Pm", 8),
+        )
         for ((mi, e) in obj.entries.withIndex()) {
             val suffix = if (obj.entries.size > 1) " [$mi]" else ""
-
-            fun add(label: String, field: String, path: String?, tex: com.bingbaihanji.fxgl3d.graphics.Texture?) {
+            for ((label, field, pathIndex) in defs) {
+                val path = e.texturePaths.getOrNull(pathIndex)
                 if (!path.isNullOrBlank()) {
                     out.add(
                         TextureSlot(
@@ -76,21 +88,11 @@ class TextureViewer private constructor(private val obj: SceneObject) {
                             mtlField = field,
                             path = path,
                             materialName = e.materialName,
-                            gpuTexture = tex,
                             meshIndex = mi,
                         )
                     )
                 }
             }
-            add("漫反射", "map_Kd", e.diffuseTexPath, e.diffuseTexture)
-            add("法线", "map_Bump", e.normalTexPath, e.normalTexture)
-            add("高亮", "map_Ks", e.specularTexPath, e.specularTexture)
-            add("金属粗糙度", "map_MR", e.metallicRoughnessTexPath, e.metallicRoughnessTexture)
-            add("粗糙度", "map_Pr", e.roughnessTexPath, e.roughnessTexture)
-            add("金属度", "map_Pm", e.metallicTexPath, e.metallicTexture)
-            add("AO", "map_Ao", e.aoTexPath, e.aoTexture)
-            add("自发光", "map_Ke", e.emissiveTexPath, e.emissiveTexture)
-            add("透明度", "map_d", e.opacityTexPath, e.opacityTexture)
         }
         return out
     }

@@ -5,6 +5,7 @@ import com.bingbaihanji.fxgl3d.model.DistanceMeasurement
 import com.bingbaihanji.fxgl3d.model.Measurement
 import com.bingbaihanji.fxgl3d.util.RayPicker
 import org.joml.Vector3f
+import java.util.concurrent.CopyOnWriteArrayList
 
 enum class MeasureMode { OFF, DISTANCE, ANGLE }
 
@@ -22,9 +23,12 @@ object MeasureManager {
     }
 
     var mode: MeasureMode = MeasureMode.OFF
-    val measurements = mutableListOf<Measurement>()
+
+    /** 已确认测量（UI 线程写，GL 线程读 → CopyOnWrite） */
+    val measurements = CopyOnWriteArrayList<Measurement>()
 
     /** 鼠标移动时的实时预览点（世界坐标） */
+    @Volatile
     var previewPoint: Vector3f? = null
         private set
 
@@ -33,12 +37,13 @@ object MeasureManager {
         private set
 
     /** 吸附效果：记录最近放置的点及其时间戳 */
-    private val snapPoints = mutableListOf<SnapPoint>()
+    private val snapPoints = CopyOnWriteArrayList<SnapPoint>()
 
     data class SnapPoint(val pos: Vector3f, val placedAt: Long)
 
     private data class TempPoints(val p1: Vector3f? = null, val p2: Vector3f? = null, val p3: Vector3f? = null)
 
+    @Volatile
     private var temp = TempPoints()
 
     val pendingPoints: List<Vector3f> get() = listOfNotNull(temp.p1, temp.p2, temp.p3)
@@ -50,14 +55,8 @@ object MeasureManager {
             return alive.toList()
         }
 
-    private fun syncToSceneGraph() {
-        sceneGraph.measurements = measurements.toList()
-        sceneGraph.pendingMeasurePoints = pendingPoints.toList()
-        sceneGraph.previewPoint = previewPoint
-        sceneGraph.measureSnapPoints = activeSnaps
-    }
-
     /** 鼠标移动时调用：更新实时预览点。 */
+    @Synchronized
     fun handleMove(sx: Float, sy: Float, vw: Int, vh: Int) {
         if (mode == MeasureMode.OFF) {
             previewPoint = null; return
@@ -82,7 +81,6 @@ object MeasureManager {
                     Vector3f(origin).add(Vector3f(dir).normalize().mul(t))
                 }
         }
-        syncToSceneGraph()
     }
 
     /**
@@ -96,6 +94,7 @@ object MeasureManager {
     }
 
     /** 鼠标点击：仅在命中模型表面时放置测量点。 */
+    @Synchronized
     fun handleClick(sx: Float, sy: Float, vw: Int, vh: Int) {
         if (mode == MeasureMode.OFF) return
 
@@ -144,7 +143,6 @@ object MeasureManager {
             MeasureMode.OFF -> {}
         }
         previewPoint = null
-        syncToSceneGraph()
     }
 
     // ---- point cloud hit test ----
@@ -176,6 +174,7 @@ object MeasureManager {
         return best
     }
 
+    @Synchronized
     fun removeLast() {
         if (measurements.isNotEmpty()) measurements.removeAt(measurements.lastIndex)
         else temp = when {
@@ -183,16 +182,15 @@ object MeasureManager {
             temp.p2 != null -> TempPoints(temp.p1)
             else -> TempPoints()
         }
-        syncToSceneGraph()
     }
 
+    @Synchronized
     fun clearAll() {
         measurements.clear(); temp = TempPoints(); previewPoint = null; snapPoints.clear()
-        syncToSceneGraph()
     }
 
+    @Synchronized
     fun activateMode(newMode: MeasureMode) {
         mode = newMode; temp = TempPoints(); previewPoint = null; snapPoints.clear()
-        syncToSceneGraph()
     }
 }

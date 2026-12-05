@@ -1,5 +1,6 @@
 package com.bingbaihanji.fxgl3d.graphics
 
+import com.bingbaihanji.fxgl3d.api.draw.MeshHandle
 import com.bingbaihanji.fxgl3d.util.Disposable
 import org.lwjgl.opengl.GL30.*
 import java.nio.FloatBuffer
@@ -13,7 +14,7 @@ class GPUBuffer(
     val indexCount: Int,
     val renderMode: Int = GL_TRIANGLES,
     sharedVbo: Int = -1,
-) : Disposable {
+) : MeshHandle, Disposable {
     val vao: Int = glGenVertexArrays()
     val vbo: Int = if (sharedVbo >= 0) sharedVbo else glGenBuffers()
     private val ownsVbo = sharedVbo < 0

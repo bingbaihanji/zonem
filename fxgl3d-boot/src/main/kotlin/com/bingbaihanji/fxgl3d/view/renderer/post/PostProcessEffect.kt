@@ -1,8 +1,10 @@
 package com.bingbaihanji.fxgl3d.view.renderer.post
 
-import com.bingbaihanji.fxgl3d.util.Disposable
+import com.bingbaihanji.fxgl3d.api.draw.RenderSettings
 
-/** 后处理特效接口，定义特效的初始化与应用方法。 */
-interface PostProcessEffect : Disposable {
-    fun apply(sourceTexture: Int, targetFBO: Int, width: Int, height: Int)
+/** 后处理特效接口；[settings] 为当前帧纯数据快照，不得读取全局配置。 */
+interface PostProcessEffect {
+    fun apply(sourceTexture: Int, targetFBO: Int, width: Int, height: Int, settings: RenderSettings)
+
+    fun dispose()
 }

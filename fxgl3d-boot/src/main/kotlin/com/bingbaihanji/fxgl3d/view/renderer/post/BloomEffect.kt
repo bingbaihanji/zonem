@@ -1,7 +1,7 @@
 package com.bingbaihanji.fxgl3d.view.renderer.post
 
+import com.bingbaihanji.fxgl3d.api.draw.RenderSettings
 import com.bingbaihanji.fxgl3d.graphics.ScreenQuad
-import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import org.lwjgl.opengl.GL30.*
 
@@ -51,11 +51,11 @@ class BloomEffect(
         }
     }
 
-    override fun apply(sourceTexture: Int, targetFBO: Int, width: Int, height: Int) {
+    override fun apply(sourceTexture: Int, targetFBO: Int, width: Int, height: Int, settings: RenderSettings) {
         resize(width, height)
         glDisable(GL_DEPTH_TEST)
 
-        val cfg = Config.render
+        val cfg = settings.postProcess
         val threshold = cfg.bloomThreshold
         val intensity = cfg.bloomIntensity
 

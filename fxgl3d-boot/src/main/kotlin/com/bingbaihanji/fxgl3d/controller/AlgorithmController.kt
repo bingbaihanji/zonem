@@ -1,7 +1,5 @@
 package com.bingbaihanji.fxgl3d.controller
 
-import com.bingbaihanji.fxgl3d.loader.GltfLoader
-import com.bingbaihanji.fxgl3d.loader.LoaderRegistry
 import com.bingbaihanji.fxgl3d.method.cloud.CloudCleaning
 import com.bingbaihanji.fxgl3d.method.cloud.CloudClustering
 import com.bingbaihanji.fxgl3d.method.cloud.CloudSampling
@@ -16,20 +14,10 @@ import com.bingbaihanji.fxgl3d.method.registration.FastGlobalRegistration
 import com.bingbaihanji.fxgl3d.method.registration.IcpPlane
 import com.bingbaihanji.fxgl3d.method.registration.PoseGraph
 import com.bingbaihanji.fxgl3d.model.*
-import com.bingbaihanji.fxgl3d.scene.project.ProjectFile
 import com.bingbaihanji.fxgl3d.util.*
-import com.bingbaihanji.fxgl3d.view.renderer.GridHelper
-import com.bingbaihanji.fxgl3d.view.renderer.Renderer
-import javafx.application.Platform
 import org.joml.Matrix4f
 import org.joml.Quaternionf
 import org.joml.Vector3f
-import java.io.File
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
-import java.util.concurrent.Future
-import java.util.concurrent.atomic.AtomicLong
-import java.util.concurrent.atomic.AtomicReference
 
 /**
  * 算法编排层（自 SceneManager 拆出，Spec 2 M4）。

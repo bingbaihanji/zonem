@@ -2,7 +2,6 @@ package com.bingbaihanji.fxgl3d.view.ui.viewport
 
 import com.bingbaihanji.fxgl3d.controller.ArcballCamera
 import com.bingbaihanji.fxgl3d.controller.SceneManager
-import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.bridge.EventBusUiAdapter
 import com.bingbaihanji.fxgl3d.util.EventBus
@@ -63,66 +62,33 @@ class ViewportPanel(
         }
 
         canvas.addOnRenderEvent {
-            com.bingbaihanji.fxgl3d.util.GlTaskQueue.processPending()
             val now = System.nanoTime()
             val dt = ((now - lastFrameTime) / 1_000_000_000f).coerceAtMost(0.1f)
             lastFrameTime = now
-            sceneManager.updateAnimation(dt)
-            sceneManager.processPendingUploads()
-            camera.updateInertia()
-            if (Config.render.autoRotate) {
-                camera.rotateAroundTargetY(-Config.render.autoRotateSpeed)
-            }
-            val viewMat = camera.getViewMatrix()
-            val projMat = camera.getProjectionMatrix()
-            val camPos = camera.getPosition()
-            val camTarget = camera.getTarget()
             val vpw = camera.getViewportW()
             val vph = camera.getViewportH()
-            sceneManager.renderer.render(
-                viewMat, projMat, camPos, camTarget,
-                camera.getRotationViewMatrix(), vpw, vph,
-                sceneManager.selectedObject,
-                sceneManager.suppressOutline
-            )
+            val viewMat = camera.getViewMatrix()
+            val projMat = camera.getProjectionMatrix()
 
-            // Process GPU pick result
-            val picked = sceneManager.processPendingPick(viewMat, projMat, vpw, vph)
-            if (picked != null) {
-                javafx.application.Platform.runLater {
-                    if (picked == sceneManager.selectedObject) {
-                        sceneManager.selectObject(null)
-                    } else {
-                        sceneManager.selectObject(picked)
-                    }
-                }
-            }
-            // Collect rendering stats
-            var totalTris = 0
-            var totalDraws = 0
-            var totalVerts = 0
-            var objCount = 0
-            for (obj in sceneManager.sceneGraph.getVisibleObjects()) {
-                objCount++
-                for (entry in obj.entries) {
-                    val gpuBuf = entry.buffer
-                    totalTris += gpuBuf.indexCount / 3
-                    totalVerts += gpuBuf.vertexCount
-                    totalDraws++
-                }
-            }
-            statsOverlay.update(totalTris, totalDraws)
+            // core 门面：动画/惯性/自动旋转/上传 → 构建并渲染 RenderFrame → 处理拾取
+            sceneManager.tick(dt)
+            sceneManager.renderFrame(vpw, vph)
+            sceneManager.processPendingPick()
+
+            // 渲染统计（来自渲染器快照）
+            val renderStats = sceneManager.getRenderStats()
+            statsOverlay.update(renderStats.triangleCount.toInt(), renderStats.drawCalls)
 
             // Publish GPU stats event for profiler
             com.bingbaihanji.fxgl3d.util.EventBus.publish(
                 com.bingbaihanji.fxgl3d.transformed.dto.GpuStatsEvent(
                     timestamp = now,
                     fps = statsOverlay.currentFps,
-                    frameTimeMs = dt * 1000f,
-                    drawCalls = totalDraws,
-                    triangles = totalTris,
-                    vertices = totalVerts,
-                    objects = objCount,
+                    frameTimeMs = renderStats.frameTimeMs,
+                    drawCalls = renderStats.drawCalls,
+                    triangles = renderStats.triangleCount.toInt(),
+                    vertices = sceneManager.sceneGraph.totalVertices,
+                    objects = sceneManager.sceneGraph.allObjects.size,
                     textureMemMB = statsOverlay.estimatedTextureMemMB,
                 )
             )
@@ -150,11 +116,7 @@ class ViewportPanel(
             // Execute pending screenshot (must run on GL thread)
             val ss = inputHandler.getPendingScreenshot()
             if (ss != null) {
-                com.bingbaihanji.fxgl3d.util.Screenshot.capture(
-                    canvas.width.toInt(),
-                    canvas.height.toInt(),
-                    ss
-                )
+                sceneManager.captureScreenshot(ss)
                 inputHandler.clearPendingScreenshot()
             }
         }

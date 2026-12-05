@@ -19,7 +19,6 @@ class TextureInfoPanel {
         addEntry("尺寸"); addEntry("文件大小")
         addEntry("通道")
         addEntry("MTL 字段"); addEntry("材质")
-        addEntry("GPU ID")
     }
 
     fun showSlot(slot: TextureSlot) {
@@ -28,8 +27,7 @@ class TextureInfoPanel {
         labels["路径"]!!.text = "路径: ${slot.path ?: "—"}"
         labels["文件大小"]!!.text = "文件大小: ${file?.takeIf { it.exists() }?.length()?.let { humanSize(it) } ?: "—"}"
         labels["MTL 字段"]!!.text = "MTL 字段: ${slot.mtlField}"
-        labels["材质"]!!.text = "材质: ${slot.materialName ?: "—"}"
-        labels["GPU ID"]!!.text = "GPU ID: ${slot.gpuTexture?.id?.toString() ?: "未上传"}"
+        labels["材质"]!!.text = "材质: ${slot.materialName?.ifBlank { "—" } ?: "—"}"
         labels["尺寸"]!!.text = "尺寸: 加载中..."
         labels["通道"]!!.text = "通道: —"
     }

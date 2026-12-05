@@ -1,6 +1,7 @@
 package com.bingbaihanji.fxgl3d.view.renderer
 
-import com.bingbaihanji.fxgl3d.controller.SceneObject
+import com.bingbaihanji.fxgl3d.api.draw.RenderItem
+import com.bingbaihanji.fxgl3d.graphics.GPUBuffer
 import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.util.toFloatArray
 import org.joml.Matrix4f
@@ -58,7 +59,7 @@ class ShadowMap(
 
     /** 为所有级联从光源视角渲染深度图。 */
     fun renderDepthMap(
-        objects: List<SceneObject>,
+        items: List<RenderItem>,
         lightDir: Vector3f,
         cameraPos: Vector3f,
         cameraForward: Vector3f,
@@ -127,12 +128,13 @@ class ShadowMap(
             shader.use()
             shader.setMat4("lightSpaceMatrix", lightSpaceMatrices[c].toFloatArray())
             val modelArr = FloatArray(16)
-            for (obj in objects) {
-                if (!obj.visible) continue
-                obj.transform.getMatrix().get(modelArr)
+            for (item in items) {
+                if (!item.isVisible) continue
+                item.modelMatrix.get(modelArr)
                 shader.setMat4("model", modelArr)
-                for (entry in obj.entries) {
-                    entry.buffer.draw()
+                for (i in 0 until item.subMeshCount) {
+                    val mesh = item.getSubMesh(i).baseMesh as? GPUBuffer ?: continue
+                    mesh.draw()
                 }
             }
         }

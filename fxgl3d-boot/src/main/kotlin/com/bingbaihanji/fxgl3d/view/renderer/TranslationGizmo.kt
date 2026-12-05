@@ -1,13 +1,12 @@
 package com.bingbaihanji.fxgl3d.view.renderer
 
-import com.bingbaihanji.fxgl3d.controller.SceneObject
 import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.util.toFloatArray
 import org.joml.Matrix4f
 import org.joml.Vector3f
 import org.lwjgl.opengl.GL30.*
 
-/** 3D 平移操纵杆，在选中物体上显示三轴拖拽手柄。 */
+/** 3D 平移操纵杆，在选中物体上显示三轴拖拽手柄（M5 前保留的死代码，已去 core 依赖）。 */
 class TranslationGizmo : Disposable {
     private val shader by lazy { ShaderManager.get("overlay_simple") }
     private var vao = 0
@@ -45,11 +44,10 @@ class TranslationGizmo : Disposable {
         glBindVertexArray(0)
     }
 
-    /** 在选中物体位置渲染三轴操纵杆，并缓存轴方向用于碰撞检测。 */
-    fun render(obj: SceneObject, viewMatrix: Matrix4f, projMatrix: Matrix4f) {
+    /** 在世界坐标 [position] 处渲染三轴操纵杆，并缓存轴方向用于碰撞检测。 */
+    fun render(position: Vector3f, viewMatrix: Matrix4f, projMatrix: Matrix4f) {
         shader.use()
-        val center = Vector3f(obj.model.boundingBox.first).add(obj.model.boundingBox.second).mul(0.5f)
-        val modelMatrix = Matrix4f().translate(obj.transform.position).translate(center)
+        val modelMatrix = Matrix4f().translate(position)
         shader.setMat4("model", modelMatrix.toFloatArray())
         shader.setMat4("view", viewMatrix.toFloatArray())
         shader.setMat4("projection", projMatrix.toFloatArray())

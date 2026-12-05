@@ -1,5 +1,7 @@
 package com.bingbaihanji.fxgl3d.util
 
+import com.bingbaihanji.fxgl3d.bridge.RenderSettingsMapper
+import com.bingbaihanji.fxgl3d.controller.SettingsStore
 import javafx.beans.property.SimpleBooleanProperty
 import javafx.beans.property.SimpleDoubleProperty
 import javafx.scene.paint.Color
@@ -140,19 +142,39 @@ data class RenderConfig(
 object Config {
     private val renderRef = AtomicReference(RenderConfig())
 
+    /** core 渲染设置快照仓库（M4 起由 UI 配置桥接写入） */
+    private lateinit var store: SettingsStore
+
     /** GL 线程读取的不可变快照 */
     val render: RenderConfig get() = renderRef.get()
 
-    /** 原子更新渲染配置（同时同步 Observable 属性） */
+    /** 绑定 core 设置仓库并做首次同步。 */
+    fun init(store: SettingsStore) {
+        this.store = store
+        store.set(RenderSettingsMapper.map(render))
+        store.autoRotate = render.autoRotate
+        store.autoRotateSpeed = render.autoRotateSpeed
+    }
+
+    /** 原子更新渲染配置（同时同步 Observable 属性与 core 设置快照） */
     fun update(block: (RenderConfig) -> RenderConfig) {
         val newConfig = renderRef.updateAndGet(block)
         syncPropertiesFrom(newConfig)
+        syncStore(newConfig)
     }
 
     /** 重置所有渲染设置为默认值 */
     fun resetToDefaults() {
         renderRef.set(RenderConfig())
         syncPropertiesFrom(render)
+        syncStore(render)
+    }
+
+    private fun syncStore(config: RenderConfig) {
+        if (!::store.isInitialized) return
+        store.set(RenderSettingsMapper.map(config))
+        store.autoRotate = config.autoRotate
+        store.autoRotateSpeed = config.autoRotateSpeed
     }
 
     // ---- JavaFX Observable 属性（供 UI bindBidirectional） ----

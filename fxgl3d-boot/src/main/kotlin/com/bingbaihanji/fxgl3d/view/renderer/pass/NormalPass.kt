@@ -1,7 +1,8 @@
 package com.bingbaihanji.fxgl3d.view.renderer.pass
 
-import com.bingbaihanji.fxgl3d.controller.SceneObject
-import com.bingbaihanji.fxgl3d.util.Config
+import com.bingbaihanji.fxgl3d.api.draw.RenderFrame
+import com.bingbaihanji.fxgl3d.api.draw.RenderItem
+import com.bingbaihanji.fxgl3d.graphics.GPUBuffer
 import com.bingbaihanji.fxgl3d.util.toFloatArray
 import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import org.joml.Matrix4f
@@ -11,19 +12,20 @@ class NormalPass {
     private val shader by lazy { ShaderManager.get("normal_viz") }
 
     /** 为每个可见物体渲染指定长度的法线。 */
-    fun render(objects: List<SceneObject>, viewMatrix: Matrix4f, projMatrix: Matrix4f) {
+    fun render(frame: RenderFrame, items: List<RenderItem>, viewMatrix: Matrix4f, projMatrix: Matrix4f) {
         shader.use()
-        shader.setFloat("normalLength", Config.render.normalLength)
+        shader.setFloat("normalLength", frame.settings.debug.normalLength)
         shader.setMat4("view", viewMatrix.toFloatArray())
         shader.setMat4("projection", projMatrix.toFloatArray())
 
         val modelArr = FloatArray(16)
-        for (obj in objects.filter { it.visible }) {
-            obj.transform.getMatrix().get(modelArr)
+        for (item in items) {
+            if (!item.isVisible) continue
+            item.modelMatrix.get(modelArr)
             shader.setMat4("model", modelArr)
-            for (entry in obj.entries) {
-                val gpuBuf = entry.buffer
-                gpuBuf.draw()
+            for (index in 0 until item.subMeshCount) {
+                val mesh = item.getSubMesh(index).baseMesh as? GPUBuffer ?: continue
+                mesh.draw()
             }
         }
     }

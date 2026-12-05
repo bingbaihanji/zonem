@@ -1,7 +1,6 @@
 package com.bingbaihanji.fxgl3d.view.renderer
 
-import com.bingbaihanji.fxgl3d.controller.MeasureManager
-import com.bingbaihanji.fxgl3d.model.Measurement
+import com.bingbaihanji.fxgl3d.api.draw.OverlayData
 import org.joml.Matrix4f
 import org.joml.Vector3f
 import org.lwjgl.BufferUtils
@@ -9,39 +8,37 @@ import org.lwjgl.opengl.GL30.*
 
 /**
  * 测量工具 GL 渲染器。
- * 分离线段和端点的缓冲区，消除顶点偏移计算错误。
+ * 消费 OverlayData 中的测量/暂存/预览/吸附点快照，分离线段和端点缓冲区。
  */
 object MeasureRenderer {
 
     private val shader by lazy { ShaderManager.get("overlay_simple") }
-    private var vao = 0;
+    private var vao = 0
     private var vbo = 0
     private var inited = false
 
     fun render(
-        measurements: List<Measurement>,
-        pendingPoints: List<Vector3f>,
-        previewPoint: Vector3f?,
-        snapPoints: List<MeasureManager.SnapPoint>,
+        overlay: OverlayData,
         viewMatrix: Matrix4f,
         projMatrix: Matrix4f,
+        frameTimeNanos: Long,
     ) {
         val lineVerts = mutableListOf<Float>()   // GL_LINES: pairs of (pos+color, pos+color)
         val pointVerts = mutableListOf<Float>()  // GL_POINTS: (pos+color)
-        val now = System.nanoTime()
+        val now = if (frameTimeNanos > 0) frameTimeNanos else System.nanoTime()
 
         // 吸附闪烁 → 大亮点
-        for (snap in snapPoints) {
-            val age = (now - snap.placedAt) / 1_000_000_000f
+        for (snap in overlay.snapPoints) {
+            val age = (now - snap.placedAtNanos) / 1_000_000_000f
             val fade = (1f - age / 0.8f).coerceIn(0f, 1f)
-            pointVerts.addAll(snap.pos.toFloats(1f, 1f * fade, 0f))
+            pointVerts.addAll(snap.position.toFloats(1f, 1f * fade, 0f))
         }
 
         // 已确认测量
-        for (m in measurements) {
-            val r = m.color[0];
-            val g = m.color[1];
-            val b = m.color[2]
+        for (m in overlay.measurements) {
+            val r = m.color.r
+            val g = m.color.g
+            val b = m.color.b
             // 线段
             for (i in 0 until m.points.size - 1) {
                 lineVerts.addAll(m.points[i].toFloats(r, g, b))
@@ -52,11 +49,12 @@ object MeasureRenderer {
         }
 
         // 暂存点 → 白点
-        for (p in pendingPoints) pointVerts.addAll(p.toFloats(1f, 1f, 1f))
+        for (p in overlay.pendingPoints) pointVerts.addAll(p.toFloats(1f, 1f, 1f))
 
         // 实时预览 → 青色引导线 + 小球
-        if (previewPoint != null && pendingPoints.isNotEmpty()) {
-            val last = pendingPoints.last()
+        val previewPoint = overlay.previewPoint
+        if (previewPoint != null && overlay.pendingPoints.isNotEmpty()) {
+            val last = overlay.pendingPoints.last()
             lineVerts.addAll(last.toFloats(0f, 1f, 1f))
             lineVerts.addAll(previewPoint.toFloats(0f, 1f, 1f))
             pointVerts.addAll(previewPoint.toFloats(0f, 1f, 1f))

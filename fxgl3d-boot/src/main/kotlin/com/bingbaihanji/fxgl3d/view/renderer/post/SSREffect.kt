@@ -1,7 +1,7 @@
 package com.bingbaihanji.fxgl3d.view.renderer.post
 
+import com.bingbaihanji.fxgl3d.api.draw.RenderSettings
 import com.bingbaihanji.fxgl3d.graphics.ScreenQuad
-import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import org.joml.Matrix4f
 import org.lwjgl.opengl.GL30.*
@@ -16,7 +16,7 @@ class SSREffect : PostProcessEffect {
         inited = true
     }
 
-    override fun apply(sourceTexture: Int, targetFBO: Int, width: Int, height: Int) {
+    override fun apply(sourceTexture: Int, targetFBO: Int, width: Int, height: Int, settings: RenderSettings) {
         // Use the 6-parameter overload — this is only called by the pipeline special-case
     }
 
@@ -28,10 +28,11 @@ class SSREffect : PostProcessEffect {
         targetFBO: Int,
         width: Int,
         height: Int,
+        settings: RenderSettings,
     ) {
         if (!inited) init()
 
-        val cfg = Config.render
+        val cfg = settings.postProcess
 
         shader.use()
         shader.setInt("sceneTex", 0)

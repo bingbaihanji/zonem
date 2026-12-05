@@ -1,7 +1,7 @@
 package com.bingbaihanji.fxgl3d.view.renderer.post
 
+import com.bingbaihanji.fxgl3d.api.draw.RenderSettings
 import com.bingbaihanji.fxgl3d.graphics.ScreenQuad
-import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import org.joml.Vector3f
 import org.lwjgl.BufferUtils
@@ -60,7 +60,7 @@ class SSAOEffect : PostProcessEffect {
     }
 
     /** Standard PostProcessEffect.apply — not used directly; pipeline calls the overload below. */
-    override fun apply(sourceTexture: Int, targetFBO: Int, width: Int, height: Int) {
+    override fun apply(sourceTexture: Int, targetFBO: Int, width: Int, height: Int, settings: RenderSettings) {
         // No-op: SSAO requires depth texture + projection matrix, use the 6-param overload
     }
 
@@ -93,12 +93,13 @@ class SSAOEffect : PostProcessEffect {
         projectionMatrix: FloatArray,
         targetFBO: Int,
         width: Int,
-        height: Int
+        height: Int,
+        settings: RenderSettings,
     ) {
         val hw = (width / 2).coerceAtLeast(1)
         val hh = (height / 2).coerceAtLeast(1)
 
-        val cfg = Config.render
+        val cfg = settings.postProcess
         val sampleCount = cfg.ssaoSamples.coerceIn(1, 64)
 
         // Ensure half-resolution AO resources

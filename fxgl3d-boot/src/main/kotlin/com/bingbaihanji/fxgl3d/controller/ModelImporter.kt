@@ -1,15 +1,20 @@
 package com.bingbaihanji.fxgl3d.controller
 
-import com.bingbaihanji.fxgl3d.loader.LoaderRegistry
-import com.bingbaihanji.fxgl3d.view.renderer.Renderer
+import com.bingbaihanji.fxgl3d.api.loader.LoaderRegistry
+import com.bingbaihanji.fxgl3d.model.AnimationClip
+import com.bingbaihanji.fxgl3d.model.SkinningData
 import org.joml.Vector3f
 import kotlin.math.sqrt
 
-data class ModelImportResult(
+/** 导入结果：场景对象 + 动画/蒙皮数据 + 包围盒与相机适配参数。 */
+data class ImportResult(
     val sceneObject: SceneObject,
+    val animations: List<AnimationClip>,
+    val skinningData: SkinningData?,
+    val boneToNode: Map<String, String>,
+    val modelCenter: Vector3f,
     val trackballRadius: Float,
     val modelSize: Float,
-    val modelCenter: Vector3f,
 )
 
 /**
@@ -19,16 +24,15 @@ data class ModelImportResult(
 object ModelImporter {
     private lateinit var loaderRegistry: LoaderRegistry
     private lateinit var camera: ArcballCamera
-    private lateinit var renderer: Renderer
 
-    fun init(loaderRegistry: LoaderRegistry, camera: ArcballCamera, renderer: Renderer) {
+    fun init(loaderRegistry: LoaderRegistry, camera: ArcballCamera) {
         this.loaderRegistry = loaderRegistry
         this.camera = camera
-        this.renderer = renderer
     }
 
-    fun import(path: String): ModelImportResult? {
-        val model = loaderRegistry.load(path)
+    fun import(path: String): ImportResult? {
+        val loaded = loaderRegistry.load(path)
+        val model = loaded.model
         val obj = SceneObject(model)
         obj.transform.reset()
         obj.prepareGPUData()
@@ -38,7 +42,6 @@ object ModelImporter {
         val cy = (min.y + max.y) / 2f
         val cz = (min.z + max.z) / 2f
         val center = Vector3f(cx, cy, cz)
-        renderer.modelCenter.set(cx, cy, cz)
 
         val dx = max.x - min.x
         val dy = max.y - min.y
@@ -46,7 +49,6 @@ object ModelImporter {
         val size = maxOf(dx, dy, dz).coerceAtLeast(0.01f)
         val tbRadius = (sqrt((dx * dx + dy * dy + dz * dz).toDouble()) / 2.0).toFloat()
             .coerceAtLeast(0.01f)
-        renderer.trackballRadius = tbRadius
 
         camera.setTarget(cx, cy, cz)
         camera.minDistance = size * 0.05f
@@ -65,6 +67,14 @@ object ModelImporter {
         }
         obj.isTransparent = hasTransparency
 
-        return ModelImportResult(obj, tbRadius, size, center)
+        return ImportResult(
+            sceneObject = obj,
+            animations = loaded.animations,
+            skinningData = loaded.skinningData,
+            boneToNode = loaded.boneToNode,
+            modelCenter = center,
+            trackballRadius = tbRadius,
+            modelSize = size,
+        )
     }
 }

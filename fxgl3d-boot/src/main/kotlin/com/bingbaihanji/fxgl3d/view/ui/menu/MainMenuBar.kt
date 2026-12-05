@@ -55,7 +55,7 @@ class MainMenuBar(
                 }
                 val file = chooser.showOpenDialog(stage) ?: return@setOnAction
                 EventBus.publish(StatusMessageEvent("加载环境贴图: ${file.name}"))
-                sceneManager.renderer.envMap.requestLoadHDR(file.absolutePath)
+                sceneManager.loadEnvironmentMap(file.absolutePath)
                 Config.update { it.copy(skyboxMode = 1, showSkybox = true) }
             }
         }
@@ -546,7 +546,7 @@ class MainMenuBar(
                 if (isSelected) {
                     // 对已加载对象补生成 LOD（后台线程生成，GL 线程挂载）
                     for (obj in sceneManager.sceneGraph.allObjects) {
-                        if (obj.gpuReady && obj.entries.none { it.lodBuffers != null }) {
+                        if (obj.gpuReady && obj.entries.none { it.lodMeshes != null }) {
                             sceneManager.scheduleLodGeneration(obj)
                         }
                     }

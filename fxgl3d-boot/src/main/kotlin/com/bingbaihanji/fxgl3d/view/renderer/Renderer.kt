@@ -1,27 +1,41 @@
 package com.bingbaihanji.fxgl3d.view.renderer
 
-import com.bingbaihanji.fxgl3d.controller.ArcballCamera
-import com.bingbaihanji.fxgl3d.controller.SceneGraph
-import com.bingbaihanji.fxgl3d.controller.SceneObject
+import com.bingbaihanji.fxgl3d.api.draw.EnvironmentStatus
+import com.bingbaihanji.fxgl3d.api.draw.GpuTaskQueue
+import com.bingbaihanji.fxgl3d.api.draw.ImageData
+import com.bingbaihanji.fxgl3d.api.draw.MeshHandle
+import com.bingbaihanji.fxgl3d.api.draw.PrimitiveTopology
+import com.bingbaihanji.fxgl3d.api.draw.RenderFrame
+import com.bingbaihanji.fxgl3d.api.draw.RenderItem
+import com.bingbaihanji.fxgl3d.api.draw.RenderMeshData
+import com.bingbaihanji.fxgl3d.api.draw.RenderSettings
+import com.bingbaihanji.fxgl3d.api.draw.RenderStats
+import com.bingbaihanji.fxgl3d.api.draw.Renderer as ApiRenderer
 import com.bingbaihanji.fxgl3d.graphics.EnvironmentMap
-import com.bingbaihanji.fxgl3d.util.Config
+import com.bingbaihanji.fxgl3d.graphics.GPUBuffer
+import com.bingbaihanji.fxgl3d.graphics.MaterialTextures
+import com.bingbaihanji.fxgl3d.graphics.VertexLayout
+import com.bingbaihanji.fxgl3d.util.GlTaskQueue
+import com.bingbaihanji.fxgl3d.util.GpuPicker
+import com.bingbaihanji.fxgl3d.util.toFloatArray
 import com.bingbaihanji.fxgl3d.view.renderer.pass.*
 import com.bingbaihanji.fxgl3d.view.renderer.post.*
 import org.joml.Matrix4f
 import org.joml.Vector3f
+import org.lwjgl.BufferUtils
 import org.lwjgl.opengl.GL30.*
 import org.slf4j.LoggerFactory
+import java.nio.ByteBuffer
 
 private val logger = LoggerFactory.getLogger(Renderer::class.java)
 
-/** 场景渲染器入口，管理所有渲染通道、阴影映射与后处理管线。 */
-class Renderer(
-    private val sceneGraph: SceneGraph,
-    var camera: ArcballCamera? = null,
-) {
-    val lightManager = LightManager()
+/**
+ * 场景渲染器入口，实现 api.draw.Renderer 契约。
+ * 只消费 RenderFrame 快照；不引用 core 场景类型（SceneGraph/SceneObject/相机）。
+ */
+class Renderer : ApiRenderer {
     private val shadowMap = ShadowMap()
-    private val geometryPass = GeometryPass(lightManager, shadowMap)
+    private val geometryPass = GeometryPass(shadowMap)
     private val wireframePass = WireframePass()
     private val normalPass = NormalPass()
     private val overlayPass = OverlayPass()
@@ -29,28 +43,42 @@ class Renderer(
     val envMap = EnvironmentMap()
     val postPipeline = PostProcessPipeline(800, 600)
     private val skyboxRenderer = SkyboxRenderer()
-    private val pbrPass = PBRPass(lightManager, shadowMap, envMap)
+    private val pbrPass = PBRPass(shadowMap, envMap)
     private val trackball = TrackballSphere()
     private val trackballRenderer = TrackballRenderer(trackball)
     private val frustumCuller = FrustumCuller()
     private val occlusionCuller = OcclusionCuller()
-    var modelCenter = Vector3f(0f, 0f, 0f)
-    var trackballRadius: Float = 1.0f
+    private val gpuPicker = GpuPicker()
+    private val gridHelper = GridHelper()
+    private val standardLayout = VertexLayout().withStride(16)
+        .addAttribute(0, 3)  // position
+        .addAttribute(1, 3)  // normal
+        .addAttribute(2, 2)  // texCoord
+        .addAttribute(3, 4)  // color
+        .addAttribute(4, 4)  // tangent
 
-    private var gridVao = 0;
-    private var gridIndexCount = 0
-    private var axesVao = 0;
-    private var axesIndexCount = 0
+    private val gpuTasks = object : GpuTaskQueue {
+        override fun enqueue(task: Runnable) {
+            GlTaskQueue.submit(task)
+        }
+    }
+
+    private var gridVersion = -1L
+    private var viewportW = 800
+    private var viewportH = 600
+    private var lastFrame: RenderFrame? = null
+    private var stats: RenderStats = RenderStats.empty()
+    @Volatile
+    private var envStatus: EnvironmentStatus = EnvironmentStatus.NONE
 
     // 可复用列表，避免每帧分配（仅 GL 线程访问，无需同步）
-    private val reusableObjects = mutableListOf<SceneObject>()
-    private val reusableVisible = mutableListOf<SceneObject>()
-    private val reusableOccluded = mutableListOf<SceneObject>()
-    private val reusableOpaque = mutableListOf<SceneObject>()
-    private val reusableTransparent = mutableListOf<SceneObject>()
+    private val reusableVisible = mutableListOf<RenderItem>()
+    private val reusableOccluded = mutableListOf<RenderItem>()
+    private val reusableOpaque = mutableListOf<RenderItem>()
+    private val reusableTransparent = mutableListOf<RenderItem>()
 
-    /** 初始化 OpenGL 状态、阴影映射、后处理管线及平移操纵杆。 */
-    fun init() {
+    /** 初始化 OpenGL 状态、阴影映射、网格、后处理管线。 */
+    override fun init() {
         glEnable(GL_DEPTH_TEST)
         glDepthFunc(GL_LESS)
         glEnable(GL_BLEND)
@@ -58,7 +86,8 @@ class Renderer(
         glEnable(0x8642) // GL_PROGRAM_POINT_SIZE
         glCullFace(GL_BACK)
         shadowMap.init()
-        postPipeline.init()
+        gridHelper.init()
+        postPipeline.init(RenderSettings.defaults())
         trackball.init()
 
         postPipeline.addEffect(SSAOEffect().apply { init() })
@@ -68,91 +97,101 @@ class Renderer(
         postPipeline.addEffect(ACESToneMapEffect().apply { init() })
     }
 
-    /** 每帧执行全部渲染通道：阴影预pass、几何/PBR、轮廓、线框、法线、叠加、Trackball 及后处理。 */
-    fun render(
-        viewMatrix: Matrix4f, projMatrix: Matrix4f, cameraPos: Vector3f, cameraTarget: Vector3f,
-        rotationViewMatrix: Matrix4f, viewportW: Int, viewportH: Int,
-        selectedObject: SceneObject?, suppressOutline: Boolean = false,
-    ) {
-        val bg = Config.render.backgroundColor
-        glClearColor(bg.red.toFloat(), bg.green.toFloat(), bg.blue.toFloat(), bg.opacity.toFloat())
+    override fun resize(width: Int, height: Int) {
+        viewportW = width
+        viewportH = height
+    }
 
-        if (Config.render.cullFace) {
-            glEnable(GL_CULL_FACE)
-        } else {
-            glDisable(GL_CULL_FACE)
-        }
+    /** 每帧执行全部渲染通道：阴影预pass、几何/PBR、轮廓、线框、法线、叠加、Trackball 及后处理。 */
+    override fun render(frame: RenderFrame) {
+        val startNs = System.nanoTime()
+        GlTaskQueue.processPending()
+        lastFrame = frame
+        val settings = frame.settings
+        val pipeline = settings.pipeline
+
+        val vpw = frame.viewportWidth.takeIf { it > 0 } ?: viewportW
+        val vph = frame.viewportHeight.takeIf { it > 0 } ?: viewportH
+        viewportW = vpw
+        viewportH = vph
+
+        val bg = settings.colors.backgroundColor
+        glClearColor(bg.r, bg.g, bg.b, bg.a)
+
+        if (pipeline.cullFace) glEnable(GL_CULL_FACE) else glDisable(GL_CULL_FACE)
 
         // Save current FBO (GLCanvas may use non-zero internal FBO)
         val prevFBO = glGetInteger(GL_FRAMEBUFFER_BINDING)
 
         envMap.processPendingLoad()
-        // IBL 预计算会把 viewport 改成 512x512 等小尺寸，必须立即恢复，否则当帧场景渲染错位
-        glViewport(0, 0, viewportW, viewportH)
-        postPipeline.resize(viewportW, viewportH)
-        if (Config.render.postProcessing) {
+        if (envStatus == EnvironmentStatus.LOADING) {
+            envStatus = if (envMap.isLoaded) EnvironmentStatus.READY else EnvironmentStatus.FAILED
+        }
+        // IBL 预计算会把 viewport 改成小尺寸，必须立即恢复
+        glViewport(0, 0, vpw, vph)
+        postPipeline.resize(vpw, vph, settings)
+        if (pipeline.postProcessing) {
             glBindFramebuffer(GL_FRAMEBUFFER, postPipeline.msaaFBO)
         }
-        // Clear AFTER binding the correct target (FBO or default framebuffer)
         glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
 
-        if (Config.render.showSkybox) {
+        if (settings.environment.showSkybox) {
             val skyScale =
-                if (camera?.orthographic == true) (1f / kotlin.math.abs(projMatrix.m00())).coerceAtMost(500f) else 1f
-            skyboxRenderer.render(viewMatrix, projMatrix, 0, envMap.hdrEquirectTex, Config.render.skyboxMode, skyScale)
+                if (frame.isOrthographic) (1f / kotlin.math.abs(frame.projectionMatrix.m00())).coerceAtMost(500f) else 1f
+            skyboxRenderer.render(
+                frame.viewMatrix, frame.projectionMatrix, 0,
+                envMap.hdrEquirectTex, settings.environment.skyboxMode, skyScale
+            )
         }
 
-        sceneGraph.getVisibleObjectsInto(reusableObjects)
-
-        // Frustum culling
-        val vpMatrix = projMatrix.mul(viewMatrix, org.joml.Matrix4f())
-        frustumCuller.cullInto(reusableObjects, vpMatrix, reusableVisible)
+        // Frustum culling（frame.items 为可见项全量）
+        val vpMatrix = frame.projectionMatrix.mul(frame.viewMatrix, Matrix4f())
+        frustumCuller.cullInto(frame.items, vpMatrix, reusableVisible)
 
         // Occlusion culling (hardware — after frustum, before shadow pass)
-        val workingSet: List<SceneObject> = if (Config.render.occlusionCulling) {
-            occlusionCuller.cull(reusableVisible, viewMatrix, projMatrix, reusableOccluded)
+        val workingSet: List<RenderItem> = if (pipeline.occlusionCulling) {
+            occlusionCuller.cull(reusableVisible, frame, reusableOccluded)
             reusableOccluded
         } else {
             reusableVisible
         }
 
         // Shadow depth pre-pass (CSM)
-        val dirLights = lightManager.directionalLights
-        if (Config.render.usePBR && dirLights.any { it.castsShadows }) {
-            shadowPrePass(reusableObjects, dirLights, cameraPos, viewportW, viewportH)
+        val dirLights = frame.directionalLights
+        if (pipeline.usePBR && dirLights.any { it.castsShadows }) {
+            shadowPrePass(workingSet, frame, dirLights.first { it.castsShadows }.direction, vpw, vph)
         }
 
         // Split into opaque and transparent groups (in-place, no allocation)
         reusableOpaque.clear()
         reusableTransparent.clear()
-        val sortMat = Matrix4f()
-        for (obj in workingSet) {
-            if (obj.isTransparent) reusableTransparent.add(obj) else reusableOpaque.add(obj)
+        for (item in workingSet) {
+            if (item.isTransparent) reusableTransparent.add(item) else reusableOpaque.add(item)
         }
-        reusableTransparent.sortByDescending { obj ->
-            obj.transform.getMatrix(sortMat)
-            val dx = sortMat.m30() - cameraPos.x
-            val dy = sortMat.m31() - cameraPos.y
-            val dz = sortMat.m32() - cameraPos.z
+        val camPos = frame.cameraPosition
+        reusableTransparent.sortByDescending { item ->
+            val dx = item.worldPosition.x - camPos.x
+            val dy = item.worldPosition.y - camPos.y
+            val dz = item.worldPosition.z - camPos.z
             dx * dx + dy * dy + dz * dz
         }
 
         try {
-            if (Config.render.usePBR) {
+            if (pipeline.usePBR) {
                 glDepthMask(true)
-                pbrPass.render(reusableOpaque, viewMatrix, projMatrix, cameraPos)
+                pbrPass.render(frame, reusableOpaque)
                 glDepthMask(false)
                 try {
-                    pbrPass.render(reusableTransparent, viewMatrix, projMatrix, cameraPos)
+                    pbrPass.render(frame, reusableTransparent)
                 } finally {
                     glDepthMask(true)
                 }
             } else {
                 glDepthMask(true)
-                geometryPass.render(reusableOpaque, viewMatrix, projMatrix, cameraPos)
+                geometryPass.render(frame, reusableOpaque)
                 glDepthMask(false)
                 try {
-                    geometryPass.render(reusableTransparent, viewMatrix, projMatrix, cameraPos)
+                    geometryPass.render(frame, reusableTransparent)
                 } finally {
                     glDepthMask(true)
                 }
@@ -162,132 +201,223 @@ class Renderer(
             glDepthMask(true)
         }
 
-        if (selectedObject != null && !suppressOutline) {
+        // 统计主通道绘制调用/图元数
+        stats = collectStats(workingSet, (System.nanoTime() - startNs) / 1_000_000f)
+
+        if (frame.selectedPickId >= 0 && !frame.isSuppressOutline) {
             try {
-                outlinePass.render(selectedObject, viewMatrix, projMatrix)
+                outlinePass.render(frame.items, frame.selectedPickId, frame.viewMatrix, frame.projectionMatrix)
             } catch (e: Exception) {
                 logger.error("Outline pass error: {}", e.message)
             }
         }
 
-        if (Config.render.showWireframe)
+        if (settings.debug.showWireframe) {
             try {
-                wireframePass.render(reusableObjects, viewMatrix, projMatrix)
+                wireframePass.render(frame.items, frame.viewMatrix, frame.projectionMatrix)
             } catch (e: Exception) {
                 logger.error("Wireframe pass error: {}", e.message)
             }
+        }
 
-        if (Config.render.showNormals)
+        if (settings.debug.showNormals) {
             try {
-                normalPass.render(reusableObjects, viewMatrix, projMatrix)
+                normalPass.render(frame, frame.items, frame.viewMatrix, frame.projectionMatrix)
             } catch (e: Exception) {
                 logger.error("Normal pass error: {}", e.message)
             }
+        }
 
         try {
-            // Snapshot measurement data (volatile fields read once for frame consistency)
-            val measSnapshot = sceneGraph.measurements
-            val pendSnapshot = sceneGraph.pendingMeasurePoints
-            val prevSnapshot = sceneGraph.previewPoint
-            val snapSnapshot = sceneGraph.measureSnapPoints
-
-            overlayPass.render(
-                reusableObjects,
-                viewMatrix,
-                projMatrix,
-                gridVao,
-                gridIndexCount,
-                axesVao,
-                axesIndexCount,
-                cameraTarget,
-                measSnapshot,
-                pendSnapshot,
-                prevSnapshot,
-                snapSnapshot
-            )
+            val overlay = frame.overlay
+            if (overlay.gridVersion != gridVersion) {
+                gridHelper.rebuild(overlay.gridSize.toInt().coerceAtLeast(1), overlay.gridStep)
+                gridVersion = overlay.gridVersion
+            }
+            overlayPass.render(frame, gridHelper.vao, gridHelper.indexCount)
         } catch (e: Exception) {
             logger.error("Overlay pass error: {}", e.message)
         }
 
-        // Trackball sphere (follows selected object's full transform)
-        if (Config.render.showTrackball) {
-            trackballRenderer.render(selectedObject, modelCenter, trackballRadius, viewMatrix, projMatrix)
+        // Trackball sphere (follows selected object's transform)
+        if (settings.debug.showTrackball) {
+            val selected = frame.items.firstOrNull { it.pickId == frame.selectedPickId }
+            trackballRenderer.render(frame, selected)
         }
 
         // Restore full viewport (after any viewport changes)
-        glViewport(0, 0, viewportW, viewportH)
-
-        if (selectedObject != null) {
-            // translation gizmo removed
-        }
+        glViewport(0, 0, vpw, vph)
 
         // Resolve MSAA → sceneFBO before post-processing reads the texture
-        if (Config.render.postProcessing && Config.render.msaaSamples > 0) {
-            postPipeline.resolveToSceneFbo(viewportW, viewportH)
+        if (pipeline.postProcessing && pipeline.msaaSamples > 0) {
+            postPipeline.resolveToSceneFbo(vpw, vph)
         }
 
         // Post-processing
-        if (Config.render.postProcessing) {
-            val projArr = FloatArray(16)
-            projMatrix.get(projArr)
-            postPipeline.projectionMatrix = projArr
-            val viewArr = FloatArray(16)
-            viewMatrix.get(viewArr)
-            postPipeline.viewMatrix = viewArr
-            postPipeline.apply()
-            postPipeline.blitToScreen(prevFBO)
+        if (pipeline.postProcessing) {
+            postPipeline.projectionMatrix = frame.projectionMatrix.get(FloatArray(16))
+            postPipeline.viewMatrix = frame.viewMatrix.get(FloatArray(16))
+            postPipeline.apply(settings)
+            postPipeline.blitToScreen(prevFBO, settings)
         }
     }
 
-    /** 设置网格与坐标轴的 VAO 及索引数量，供 OverlayPass 使用。 */
-    fun setOverlayVAOs(gridVao: Int, gridCount: Int, axesVao: Int, axesCount: Int) {
-        this.gridVao = gridVao; this.gridIndexCount = gridCount
-        this.axesVao = axesVao; this.axesIndexCount = axesCount
+    private fun collectStats(items: List<RenderItem>, frameTimeMs: Float): RenderStats {
+        var drawCalls = 0
+        var triangles = 0L
+        var points = 0L
+        for (item in items) {
+            for (i in 0 until item.subMeshCount) {
+                val sub = item.getSubMesh(i)
+                val mesh = sub.getActiveMesh() as? GPUBuffer ?: continue
+                drawCalls++
+                when (sub.topology) {
+                    PrimitiveTopology.TRIANGLES ->
+                        triangles += if (mesh.indexCount > 0) mesh.indexCount / 3 else mesh.vertexCount / 3
+
+                    PrimitiveTopology.POINTS -> points += mesh.vertexCount
+                    PrimitiveTopology.LINES -> {}
+                }
+            }
+        }
+        return RenderStats(frameTimeMs, 0f, drawCalls, triangles, points)
     }
 
     private fun shadowPrePass(
-        objects: List<SceneObject>, dirLights: List<com.bingbaihanji.fxgl3d.view.renderer.DirectionalLight>,
-        cameraPos: Vector3f, viewportW: Int, viewportH: Int
+        items: List<RenderItem>, frame: RenderFrame, lightDir: Vector3f,
+        viewportW: Int, viewportH: Int
     ) {
-        val cam = camera ?: return
-        val shadowLight = dirLights.first { it.castsShadows }
-        val camRot = cam.getRotationQuat()
-        val camForward = camRot.transform(Vector3f(0f, 0f, -1f)).normalize()
-        val camUp = camRot.transform(Vector3f(0f, 1f, 0f)).normalize()
-        val camRight = camRot.transform(Vector3f(1f, 0f, 0f)).normalize()
-        val camNear = cam.nearPlane
-        val camFar = cam.farPlane
+        val camNear = frame.cameraNear
+        val camFar = frame.cameraFar
         val aspect = viewportW.toFloat() / viewportH.toFloat()
         // 正交投影下视锥截面不随距离变化，直接用正交半高；透视才用 tan(fov) 推算
         val nearH: Float
         val farH: Float
-        if (cam.orthographic) {
-            val camDist = cam.getPosition().distance(cam.getTarget())
-            val h = camDist * 0.8f * kotlin.math.max(1f, aspect)
+        if (frame.isOrthographic) {
+            val h = frame.targetDistance * 0.8f * kotlin.math.max(1f, aspect)
             nearH = h; farH = h
         } else {
-            val halfFovTan = kotlin.math.tan(cam.fov / 2f)
+            val halfFovTan = kotlin.math.tan(frame.cameraFov / 2f)
             val maxHExtent = halfFovTan * kotlin.math.max(1f, aspect)
             nearH = maxHExtent * camNear
             farH = maxHExtent * camFar
         }
         shadowMap.renderDepthMap(
-            objects, shadowLight.direction, cameraPos,
-            camForward, camUp, camRight, camNear, camFar,
+            items, lightDir, frame.cameraPosition,
+            frame.cameraForward, frame.cameraUp, frame.cameraRight, camNear, camFar,
             nearH, farH
         )
     }
 
-    /** 释放所有 GPU 资源：操纵杆、阴影映射、环境贴图、后处理管线。 */
-    fun dispose() {
+    // ---- 网格资源托管 ----
+
+    override fun createMesh(data: RenderMeshData): MeshHandle {
+        val buffer = GPUBuffer(data.vertexCount, data.indexCount, glMode(data.topology))
+        data.vertices?.let { buffer.uploadVertexData(it, standardLayout) }
+        buffer.uploadIndexData(data.indices)
+        return buffer
+    }
+
+    override fun createLodMesh(data: RenderMeshData, base: MeshHandle): MeshHandle {
+        val baseBuffer = base as? GPUBuffer ?: return createMesh(data)
+        val vertices = data.vertices
+        if (vertices != null) {
+            val buffer = GPUBuffer(data.vertexCount, data.indexCount, baseBuffer.renderMode)
+            buffer.uploadVertexData(vertices, standardLayout)
+            buffer.uploadIndexData(data.indices)
+            return buffer
+        }
+        // 点云 LOD：与主缓冲区共享顶点 VBO，仅上传索引
+        val buffer = GPUBuffer(baseBuffer.vertexCount, data.indexCount, baseBuffer.renderMode, sharedVbo = baseBuffer.vbo)
+        buffer.attachSharedVertexData(standardLayout)
+        buffer.uploadIndexData(data.indices)
+        return buffer
+    }
+
+    override fun destroyMesh(handle: MeshHandle) {
+        (handle as? GPUBuffer)?.dispose()
+    }
+
+    override fun updateSkinnedMesh(handle: MeshHandle, vertexData: java.nio.FloatBuffer) {
+        val buffer = handle as? GPUBuffer ?: return
+        glBindBuffer(GL_ARRAY_BUFFER, buffer.vbo)
+        glBufferSubData(GL_ARRAY_BUFFER, 0, vertexData)
+        glBindBuffer(GL_ARRAY_BUFFER, 0)
+    }
+
+    // ---- 环境贴图 / 着色器 ----
+
+    override fun loadEnvironmentMap(path: String) {
+        envMap.requestLoadHDR(path)
+        envStatus = EnvironmentStatus.LOADING
+    }
+
+    override fun getEnvironmentStatus(): EnvironmentStatus = envStatus
+
+    override fun reloadShaders() {
+        ShaderManager.reloadAll()
+    }
+
+    // ---- GPU 拾取 ----
+
+    override fun requestPick(x: Int, y: Int) {
+        gpuPicker.requestPick(x.toFloat(), y.toFloat())
+    }
+
+    override fun pollPickId(): Int {
+        val frame = lastFrame ?: return -1
+        return gpuPicker.executePick(frame)
+    }
+
+    // ---- 截图 / 统计 / 任务队列 ----
+
+    override fun readPixels(): ImageData {
+        val w = viewportW
+        val h = viewportH
+        if (w <= 0 || h <= 0) return ImageData(0, 0, ByteBuffer.allocate(0))
+        val direct = BufferUtils.createByteBuffer(w * h * 4)
+        glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, direct)
+
+        // 上下翻转（OpenGL 原点在左下）并复制到堆缓冲交给 gui 编码
+        val rowSize = w * 4
+        val flipped = ByteBuffer.allocate(w * h * 4)
+        val row = ByteArray(rowSize)
+        for (y in h - 1 downTo 0) {
+            direct.position(y * rowSize)
+            direct.get(row, 0, rowSize)
+            flipped.put(row)
+        }
+        flipped.flip()
+        return ImageData(w, h, flipped)
+    }
+
+    override fun getStats(): RenderStats = stats
+
+    override fun getGpuTasks(): GpuTaskQueue = gpuTasks
+
+    /** 释放所有 GPU 资源：阴影、环境贴图、后处理、拾取、网格与共享代理。 */
+    override fun dispose() {
         shadowMap.dispose()
         envMap.dispose()
         postPipeline.dispose()
         occlusionCuller.dispose()
+        BboxWireframe.dispose()
         skyboxRenderer.dispose()
         trackball.dispose()
+        gpuPicker.dispose()
+        gridHelper.dispose()
         geometryPass.dispose()
         pbrPass.dispose()
+        MeasureRenderer.dispose()
+        MaterialTextures.clear()
         ShaderManager.dispose()
+        gridVersion = -1L
+        lastFrame = null
+    }
+
+    private fun glMode(topology: PrimitiveTopology): Int = when (topology) {
+        PrimitiveTopology.POINTS -> GL_POINTS
+        PrimitiveTopology.LINES -> GL_LINES
+        PrimitiveTopology.TRIANGLES -> GL_TRIANGLES
     }
 }

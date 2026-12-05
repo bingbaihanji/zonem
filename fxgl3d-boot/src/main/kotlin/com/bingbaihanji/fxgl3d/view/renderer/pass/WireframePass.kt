@@ -1,6 +1,7 @@
 package com.bingbaihanji.fxgl3d.view.renderer.pass
 
-import com.bingbaihanji.fxgl3d.controller.SceneObject
+import com.bingbaihanji.fxgl3d.api.draw.RenderItem
+import com.bingbaihanji.fxgl3d.graphics.GPUBuffer
 import com.bingbaihanji.fxgl3d.util.toFloatArray
 import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import org.joml.Matrix4f
@@ -10,8 +11,8 @@ import org.lwjgl.opengl.GL30.*
 class WireframePass {
     private val shader by lazy { ShaderManager.get("wireframe") }
 
-    /** 以 GL_LINE 模式绘制所有可见物体的线框。 */
-    fun render(objects: List<SceneObject>, viewMatrix: Matrix4f, projMatrix: Matrix4f) {
+    /** 以 GL_LINE 模式绘制所有可见项的线框。 */
+    fun render(items: List<RenderItem>, viewMatrix: Matrix4f, projMatrix: Matrix4f) {
         shader.use()
         glPolygonMode(GL_FRONT_AND_BACK, GL_LINE)
         glEnable(GL_POLYGON_OFFSET_LINE)
@@ -21,12 +22,13 @@ class WireframePass {
         shader.setMat4("projection", projMatrix.toFloatArray())
 
         val modelArr = FloatArray(16)
-        for (obj in objects.filter { it.visible }) {
-            obj.transform.getMatrix().get(modelArr)
+        for (item in items) {
+            if (!item.isVisible) continue
+            item.modelMatrix.get(modelArr)
             shader.setMat4("model", modelArr)
-            for (entry in obj.entries) {
-                val gpuBuf = entry.buffer
-                gpuBuf.draw()
+            for (index in 0 until item.subMeshCount) {
+                val mesh = item.getSubMesh(index).baseMesh as? GPUBuffer ?: continue
+                mesh.draw()
             }
         }
 

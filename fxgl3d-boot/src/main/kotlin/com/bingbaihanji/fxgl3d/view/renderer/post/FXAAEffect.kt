@@ -1,5 +1,6 @@
 package com.bingbaihanji.fxgl3d.view.renderer.post
 
+import com.bingbaihanji.fxgl3d.api.draw.RenderSettings
 import com.bingbaihanji.fxgl3d.graphics.ScreenQuad
 import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import org.lwjgl.opengl.GL30.*
@@ -12,7 +13,7 @@ class FXAAEffect : PostProcessEffect {
         ScreenQuad.init()
     }
 
-    override fun apply(sourceTexture: Int, targetFBO: Int, width: Int, height: Int) {
+    override fun apply(sourceTexture: Int, targetFBO: Int, width: Int, height: Int, settings: RenderSettings) {
         shader.use()
         shader.setInt("source", 0)
         val texelX = 1f / width

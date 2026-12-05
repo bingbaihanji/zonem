@@ -1,6 +1,6 @@
 package com.bingbaihanji.fxgl3d.view.renderer
 
-import com.bingbaihanji.fxgl3d.controller.SceneObject
+import com.bingbaihanji.fxgl3d.api.draw.RenderItem
 import org.joml.FrustumIntersection
 import org.joml.Matrix4f
 import org.joml.Vector3f
@@ -14,28 +14,24 @@ class FrustumCuller {
     private val corners = Array(8) { Vector3f() }
     private val transformed = Array(8) { Vector3f() }
 
-    fun cull(objects: List<SceneObject>, vp: Matrix4f): List<SceneObject> {
-        fi.set(vp)
-        return objects.filter { isVisible(it) }
-    }
-
-    /** 将可见对象就地过滤到可复用的目标列表中（避免每帧分配新列表） */
-    fun cullInto(source: List<SceneObject>, vp: Matrix4f, target: MutableList<SceneObject>) {
+    /** 将可见项就地过滤到可复用的目标列表中（避免每帧分配新列表） */
+    fun cullInto(source: List<RenderItem>, vp: Matrix4f, target: MutableList<RenderItem>) {
         fi.set(vp)
         target.clear()
-        for (obj in source) {
-            if (isVisible(obj)) target.add(obj)
+        for (item in source) {
+            if (isVisible(item)) target.add(item)
         }
     }
 
-    private fun isVisible(obj: SceneObject): Boolean {
-        val (min, max) = obj.model.boundingBox
-        val mat = obj.transform.getMatrix()
+    private fun isVisible(item: RenderItem): Boolean {
+        val b = item.bounds
+        if (b.isEmpty()) return true
+        val mat = item.modelMatrix
 
-        corners[0].set(min.x, min.y, min.z); corners[1].set(max.x, min.y, min.z)
-        corners[2].set(min.x, max.y, min.z); corners[3].set(max.x, max.y, min.z)
-        corners[4].set(min.x, min.y, max.z); corners[5].set(max.x, min.y, max.z)
-        corners[6].set(min.x, max.y, max.z); corners[7].set(max.x, max.y, max.z)
+        corners[0].set(b.minX, b.minY, b.minZ); corners[1].set(b.maxX, b.minY, b.minZ)
+        corners[2].set(b.minX, b.maxY, b.minZ); corners[3].set(b.maxX, b.maxY, b.minZ)
+        corners[4].set(b.minX, b.minY, b.maxZ); corners[5].set(b.maxX, b.minY, b.maxZ)
+        corners[6].set(b.minX, b.maxY, b.maxZ); corners[7].set(b.maxX, b.maxY, b.maxZ)
         worldMin.set(Float.MAX_VALUE)
         worldMax.set(-Float.MAX_VALUE)
         for (i in 0 until 8) {

@@ -4,7 +4,6 @@ import com.bingbaihanji.fxgl3d.controller.ArcballCamera
 import com.bingbaihanji.fxgl3d.controller.CommandHistory
 import com.bingbaihanji.fxgl3d.controller.SceneManager
 import com.bingbaihanji.fxgl3d.util.Config
-import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import com.huskerdev.openglfx.canvas.GLCanvas
 import javafx.scene.input.KeyCode
 import javafx.scene.input.MouseButton
@@ -91,9 +90,9 @@ class InputHandler(
             KeyCode.N -> Config.update { it.copy(showNormals = !it.showNormals) }
             KeyCode.B -> Config.update { it.copy(showBoundingBox = !it.showBoundingBox) }
             KeyCode.G -> Config.update { it.copy(showGrid = !it.showGrid) }
-            KeyCode.F5 -> com.bingbaihanji.fxgl3d.util.GlTaskQueue.submit {
-                ShaderManager.reloadAll()
-                logger.info("Shaders reloaded")
+            KeyCode.F5 -> {
+                sceneManager.reloadShaders()
+                logger.info("Shaders reload requested")
             }
 
             KeyCode.SPACE -> {

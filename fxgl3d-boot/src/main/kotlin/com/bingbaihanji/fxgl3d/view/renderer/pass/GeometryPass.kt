@@ -1,19 +1,18 @@
 package com.bingbaihanji.fxgl3d.view.renderer.pass
 
-import com.bingbaihanji.fxgl3d.controller.SceneObject
-import com.bingbaihanji.fxgl3d.util.Config
+import com.bingbaihanji.fxgl3d.api.draw.RenderFrame
+import com.bingbaihanji.fxgl3d.api.draw.RenderItem
+import com.bingbaihanji.fxgl3d.api.draw.RenderSubMesh
+import com.bingbaihanji.fxgl3d.graphics.GPUBuffer
+import com.bingbaihanji.fxgl3d.graphics.MaterialTextures
 import com.bingbaihanji.fxgl3d.util.toFloatArray
-import com.bingbaihanji.fxgl3d.view.renderer.LightManager
 import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
 import com.bingbaihanji.fxgl3d.view.renderer.ShadowMap
-import org.joml.Matrix4f
-import org.joml.Vector3f
 import org.lwjgl.opengl.GL11.glPointSize
 import org.lwjgl.opengl.GL30.*
 
-/** 几何渲染通道：使用 Blinn-Phong 多光源着色器渲染物体。 */
+/** 几何渲染通道：使用 Blinn-Phong 多光源着色器渲染 RenderFrame 中的可见项。 */
 class GeometryPass(
-    private val lightManager: LightManager,
     private val shadowMap: ShadowMap?,
 ) {
     private val shader by lazy { ShaderManager.get("phong_multi_light") }
@@ -26,6 +25,9 @@ class GeometryPass(
     private val ptPos = FloatArray(32)
     private val ptCols = FloatArray(32)
     private val shadowFlagVec4 = FloatArray(16)
+    private val modelArr = FloatArray(16)
+    private val viewArr = FloatArray(16)
+    private val projArr = FloatArray(16)
 
     private fun bindDummy(unit: Int) {
         glActiveTexture(GL_TEXTURE0 + unit)
@@ -42,43 +44,43 @@ class GeometryPass(
         dummyCreated = true
     }
 
-    fun render(
-        objects: List<SceneObject>,
-        viewMatrix: Matrix4f,
-        projMatrix: Matrix4f,
-        cameraPos: Vector3f,
-    ) {
-        val visible = objects.filter { it.visible }
-        if (visible.isEmpty()) return
+    fun render(frame: RenderFrame, items: List<RenderItem>) {
+        if (items.isEmpty()) return
 
         shader.use()
-        val cfg = Config.render
-        shader.setFloat("ambientStrength", cfg.ambientStrength)
-        shader.setFloat("emissiveIntensity", cfg.emissiveIntensity)
-        shader.setFloat("uPointSize", cfg.pointSize)
-        shader.setInt("outputLinear", if (cfg.postProcessing) 1 else 0)
-        shader.setVec3("camPos", cameraPos.x, cameraPos.y, cameraPos.z)
+        val settings = frame.settings
+        val pipeline = settings.pipeline
+        val debug = settings.debug
+        val fog = settings.fog
+        val colors = settings.colors
+
+        shader.setFloat("ambientStrength", settings.lighting.ambientStrength)
+        shader.setFloat("emissiveIntensity", settings.lighting.emissiveIntensity)
+        shader.setFloat("uPointSize", debug.pointSize)
+        shader.setInt("outputLinear", if (pipeline.postProcessing) 1 else 0)
+        shader.setVec3("camPos", frame.cameraPosition.x, frame.cameraPosition.y, frame.cameraPosition.z)
 
         // Fog
-        shader.setInt("fogMode", cfg.fogMode)
-        shader.setFloat("fogDensity", cfg.fogDensity)
-        shader.setVec3(
-            "fogColor",
-            cfg.fogColor.red.toFloat(), cfg.fogColor.green.toFloat(), cfg.fogColor.blue.toFloat()
-        )
+        shader.setInt("fogMode", fog.fogMode)
+        shader.setFloat("fogDensity", fog.fogDensity)
+        shader.setVec3("fogColor", colors.fogColor.r, colors.fogColor.g, colors.fogColor.b)
 
         // Clipping plane (world space)
-        shader.setInt("clipEnabled", if (cfg.clipPlaneEnabled) 1 else 0)
-        shader.setVec4("clipPlane", cfg.clipNormalX, cfg.clipNormalY, cfg.clipNormalZ, -cfg.clipOffset)
+        shader.setInt("clipEnabled", if (pipeline.clipPlaneEnabled) 1 else 0)
+        shader.setVec4(
+            "clipPlane",
+            pipeline.clipNormalX, pipeline.clipNormalY, pipeline.clipNormalZ, -pipeline.clipOffset
+        )
 
         // Directional lights
-        val dirLights = lightManager.directionalLights
+        val dirLights = frame.directionalLights
         for (i in dirLights.indices) {
             val d = dirLights[i].direction
             dirDirs[i * 4] = d.x; dirDirs[i * 4 + 1] = d.y; dirDirs[i * 4 + 2] = d.z
-            dirCols[i * 4] = dirLights[i].color.x
-            dirCols[i * 4 + 1] = dirLights[i].color.y
-            dirCols[i * 4 + 2] = dirLights[i].color.z
+            val c = dirLights[i].color
+            dirCols[i * 4] = c.r
+            dirCols[i * 4 + 1] = c.g
+            dirCols[i * 4 + 2] = c.b
             dirCols[i * 4 + 3] = dirLights[i].intensity
         }
         shader.setVec4Array("dirDirections", dirDirs)
@@ -86,14 +88,16 @@ class GeometryPass(
         shader.setInt("numDirLights", dirLights.size)
 
         // Point lights
-        val ptLights = lightManager.pointLights
+        val ptLights = frame.pointLights
         for (i in ptLights.indices) {
-            ptPos[i * 4] = ptLights[i].position.x
-            ptPos[i * 4 + 1] = ptLights[i].position.y
-            ptPos[i * 4 + 2] = ptLights[i].position.z
-            ptCols[i * 4] = ptLights[i].color.x
-            ptCols[i * 4 + 1] = ptLights[i].color.y
-            ptCols[i * 4 + 2] = ptLights[i].color.z
+            val p = ptLights[i].position
+            ptPos[i * 4] = p.x
+            ptPos[i * 4 + 1] = p.y
+            ptPos[i * 4 + 2] = p.z
+            val c = ptLights[i].color
+            ptCols[i * 4] = c.r
+            ptCols[i * 4 + 1] = c.g
+            ptCols[i * 4 + 2] = c.b
             ptCols[i * 4 + 3] = ptLights[i].intensity
         }
         shader.setVec4Array("pointPositions", ptPos)
@@ -116,43 +120,27 @@ class GeometryPass(
         for (i in shadowFlags.indices) shadowFlagVec4[i * 4] = shadowFlags[i].toFloat()
         shader.setVec4Array("dirCastsShadows", shadowFlagVec4)
 
-        shader.setMat4("view", viewMatrix.toFloatArray())
-        shader.setMat4("projection", projMatrix.toFloatArray())
+        shader.setMat4("view", frame.viewMatrix.get(viewArr))
+        shader.setMat4("projection", frame.projectionMatrix.get(projArr))
 
         // 一次性绑定 dummy 并设置 sampler uniform（后续仅在实际有纹理时覆盖绑定）
         bindDummy(6); shader.setInt("normalMap", 6)
         bindDummy(10); shader.setInt("specularMap", 10)
         bindDummy(11); shader.setInt("opacityMap", 11)
 
-        val modelArr = FloatArray(16)
-        for (obj in visible) {
-            obj.transform.getMatrix().get(modelArr)
+        for (item in items) {
+            item.modelMatrix.get(modelArr)
             shader.setMat4("model", modelArr)
-            shader.setVec3(
-                "baseColor",
-                cfg.baseColor.red.toFloat(), cfg.baseColor.green.toFloat(), cfg.baseColor.blue.toFloat()
-            )
+            shader.setVec3("baseColor", colors.baseColor.r, colors.baseColor.g, colors.baseColor.b)
 
-            // Select LOD level（关闭 LOD 时复位 activeLOD，避免残留低细节缓冲区）
-            if (com.bingbaihanji.fxgl3d.util.Config.render.lodEnabled && obj.entries.any { it.lodBuffers != null }) {
-                val lodLevel =
-                    com.bingbaihanji.fxgl3d.view.renderer.LODSelector.selectLOD(
-                        obj.transform,
-                        cameraPos,
-                        obj.boundingRadius
-                    )
-                for (entry in obj.entries) entry.activeLOD = lodLevel
-            } else {
-                for (entry in obj.entries) entry.activeLOD = 0
-            }
+            for (index in 0 until item.subMeshCount) {
+                val sub = item.getSubMesh(index)
+                val mesh = sub.getActiveMesh() as? GPUBuffer ?: continue
+                val material = sub.material
 
-            for (entry in obj.entries) {
-                // entry 顺序不对应 model.meshes（空网格被跳过），必须用记录的原始下标
-                val meshMatIdx = obj.model.meshes.getOrNull(entry.meshIndex)?.materialIndex ?: -1
-                val mat = if (meshMatIdx in obj.model.materials.indices) obj.model.materials[meshMatIdx] else null
-                val gpuBuf = entry.getActiveBuffer();
-                val texture = entry.diffuseTexture
-                if (cfg.showTexture && texture != null) {
+                // Diffuse (unit 0)
+                val texture = MaterialTextures.acquire(material.diffuseTexturePath, sRGB = true)
+                if (pipeline.showTexture && texture != null) {
                     shader.setInt("useTexture", 1)
                     texture.bind(0)
                     shader.setInt("diffuseTexture", 0)
@@ -161,48 +149,44 @@ class GeometryPass(
                 }
 
                 // Normal map (unit 6)
-                val nTex = entry.normalTexture
+                val nTex = MaterialTextures.acquire(material.normalTexturePath, sRGB = false)
                 shader.setInt("hasNormalMap", if (nTex != null) 1 else 0)
                 if (nTex != null) {
                     glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, nTex.id)
                 }
 
                 // Specular (unit 10)
-                val specTex = entry.specularTexture
+                val specTex = MaterialTextures.acquire(material.specularTexturePath, sRGB = true)
                 shader.setInt("hasSpecularMap", if (specTex != null) 1 else 0)
                 if (specTex != null) {
                     glActiveTexture(GL_TEXTURE10); glBindTexture(GL_TEXTURE_2D, specTex.id)
                 }
 
                 // Opacity (unit 11)
-                val opTex = entry.opacityTexture
+                val opTex = MaterialTextures.acquire(material.opacityTexturePath, sRGB = false)
                 shader.setInt("hasOpacityMap", if (opTex != null) 1 else 0)
                 if (opTex != null) {
                     glActiveTexture(GL_TEXTURE11); glBindTexture(GL_TEXTURE_2D, opTex.id)
                 }
 
-                shader.setFloat("opacityFactor", entry.opacity)
-                shader.setFloat("shininessFactor", entry.shininess)
-                shader.setVec3(
-                    "specularColor",
-                    mat?.specularColor?.x ?: 1f,
-                    mat?.specularColor?.y ?: 1f,
-                    mat?.specularColor?.z ?: 1f
-                )
-                shader.setFloat("normalScale", entry.normalBumpMultiplier)
+                shader.setFloat("opacityFactor", material.opacity)
+                shader.setFloat("shininessFactor", material.shininess)
+                val sc = material.specularColor
+                shader.setVec3("specularColor", sc.r, sc.g, sc.b)
+                shader.setFloat("normalScale", material.normalBumpMultiplier)
 
                 // 透明混合
-                val needsBlend = entry.opacity < 0.999f || entry.opacityTexture != null
+                val needsBlend = material.opacity < 0.999f || material.opacityTexturePath != null
                 if (needsBlend) {
                     glEnable(GL_BLEND)
                     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
                     glDepthMask(false)
                 }
 
-                if (gpuBuf.renderMode == GL_POINTS) {
-                    glPointSize(cfg.pointSize)
+                if (mesh.renderMode == GL_POINTS) {
+                    glPointSize(debug.pointSize)
                 }
-                gpuBuf.draw()
+                mesh.draw()
 
                 if (needsBlend) {
                     glDepthMask(true)

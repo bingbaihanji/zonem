@@ -1,8 +1,8 @@
 package com.bingbaihanji.fxgl3d.util
 
-import com.bingbaihanji.fxgl3d.controller.SceneObject
+import com.bingbaihanji.fxgl3d.api.draw.RenderFrame
+import com.bingbaihanji.fxgl3d.graphics.GPUBuffer
 import com.bingbaihanji.fxgl3d.view.renderer.ShaderManager
-import org.joml.Matrix4f
 import org.lwjgl.BufferUtils
 import org.lwjgl.opengl.GL30.*
 import org.slf4j.LoggerFactory
@@ -11,7 +11,8 @@ private val log = LoggerFactory.getLogger(GpuPicker::class.java)
 
 /**
  * GPU 拾取：通过渲染一帧对象 ID 颜色编码并读取像素来拾取对象。
- * 在 GL 线程上调用 [executePick]，结果通过 [getResult] 获取。
+ * 消费 [RenderFrame] 的 items，不依赖 core 场景类型；只返回 pickId，对象映射在 core。
+ * 在 GL 线程上调用 [executePick]。
  */
 class GpuPicker {
     private var fbo = 0
@@ -36,19 +37,16 @@ class GpuPicker {
         requestX = screenX; requestY = screenY; resultId = -1
     }
 
-    /** 执行 GPU 拾取渲染（必须在 GL 线程调用） */
-    fun executePick(
-        objects: List<SceneObject>,
-        viewMatrix: Matrix4f,
-        projMatrix: Matrix4f,
-        viewportW: Int,
-        viewportH: Int,
-    ): Int {
+    /** 执行 GPU 拾取渲染（必须在 GL 线程调用）。返回 pickId，-1 表示无结果。 */
+    fun executePick(frame: RenderFrame): Int {
         if (requestX < 0f || requestY < 0f) return -1
-        val sx = requestX;
+        val sx = requestX
         val sy = requestY
         requestX = -1f; requestY = -1f // consume the request
 
+        val viewportW = frame.viewportWidth
+        val viewportH = frame.viewportHeight
+        if (viewportW <= 0 || viewportH <= 0) return -1
         ensureResources(viewportW, viewportH)
 
         // Save state
@@ -63,15 +61,16 @@ class GpuPicker {
         glDisable(GL_BLEND)
 
         shader.use()
-        shader.setMat4("view", viewMatrix.toFloatArray())
-        shader.setMat4("projection", projMatrix.toFloatArray())
+        shader.setMat4("view", frame.viewMatrix.get(FloatArray(16)))
+        shader.setMat4("projection", frame.projectionMatrix.get(FloatArray(16)))
 
-        val visibleObjects = objects.filter { it.visible }
-        for (obj in visibleObjects) {
-            shader.setMat4("model", obj.transform.getMatrix().toFloatArray())
-            shader.setInt("pickId", obj.pickId)
-            for (entry in obj.entries) {
-                entry.buffer.draw()
+        for (item in frame.items) {
+            if (!item.isVisible) continue
+            shader.setMat4("model", item.modelMatrix.get(FloatArray(16)))
+            shader.setInt("pickId", item.pickId)
+            for (i in 0 until item.subMeshCount) {
+                val mesh = item.getSubMesh(i).baseMesh as? GPUBuffer ?: continue
+                mesh.draw()
             }
         }
 
@@ -92,14 +91,7 @@ class GpuPicker {
         return resultId
     }
 
-    /** 根据 pickId 查找场景对象（可从任意线程调用） */
-    fun findObject(id: Int, objects: List<SceneObject>): SceneObject? {
-        if (id <= 0) return null
-        return objects.find { it.pickId == id }
-    }
-
-    fun init() { /* lazy init on first use */
-    }
+    fun init() { /* lazy init on first use */ }
 
     private fun ensureResources(w: Int, h: Int) {
         if (fbo != 0 && w == fbWidth && h == fbHeight) return

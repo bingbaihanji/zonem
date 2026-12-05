@@ -1,12 +1,19 @@
 package com.bingbaihanji.fxgl3d.view.ui
 
+import com.bingbaihanji.fxgl3d.api.loader.LoaderRegistry
+import com.bingbaihanji.fxgl3d.api.loader.ModelWriterRegistry
+import com.bingbaihanji.fxgl3d.bridge.EventBusUiAdapter
+import com.bingbaihanji.fxgl3d.bridge.JavaFxUiDispatcher
 import com.bingbaihanji.fxgl3d.controller.ArcballCamera
 import com.bingbaihanji.fxgl3d.controller.LoadErrorEvent
 import com.bingbaihanji.fxgl3d.controller.SceneManager
-import com.bingbaihanji.fxgl3d.loader.LoaderRegistry
+import com.bingbaihanji.fxgl3d.controller.SettingsStore
+import com.bingbaihanji.fxgl3d.controller.ShowNormalsRequestedEvent
+import com.bingbaihanji.fxgl3d.loader.createApiLoaderRegistry
+import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.Disposable
-import com.bingbaihanji.fxgl3d.bridge.EventBusUiAdapter
 import com.bingbaihanji.fxgl3d.util.EventBus
+import com.bingbaihanji.fxgl3d.view.renderer.Renderer
 import com.bingbaihanji.fxgl3d.view.ui.menu.MainMenuBar
 import com.bingbaihanji.fxgl3d.view.ui.panels.*
 import com.bingbaihanji.fxgl3d.view.ui.toolbar.MainToolBar
@@ -23,11 +30,22 @@ import org.slf4j.LoggerFactory
 /** 主窗口，组装完整的 BorderPane 布局并管理 UI 组件。 */
 class MainWindow(
     private val stage: Stage,
-    private val loaderRegistry: LoaderRegistry = LoaderRegistry(),
+    private val loaderRegistry: LoaderRegistry = createApiLoaderRegistry(),
 ) {
     private val logger = LoggerFactory.getLogger(MainWindow::class.java)
     val camera = ArcballCamera.also { it.init() }
-    val sceneManager = SceneManager.also { it.init(loaderRegistry, camera) }
+
+    /** core 渲染设置快照仓库（UI 配置经 Config 桥接写入） */
+    private val settings = SettingsStore().also { Config.init(it) }
+
+    /** 临时装配：M5 迁出 draw-opengl 后换成 OpenGlRenderer。 */
+    private val renderer = Renderer()
+
+    private val writerRegistry = ModelWriterRegistry()
+
+    val sceneManager = SceneManager.also {
+        it.init(loaderRegistry, writerRegistry, camera, renderer, JavaFxUiDispatcher(), settings)
+    }
     private val subscriptions = mutableListOf<EventBus.Subscription>()
     private val disposables = mutableListOf<Disposable>()
 
@@ -84,6 +102,9 @@ class MainWindow(
             Alert(Alert.AlertType.ERROR, "Failed to load: ${event.path}\n${event.message}").apply {
                 dialogPane.stylesheets.add(DarkTheme.CSS)
             }.showAndWait()
+        }
+        subscriptions += EventBusUiAdapter.subscribeUI<ShowNormalsRequestedEvent> {
+            Config.showNormalsProperty.set(true)
         }
 
         Thread.setDefaultUncaughtExceptionHandler { _, e ->

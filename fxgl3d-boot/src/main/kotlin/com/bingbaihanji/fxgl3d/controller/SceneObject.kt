@@ -1,66 +1,55 @@
 package com.bingbaihanji.fxgl3d.controller
 
-import com.bingbaihanji.fxgl3d.graphics.GPUBuffer
-import com.bingbaihanji.fxgl3d.graphics.Texture
-import com.bingbaihanji.fxgl3d.graphics.TextureCache
-import com.bingbaihanji.fxgl3d.graphics.VertexLayout
+import com.bingbaihanji.fxgl3d.api.draw.MaterialData
+import com.bingbaihanji.fxgl3d.api.draw.MeshHandle
+import com.bingbaihanji.fxgl3d.api.draw.PrimitiveTopology
+import com.bingbaihanji.fxgl3d.api.draw.RenderItem
+import com.bingbaihanji.fxgl3d.api.draw.RenderMeshData
+import com.bingbaihanji.fxgl3d.api.draw.Renderer
+import com.bingbaihanji.fxgl3d.api.draw.Rgba
+import com.bingbaihanji.fxgl3d.api.draw.VertexFormat
 import com.bingbaihanji.fxgl3d.model.AnimationClip
 import com.bingbaihanji.fxgl3d.model.Model
 import com.bingbaihanji.fxgl3d.model.RenderMode
+import com.bingbaihanji.fxgl3d.model.SkinningData
 import com.bingbaihanji.fxgl3d.model.Transform
 import com.bingbaihanji.fxgl3d.util.Disposable
+import org.joml.Matrix4f
 import org.joml.Vector3f
-import org.lwjgl.BufferUtils
-import org.lwjgl.opengl.GL30.*
-import org.slf4j.LoggerFactory
-import java.util.*
+import java.nio.ByteBuffer
+import java.nio.FloatBuffer
+import java.nio.IntBuffer
+import java.util.UUID
 
-
-private val logger = LoggerFactory.getLogger(SceneObject::class.java)
-
-/** 一个网格的 GPU 渲染条目：缓冲区 + 最多 9 种纹理 + 路径 + 材质快照 */
+/** 一个子网格的渲染条目：GPU 句柄 + 材质快照（路径 + 标量），不持有 GL 对象。 */
 class MeshEntry(
-    val buffer: GPUBuffer,
-    // 已有
-    var diffuseTexture: Texture? = null,
-    var normalTexture: Texture? = null,
-    var metallicRoughnessTexture: Texture? = null,
-    var aoTexture: Texture? = null,
-    var emissiveTexture: Texture? = null,
-    // 新增贴图
-    var specularTexture: Texture? = null,
-    var opacityTexture: Texture? = null,
-    var roughnessTexture: Texture? = null,
-    var metallicTexture: Texture? = null,
-    // 路径
-    var diffuseTexPath: String? = null,
-    var normalTexPath: String? = null,
-    var metallicRoughnessTexPath: String? = null,
-    var aoTexPath: String? = null,
-    var emissiveTexPath: String? = null,
-    var specularTexPath: String? = null,
-    var opacityTexPath: String? = null,
-    var roughnessTexPath: String? = null,
-    var metallicTexPath: String? = null,
-    // 材质快照（用于 shader uniform / TextureViewer 信息面板）
-    var materialName: String? = null,
-    var opacity: Float = 1.0f,
-    var shininess: Float = 32.0f,
-    var normalBumpMultiplier: Float = 1.0f,
-    var hasSpecularSourceMaterial: Boolean = false,  // 标记是否来自经典 Phong 工作流
-    // LOD
-    var lodBuffers: List<GPUBuffer>? = null,  // LOD1, LOD2 …（null = 无 LOD）
-    var activeLOD: Int = 0,
-    // 在 model.meshes 中的原始下标（蒙皮回写时与模型顶点对齐用）
-    var meshIndex: Int = -1,
+    val baseMesh: MeshHandle?,
+    var lodMeshes: List<MeshHandle>?,
+    val meshIndex: Int,
+    val topology: PrimitiveTopology,
+    val material: MaterialData,
+    val vertexCount: Int,
+    val indexCount: Int,
 ) {
-    fun getActiveBuffer(): GPUBuffer =
-        if (activeLOD > 0 && lodBuffers != null) {
-            lodBuffers!![minOf(activeLOD - 1, lodBuffers!!.size - 1)]
-        } else buffer
+    val materialName: String?
+        get() = material.materialName
+
+    /** 9 个贴图路径，顺序：diffuse, normal, metallicRoughness, ao, emissive, specular, opacity, roughness, metallic */
+    val texturePaths: List<String?>
+        get() = listOf(
+            material.diffuseTexturePath,
+            material.normalTexturePath,
+            material.metallicRoughnessTexturePath,
+            material.aoTexturePath,
+            material.emissiveTexturePath,
+            material.specularTexturePath,
+            material.opacityTexturePath,
+            material.roughnessTexturePath,
+            material.metallicTexturePath,
+        )
 }
 
-/** 场景对象：将模型与变换封装在一起，管理 GPU 资源上传与释放 */
+/** 场景对象：将模型与变换封装在一起，管理 GPU 资源上传与释放（GL 操作全部经 [Renderer]）。 */
 class SceneObject(
     val model: Model,
     val transform: Transform = Transform(),
@@ -81,24 +70,23 @@ class SceneObject(
     var materialOverride: Boolean = false
     var sourceDir: String? = null  // model file's parent directory for resolving relative texture paths
     var sourcePath: String? = null  // absolute model file path for project reload
-    var skinningData: com.bingbaihanji.fxgl3d.model.SkinningData? = null
+    var skinningData: SkinningData? = null
     var animations: List<AnimationClip> = emptyList()
+
+    /** 每帧复用的渲染快照（core 侧持有，GL 线程读写）。 */
+    internal var renderItem: RenderItem? = null
 
     private val meshEntries = mutableListOf<MeshEntry>()
     val entries: List<MeshEntry> get() = meshEntries
-
-    var boundingBoxVao: Int = 0
-        private set
-    private var boundingBoxVbo: Int = 0
 
     @Volatile
     var needsGpuUpload: Boolean = true
         private set
 
     data class PendingMesh(
-        val vertData: java.nio.FloatBuffer,
-        val idxData: java.nio.IntBuffer,
-        val renderMode: Int,
+        val vertData: FloatBuffer,
+        val idxData: IntBuffer,
+        val topology: PrimitiveTopology,
         val vertexCount: Int,
         val indexCount: Int,
         // 路径
@@ -112,11 +100,16 @@ class SceneObject(
         val roughnessTexturePath: String?,
         val metallicTexturePath: String?,
         // 材质标量快照
-        val materialName: String?,
+        val materialName: String,
         val opacity: Float,
         val shininess: Float,
         val normalBumpMultiplier: Float,
         val hasSpecularSourceMaterial: Boolean,
+        val specularColor: Rgba,
+        val emissiveFactor: Rgba,
+        val metallic: Float,
+        val roughness: Float,
+        val ao: Float,
         // 原始网格引用（用于 LOD 生成）
         val sourceMesh: com.bingbaihanji.fxgl3d.model.Mesh? = null,
         // 在 model.meshes 中的下标（空网格会被跳过，entry 顺序不等于 mesh 顺序）
@@ -133,10 +126,10 @@ class SceneObject(
             val vertData = packVertexData(mesh.vertices)
             val idxData = packIndexData(mesh.indices)
 
-            val renderMode = when (mesh.renderMode) {
-                RenderMode.POINTS -> GL_POINTS
-                RenderMode.LINES -> GL_LINES
-                else -> GL_TRIANGLES
+            val topology = when (mesh.renderMode) {
+                RenderMode.POINTS -> PrimitiveTopology.POINTS
+                RenderMode.LINES -> PrimitiveTopology.LINES
+                else -> PrimitiveTopology.TRIANGLES
             }
 
             val mat = if (mesh.materialIndex in model.materials.indices)
@@ -150,7 +143,7 @@ class SceneObject(
 
             pendingMeshes.add(
                 PendingMesh(
-                    vertData, idxData, renderMode, mesh.vertices.size, mesh.indices.size,
+                    vertData, idxData, topology, mesh.vertices.size, mesh.indices.size,
                     texturePath = mat?.diffuseTexturePath,
                     normalTexturePath = mat?.normalTexturePath,
                     metallicRoughnessTexturePath = mat?.metallicRoughnessTexturePath,
@@ -160,11 +153,16 @@ class SceneObject(
                     opacityTexturePath = mat?.opacityTexturePath,
                     roughnessTexturePath = mat?.roughnessTexturePath,
                     metallicTexturePath = mat?.metallicTexturePath,
-                    materialName = mat?.name,
+                    materialName = mat?.name ?: "",
                     opacity = mat?.opacity ?: 1.0f,
                     shininess = mat?.shininess ?: 32.0f,
                     normalBumpMultiplier = mat?.normalBumpMultiplier ?: 1.0f,
                     hasSpecularSourceMaterial = hasSpecWorkflow,
+                    specularColor = mat?.specularColor?.let { Rgba(it.x, it.y, it.z, 1f) } ?: Rgba.WHITE,
+                    emissiveFactor = mat?.emissiveFactor?.let { Rgba(it.x, it.y, it.z, 1f) } ?: Rgba.BLACK,
+                    metallic = mat?.metallic ?: 0f,
+                    roughness = mat?.roughness ?: 0.5f,
+                    ao = mat?.ao ?: 1f,
                     sourceMesh = mesh,
                     meshIndex = meshIndex,
                 )
@@ -175,8 +173,8 @@ class SceneObject(
 
     /** 一级 LOD 的 CPU 端数据；vertData 为 null 表示与主缓冲区共享顶点（点云仅换索引） */
     class LodLevelData(
-        val vertData: java.nio.FloatBuffer?,
-        val idxData: java.nio.IntBuffer,
+        val vertData: FloatBuffer?,
+        val idxData: IntBuffer,
         val vertexCount: Int,
         val indexCount: Int,
     )
@@ -184,127 +182,85 @@ class SceneObject(
     @Volatile
     private var disposed = false
 
-    /** 标准 16-float 顶点布局（pos3+norm3+uv2+color4+tangent4） */
-    private fun vertexLayout() = VertexLayout().withStride(16)
-        .addAttribute(0, 3)  // position
-        .addAttribute(1, 3)  // normal
-        .addAttribute(2, 2)  // texCoord
-        .addAttribute(3, 4)  // color
-        .addAttribute(4, 4)  // tangent
-
     /** 在 GL 线程把后台生成的 LOD 数据挂到对应 MeshEntry 上（已有 LOD 的 entry 跳过） */
-    fun attachLodBuffers(data: Map<Int, List<LodLevelData>>) {
+    fun attachLodBuffers(renderer: Renderer, data: Map<Int, List<LodLevelData>>) {
         if (disposed) return
         for (entry in meshEntries) {
             val levels = data[entry.meshIndex] ?: continue
-            if (entry.lodBuffers != null || levels.isEmpty()) continue
-            entry.lodBuffers = levels.map { lvl ->
-                if (lvl.vertData != null) {
-                    GPUBuffer(lvl.vertexCount, lvl.indexCount, entry.buffer.renderMode).also {
-                        it.uploadVertexData(lvl.vertData, vertexLayout())
-                        it.uploadIndexData(lvl.idxData)
-                    }
-                } else {
-                    // 点云 LOD：与主缓冲区共享顶点 VBO，仅上传索引
-                    GPUBuffer(
-                        entry.buffer.vertexCount, lvl.indexCount, entry.buffer.renderMode,
-                        sharedVbo = entry.buffer.vbo
-                    ).also {
-                        it.attachSharedVertexData(vertexLayout())
-                        it.uploadIndexData(lvl.idxData)
-                    }
-                }
+            val base = entry.baseMesh ?: continue
+            if (entry.lodMeshes != null || levels.isEmpty()) continue
+            entry.lodMeshes = levels.map { lvl ->
+                renderer.createLodMesh(
+                    RenderMeshData(
+                        lvl.vertData, lvl.idxData, lvl.vertexCount, lvl.indexCount,
+                        VertexFormat.STANDARD_16F, entry.topology,
+                    ),
+                    base
+                )
             }
         }
     }
 
-    /** 释放 mesh entry 持有的 GPU 资源（纹理走引用计数缓存） */
-    private fun disposeEntry(e: MeshEntry) {
-        e.buffer.dispose()
-        e.lodBuffers?.forEach { it.dispose() }
-        TextureCache.release(e.diffuseTexture); TextureCache.release(e.normalTexture)
-        TextureCache.release(e.metallicRoughnessTexture); TextureCache.release(e.aoTexture)
-        TextureCache.release(e.emissiveTexture)
-        TextureCache.release(e.specularTexture); TextureCache.release(e.opacityTexture)
-        TextureCache.release(e.roughnessTexture); TextureCache.release(e.metallicTexture)
-    }
-
-    /** 将待处理的网格数据上传至 OpenGL GPU 缓冲区并加载纹理 */
-    fun uploadToGPU() {
+    /** 将待处理的网格数据上传至渲染后端（必须在 GL 线程调用） */
+    fun upload(renderer: Renderer) {
         if (!needsGpuUpload) return
-        meshEntries.forEach { disposeEntry(it) }
+        disposeMeshes(renderer)
         meshEntries.clear()
 
         for (pm in pendingMeshes) {
-            val buf = GPUBuffer(pm.vertexCount, pm.indexCount, pm.renderMode)
-            buf.uploadVertexData(pm.vertData, vertexLayout())
-            buf.uploadIndexData(pm.idxData)
-
-            fun loadTex(path: String?): Texture? =
-                if (!path.isNullOrBlank()) TextureCache.acquire(path, sRGB = true) else null
-
-            fun loadTexLinear(path: String?): Texture? =
-                if (!path.isNullOrBlank()) TextureCache.acquire(path, sRGB = false) else null
-
-            val diffTex = loadTex(pm.texturePath)
-            val normTex = loadTexLinear(pm.normalTexturePath)
-            val mrTex = loadTexLinear(pm.metallicRoughnessTexturePath)
-            val aoTex = loadTexLinear(pm.aoTexturePath)
-            val emisTex = loadTex(pm.emissiveTexturePath)
-            val specTex = loadTex(pm.specularTexturePath)        // 镜面颜色 → sRGB
-            val opacTex = loadTexLinear(pm.opacityTexturePath)   // 灰度 → linear
-            val rouTex = loadTexLinear(pm.roughnessTexturePath)
-            val metTex = loadTexLinear(pm.metallicTexturePath)
-            val entry = MeshEntry(
-                buffer = buf,
-                diffuseTexture = diffTex, normalTexture = normTex,
-                metallicRoughnessTexture = mrTex, aoTexture = aoTex, emissiveTexture = emisTex,
-                specularTexture = specTex, opacityTexture = opacTex,
-                roughnessTexture = rouTex, metallicTexture = metTex,
-                diffuseTexPath = if (diffTex != null) pm.texturePath else null,
-                normalTexPath = if (normTex != null) pm.normalTexturePath else null,
-                metallicRoughnessTexPath = if (mrTex != null) pm.metallicRoughnessTexturePath else null,
-                aoTexPath = if (aoTex != null) pm.aoTexturePath else null,
-                emissiveTexPath = if (emisTex != null) pm.emissiveTexturePath else null,
-                specularTexPath = if (specTex != null) pm.specularTexturePath else null,
-                opacityTexPath = if (opacTex != null) pm.opacityTexturePath else null,
-                roughnessTexPath = if (rouTex != null) pm.roughnessTexturePath else null,
-                metallicTexPath = if (metTex != null) pm.metallicTexturePath else null,
-                materialName = pm.materialName,
-                opacity = pm.opacity,
-                shininess = pm.shininess,
-                normalBumpMultiplier = pm.normalBumpMultiplier,
-                hasSpecularSourceMaterial = pm.hasSpecularSourceMaterial,
-                meshIndex = pm.meshIndex,
+            val buffer = renderer.createMesh(
+                RenderMeshData(
+                    pm.vertData, pm.idxData, pm.vertexCount, pm.indexCount,
+                    VertexFormat.STANDARD_16F, pm.topology,
+                )
             )
-            meshEntries.add(entry)
-
-            // LOD generation is intentionally not performed on the GL upload path.
-            // Generating QEM meshes here blocks the render thread on large models.
+            val material = MaterialData().apply {
+                materialName = pm.materialName
+                diffuseTexturePath = pm.texturePath
+                normalTexturePath = pm.normalTexturePath
+                metallicRoughnessTexturePath = pm.metallicRoughnessTexturePath
+                aoTexturePath = pm.aoTexturePath
+                emissiveTexturePath = pm.emissiveTexturePath
+                specularTexturePath = pm.specularTexturePath
+                opacityTexturePath = pm.opacityTexturePath
+                roughnessTexturePath = pm.roughnessTexturePath
+                metallicTexturePath = pm.metallicTexturePath
+                opacity = pm.opacity
+                shininess = pm.shininess
+                normalBumpMultiplier = pm.normalBumpMultiplier
+                hasSpecularSourceMaterial = pm.hasSpecularSourceMaterial
+                specularColor = pm.specularColor
+                emissiveFactor = pm.emissiveFactor
+                metallic = pm.metallic
+                roughness = pm.roughness
+                ao = pm.ao
+            }
+            meshEntries.add(
+                MeshEntry(
+                    buffer, null, pm.meshIndex, pm.topology, material,
+                    pm.vertexCount, pm.indexCount,
+                )
+            )
         }
 
         pendingMeshes.clear()
-        buildBoundingBoxVAO()
         needsGpuUpload = false
         gpuReady = true
     }
 
     // 蒙皮回写用的可复用 direct buffer（避免每帧分配 native 内存）
-    private var skinBuffer: java.nio.FloatBuffer? = null
+    private var skinBuffer: FloatBuffer? = null
 
-    /** Update GPU vertex buffer with skinned positions/normals */
-    fun skinAndUpdateGPU(
-        boneMatrices: Array<org.joml.Matrix4f>,
-        skinData: com.bingbaihanji.fxgl3d.model.SkinningData
-    ) {
+    /** 更新 GPU 顶点缓冲（CPU 蒙皮后调用，必须在 GL 线程执行） */
+    fun skinAndUpdate(renderer: Renderer, boneMatrices: Array<Matrix4f>, skinData: SkinningData) {
         val (skinnedPos, skinnedNrm) = skinData.skin(boneMatrices)
         var vertOffset = 0
         for (entry in meshEntries) {
-            val vCount = entry.buffer.vertexCount
+            val vCount = entry.vertexCount
             val needed = vCount * 16
             var newVertData = skinBuffer
             if (newVertData == null || newVertData.capacity() < needed) {
-                newVertData = org.lwjgl.BufferUtils.createFloatBuffer(needed)
+                newVertData = ByteBuffer.allocateDirect(needed * Float.SIZE_BYTES).asFloatBuffer()
                 skinBuffer = newVertData
             }
             newVertData.clear()
@@ -322,61 +278,42 @@ class SceneObject(
                 newVertData.put(t[0]).put(t[1]).put(t[2]).put(t[3])
             }
             newVertData.flip()
-            glBindBuffer(GL_ARRAY_BUFFER, entry.buffer.vbo)
-            glBufferSubData(GL_ARRAY_BUFFER, 0, newVertData)
-            glBindBuffer(GL_ARRAY_BUFFER, 0)
+            entry.baseMesh?.let { renderer.updateSkinnedMesh(it, newVertData) }
             vertOffset += vCount
         }
     }
 
-    private fun buildBoundingBoxVAO() {
-        val (min, max) = model.boundingBox
-        val verts = floatArrayOf(
-            min.x, min.y, min.z, max.x, min.y, min.z,
-            max.x, min.y, min.z, max.x, max.y, min.z,
-            max.x, max.y, min.z, min.x, max.y, min.z,
-            min.x, max.y, min.z, min.x, min.y, min.z,
-            min.x, min.y, max.z, max.x, min.y, max.z,
-            max.x, min.y, max.z, max.x, max.y, max.z,
-            max.x, max.y, max.z, min.x, max.y, max.z,
-            min.x, max.y, max.z, min.x, min.y, max.z,
-            min.x, min.y, min.z, min.x, min.y, max.z,
-            max.x, min.y, min.z, max.x, min.y, max.z,
-            max.x, max.y, min.z, max.x, max.y, max.z,
-            min.x, max.y, min.z, min.x, max.y, max.z,
-        )
-        if (boundingBoxVao != 0) glDeleteVertexArrays(boundingBoxVao)
-        if (boundingBoxVbo != 0) glDeleteBuffers(boundingBoxVbo)
-        boundingBoxVao = glGenVertexArrays()
-        boundingBoxVbo = glGenBuffers()
-        glBindVertexArray(boundingBoxVao)
-        glBindBuffer(GL_ARRAY_BUFFER, boundingBoxVbo)
-        glBufferData(GL_ARRAY_BUFFER, verts, GL_STATIC_DRAW)
-        glVertexAttribPointer(0, 3, GL_FLOAT, false, 3 * Float.SIZE_BYTES, 0)
-        glEnableVertexAttribArray(0)
-        glBindVertexArray(0)
+    private fun disposeMeshes(renderer: Renderer) {
+        meshEntries.forEach { e ->
+            e.baseMesh?.let(renderer::destroyMesh)
+            e.lodMeshes?.forEach(renderer::destroyMesh)
+            e.lodMeshes = null
+        }
     }
 
+    /** 释放 GPU 资源（必须在 GL 线程调用）。 */
+    fun dispose(renderer: Renderer) {
+        disposed = true
+        skinBuffer = null
+        disposeMeshes(renderer)
+        meshEntries.clear()
+        renderItem = null
+    }
+
+    /** 仅清理 CPU 侧引用；GPU 资源必须经 [dispose(Renderer)] 释放。 */
     override fun dispose() {
         disposed = true
         skinBuffer = null
-        meshEntries.forEach { disposeEntry(it) }
         meshEntries.clear()
-        if (boundingBoxVao != 0) {
-            glDeleteVertexArrays(boundingBoxVao)
-            boundingBoxVao = 0
-        }
-        if (boundingBoxVbo != 0) {
-            glDeleteBuffers(boundingBoxVbo)
-            boundingBoxVbo = 0
-        }
+        pendingMeshes.clear()
+        renderItem = null
     }
 
     companion object {
         /** 把顶点列表打包成 16-float/顶点 的 direct FloatBuffer（pos3+norm3+uv2+color4+tangent4） */
-        fun packVertexData(vertices: List<com.bingbaihanji.fxgl3d.model.Vertex>): java.nio.FloatBuffer {
+        fun packVertexData(vertices: List<com.bingbaihanji.fxgl3d.model.Vertex>): FloatBuffer {
             val vertexSize = 3 + 3 + 2 + 4 + 4
-            val vertData = BufferUtils.createFloatBuffer(vertices.size * vertexSize)
+            val vertData = ByteBuffer.allocateDirect(vertices.size * vertexSize * Float.SIZE_BYTES).asFloatBuffer()
             for (v in vertices) {
                 vertData.put(v.position.x).put(v.position.y).put(v.position.z)
                 vertData.put(v.normal.x).put(v.normal.y).put(v.normal.z)
@@ -390,8 +327,8 @@ class SceneObject(
         }
 
         /** 把索引列表打包成 direct IntBuffer */
-        fun packIndexData(indices: List<Int>): java.nio.IntBuffer {
-            val idxData = BufferUtils.createIntBuffer(indices.size)
+        fun packIndexData(indices: List<Int>): IntBuffer {
+            val idxData = ByteBuffer.allocateDirect(indices.size * Int.SIZE_BYTES).asIntBuffer()
             indices.forEach { idxData.put(it) }
             idxData.flip()
             return idxData
