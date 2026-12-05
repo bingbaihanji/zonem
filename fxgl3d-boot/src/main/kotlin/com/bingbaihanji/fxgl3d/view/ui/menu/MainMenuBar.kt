@@ -1,10 +1,10 @@
 package com.bingbaihanji.fxgl3d.view.ui.menu
 
-import com.bingbaihanji.fxgl3d.controller.AlgorithmController
-import com.bingbaihanji.fxgl3d.controller.TaskRunner
+import com.bingbaihanji.fxgl3d.core.AlgorithmController
+import com.bingbaihanji.fxgl3d.core.TaskRunner
 
-import com.bingbaihanji.fxgl3d.controller.SceneManager
-import com.bingbaihanji.fxgl3d.controller.StatusMessageEvent
+import com.bingbaihanji.fxgl3d.core.SceneManager
+import com.bingbaihanji.fxgl3d.core.StatusMessageEvent
 import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.EventBus
 import com.bingbaihanji.fxgl3d.util.FileDialog
@@ -307,15 +307,15 @@ class MainMenuBar(
 
         val measureDistItem = RadioMenuItem("距离测量").apply {
             graphic = icon("distance")
-            setOnAction { sceneManager.measureManager.activateMode(com.bingbaihanji.fxgl3d.controller.MeasureMode.DISTANCE) }
+            setOnAction { sceneManager.measureManager.activateMode(com.bingbaihanji.fxgl3d.core.MeasureMode.DISTANCE) }
         }
         val measureAngleItem = RadioMenuItem("角度测量").apply {
             graphic = icon("angle")
-            setOnAction { sceneManager.measureManager.activateMode(com.bingbaihanji.fxgl3d.controller.MeasureMode.ANGLE) }
+            setOnAction { sceneManager.measureManager.activateMode(com.bingbaihanji.fxgl3d.core.MeasureMode.ANGLE) }
         }
         val measureOffItem = RadioMenuItem("关闭测量").apply {
             isSelected = true
-            setOnAction { sceneManager.measureManager.activateMode(com.bingbaihanji.fxgl3d.controller.MeasureMode.OFF) }
+            setOnAction { sceneManager.measureManager.activateMode(com.bingbaihanji.fxgl3d.core.MeasureMode.OFF) }
         }
         val measureGroup = ToggleGroup()
         measureDistItem.toggleGroup = measureGroup

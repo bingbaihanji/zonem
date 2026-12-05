@@ -1,6 +1,6 @@
 package com.bingbaihanji.fxgl3d.view.ui.panels.texture
 
-import com.bingbaihanji.fxgl3d.controller.SceneObject
+import com.bingbaihanji.fxgl3d.core.SceneObject
 import javafx.scene.Scene
 import javafx.scene.layout.BorderPane
 import javafx.stage.Stage

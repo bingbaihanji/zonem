@@ -3,11 +3,11 @@ package com.bingbaihanji.fxgl3d.view.ui
 import com.bingbaihanji.fxgl3d.api.loader.LoaderRegistry
 import com.bingbaihanji.fxgl3d.bridge.EventBusUiAdapter
 import com.bingbaihanji.fxgl3d.bridge.JavaFxUiDispatcher
-import com.bingbaihanji.fxgl3d.controller.ArcballCamera
-import com.bingbaihanji.fxgl3d.controller.LoadErrorEvent
-import com.bingbaihanji.fxgl3d.controller.SceneManager
-import com.bingbaihanji.fxgl3d.controller.SettingsStore
-import com.bingbaihanji.fxgl3d.controller.ShowNormalsRequestedEvent
+import com.bingbaihanji.fxgl3d.core.ArcballCamera
+import com.bingbaihanji.fxgl3d.core.LoadErrorEvent
+import com.bingbaihanji.fxgl3d.core.SceneManager
+import com.bingbaihanji.fxgl3d.core.SettingsStore
+import com.bingbaihanji.fxgl3d.core.ShowNormalsRequestedEvent
 import com.bingbaihanji.fxgl3d.draw.opengl.OpenGlRenderer
 import com.bingbaihanji.fxgl3d.loader.LoaderRegistryFactory
 import com.bingbaihanji.fxgl3d.loader.WriterRegistryFactory

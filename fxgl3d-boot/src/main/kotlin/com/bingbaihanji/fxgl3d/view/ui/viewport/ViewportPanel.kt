@@ -1,9 +1,10 @@
 package com.bingbaihanji.fxgl3d.view.ui.viewport
 
-import com.bingbaihanji.fxgl3d.controller.ArcballCamera
-import com.bingbaihanji.fxgl3d.controller.SceneManager
+import com.bingbaihanji.fxgl3d.core.ArcballCamera
+import com.bingbaihanji.fxgl3d.core.SceneManager
 import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.bridge.EventBusUiAdapter
+import com.bingbaihanji.fxgl3d.bridge.ScreenshotSaver
 import com.bingbaihanji.fxgl3d.util.EventBus
 import com.bingbaihanji.fxgl3d.view.ui.ScreenshotRequestEvent
 import com.bingbaihanji.fxgl3d.view.ui.panels.StatusBar
@@ -81,7 +82,7 @@ class ViewportPanel(
 
             // Publish GPU stats event for profiler
             com.bingbaihanji.fxgl3d.util.EventBus.publish(
-                com.bingbaihanji.fxgl3d.transformed.dto.GpuStatsEvent(
+                com.bingbaihanji.fxgl3d.core.transformed.dto.GpuStatsEvent(
                     timestamp = now,
                     fps = statsOverlay.currentFps,
                     frameTimeMs = renderStats.frameTimeMs,
@@ -113,10 +114,10 @@ class ViewportPanel(
                 )
             }
 
-            // Execute pending screenshot (must run on GL thread)
+            // Execute pending screenshot (capture must run on GL thread; PNG encoding stays on UI side)
             val ss = inputHandler.getPendingScreenshot()
             if (ss != null) {
-                sceneManager.captureScreenshot(ss)
+                sceneManager.captureScreenshot()?.let { image -> ScreenshotSaver.save(image, ss) }
                 inputHandler.clearPendingScreenshot()
             }
         }
@@ -128,7 +129,7 @@ class ViewportPanel(
         inputHandler.attachTo(canvas, this)
 
         // Return keyboard focus to canvas after loading a model
-        subscriptions += EventBusUiAdapter.subscribeUI<com.bingbaihanji.fxgl3d.controller.ModelLoadedEvent> {
+        subscriptions += EventBusUiAdapter.subscribeUI<com.bingbaihanji.fxgl3d.core.ModelLoadedEvent> {
             canvas.requestFocus()
         }
 

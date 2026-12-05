@@ -1,11 +1,11 @@
 package com.bingbaihanji.fxgl3d.view.ui.panels
 
-import com.bingbaihanji.fxgl3d.controller.ProcessingFinishedEvent
-import com.bingbaihanji.fxgl3d.controller.ProcessingProgressEvent
-import com.bingbaihanji.fxgl3d.controller.ProcessingStartedEvent
-import com.bingbaihanji.fxgl3d.controller.SceneManager
-import com.bingbaihanji.fxgl3d.controller.StatusMessageEvent
-import com.bingbaihanji.fxgl3d.controller.TaskRunner
+import com.bingbaihanji.fxgl3d.core.ProcessingFinishedEvent
+import com.bingbaihanji.fxgl3d.core.ProcessingProgressEvent
+import com.bingbaihanji.fxgl3d.core.ProcessingStartedEvent
+import com.bingbaihanji.fxgl3d.core.SceneManager
+import com.bingbaihanji.fxgl3d.core.StatusMessageEvent
+import com.bingbaihanji.fxgl3d.core.TaskRunner
 import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.bridge.EventBusUiAdapter
 import com.bingbaihanji.fxgl3d.util.EventBus

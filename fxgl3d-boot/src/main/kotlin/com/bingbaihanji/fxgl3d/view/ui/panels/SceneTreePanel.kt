@@ -1,6 +1,6 @@
 package com.bingbaihanji.fxgl3d.view.ui.panels
 
-import com.bingbaihanji.fxgl3d.controller.*
+import com.bingbaihanji.fxgl3d.core.*
 import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.bridge.EventBusUiAdapter
 import com.bingbaihanji.fxgl3d.util.EventBus

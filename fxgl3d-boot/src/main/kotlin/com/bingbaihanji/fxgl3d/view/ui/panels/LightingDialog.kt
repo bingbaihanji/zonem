@@ -3,7 +3,7 @@ package com.bingbaihanji.fxgl3d.view.ui.panels
 import com.bingbaihanji.fxgl3d.api.draw.DirectionalLightData
 import com.bingbaihanji.fxgl3d.api.draw.PointLightData
 import com.bingbaihanji.fxgl3d.api.draw.Rgba
-import com.bingbaihanji.fxgl3d.controller.SceneManager
+import com.bingbaihanji.fxgl3d.core.SceneManager
 import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.view.ui.DarkTheme
 import javafx.geometry.Insets

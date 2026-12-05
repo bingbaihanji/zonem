@@ -1,6 +1,6 @@
 package com.bingbaihanji.fxgl3d.view.ui.viewport
 
-import com.bingbaihanji.fxgl3d.controller.SceneManager
+import com.bingbaihanji.fxgl3d.core.SceneManager
 import com.bingbaihanji.fxgl3d.util.Config
 import javafx.scene.Node
 import javafx.scene.control.CheckMenuItem

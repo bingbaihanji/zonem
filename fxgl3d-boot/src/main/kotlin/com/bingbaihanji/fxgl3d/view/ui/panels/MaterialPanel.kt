@@ -1,8 +1,8 @@
 package com.bingbaihanji.fxgl3d.view.ui.panels
 
-import com.bingbaihanji.fxgl3d.controller.SceneManager
-import com.bingbaihanji.fxgl3d.controller.SceneObject
-import com.bingbaihanji.fxgl3d.controller.SelectionChangedEvent
+import com.bingbaihanji.fxgl3d.core.SceneManager
+import com.bingbaihanji.fxgl3d.core.SceneObject
+import com.bingbaihanji.fxgl3d.core.SelectionChangedEvent
 import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.bridge.EventBusUiAdapter
 import com.bingbaihanji.fxgl3d.util.EventBus

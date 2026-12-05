@@ -1,7 +1,7 @@
 package com.bingbaihanji.fxgl3d.util
 
 import com.bingbaihanji.fxgl3d.bridge.RenderSettingsMapper
-import com.bingbaihanji.fxgl3d.controller.SettingsStore
+import com.bingbaihanji.fxgl3d.core.SettingsStore
 import javafx.beans.property.SimpleBooleanProperty
 import javafx.beans.property.SimpleDoubleProperty
 import javafx.scene.paint.Color

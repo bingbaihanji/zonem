@@ -1,6 +1,6 @@
 package com.bingbaihanji.fxgl3d.view.ui.profiler
 
-import com.bingbaihanji.fxgl3d.transformed.dto.GpuStatsEvent
+import com.bingbaihanji.fxgl3d.core.transformed.dto.GpuStatsEvent
 import com.bingbaihanji.fxgl3d.util.EventBus
 import javafx.animation.AnimationTimer
 import javafx.geometry.Insets

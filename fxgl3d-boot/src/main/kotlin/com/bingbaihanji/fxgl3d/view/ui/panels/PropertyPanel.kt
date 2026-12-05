@@ -1,7 +1,7 @@
 package com.bingbaihanji.fxgl3d.view.ui.panels
 
-import com.bingbaihanji.fxgl3d.controller.ModelLoadedEvent
-import com.bingbaihanji.fxgl3d.controller.SelectionChangedEvent
+import com.bingbaihanji.fxgl3d.core.ModelLoadedEvent
+import com.bingbaihanji.fxgl3d.core.SelectionChangedEvent
 import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.bridge.EventBusUiAdapter
 import com.bingbaihanji.fxgl3d.util.EventBus

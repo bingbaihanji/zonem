@@ -1,8 +1,8 @@
 package com.bingbaihanji.fxgl3d.view.ui.viewport
 
-import com.bingbaihanji.fxgl3d.controller.ArcballCamera
-import com.bingbaihanji.fxgl3d.controller.CommandHistory
-import com.bingbaihanji.fxgl3d.controller.SceneManager
+import com.bingbaihanji.fxgl3d.core.ArcballCamera
+import com.bingbaihanji.fxgl3d.core.CommandHistory
+import com.bingbaihanji.fxgl3d.core.SceneManager
 import com.bingbaihanji.fxgl3d.util.Config
 import com.huskerdev.openglfx.canvas.GLCanvas
 import javafx.scene.input.KeyCode
@@ -36,7 +36,7 @@ class InputHandler(
 
     private fun handleMove(e: javafx.scene.input.MouseEvent, canvas: GLCanvas) {
         val mm = sceneManager.measureManager
-        if (mm.mode != com.bingbaihanji.fxgl3d.controller.MeasureMode.OFF) {
+        if (mm.mode != com.bingbaihanji.fxgl3d.core.MeasureMode.OFF) {
             val vw = camera.getViewportW();
             val vh = camera.getViewportH()
             mm.handleMove((e.x * vw / canvas.width).toFloat(), (e.y * vh / canvas.height).toFloat(), vw, vh)
@@ -115,7 +115,7 @@ class InputHandler(
             KeyCode.DELETE -> sceneManager.measureManager.removeLast()
             KeyCode.ESCAPE -> {
                 sceneManager.selectObject(null)
-                sceneManager.measureManager.activateMode(com.bingbaihanji.fxgl3d.controller.MeasureMode.OFF)
+                sceneManager.measureManager.activateMode(com.bingbaihanji.fxgl3d.core.MeasureMode.OFF)
             }
 
             KeyCode.Z -> {
