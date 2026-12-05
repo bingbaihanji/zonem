@@ -16,6 +16,7 @@
         <module>fxgl3d-draw-opengl</module>
         <module>fxgl3d-analysis</module>
         <module>fxgl3d-core</module>
+        <module>fxgl3d-gui</module>
         <module>fxgl3d-boot</module>
     </modules>
 

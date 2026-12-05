@@ -1,7 +1,14 @@
 package com.bingbaihanji.fxgl3d
 
+import com.bingbaihanji.fxgl3d.core.ArcballCamera
+import com.bingbaihanji.fxgl3d.core.SceneManager
+import com.bingbaihanji.fxgl3d.core.SettingsStore
+import com.bingbaihanji.fxgl3d.draw.opengl.OpenGlRenderer
+import com.bingbaihanji.fxgl3d.gui.MainWindow
+import com.bingbaihanji.fxgl3d.gui.platform.JavaFxUiDispatcher
+import com.bingbaihanji.fxgl3d.gui.settings.Config
 import com.bingbaihanji.fxgl3d.loader.LoaderRegistryFactory
-import com.bingbaihanji.fxgl3d.view.ui.MainWindow
+import com.bingbaihanji.fxgl3d.loader.WriterRegistryFactory
 import com.bingbaihanji.windows.jfx.FxWindowFactory
 import javafx.application.Application
 import javafx.scene.Scene
@@ -19,8 +26,17 @@ class App : Application() {
         stage.minHeight = 500.0
         stage.icons.add(javafx.scene.image.Image(javaClass.getResourceAsStream("/icon/logo.png")))
 
-        val registry = LoaderRegistryFactory.create()
-        val mainWindow = MainWindow(stage, registry)
+        // 组合根：加载器/写出器/相机/渲染器/设置/UI 调度器在此装配，UI 不再自行初始化 core
+        val loaderRegistry = LoaderRegistryFactory.create()
+        val writerRegistry = WriterRegistryFactory.create()
+        val camera = ArcballCamera.also { it.init() }
+        val renderer = OpenGlRenderer()
+        val settings = SettingsStore()
+        val dispatcher = JavaFxUiDispatcher()
+        Config.init(settings)
+        SceneManager.init(loaderRegistry, writerRegistry, camera, renderer, dispatcher, settings)
+
+        val mainWindow = MainWindow(stage)
         val root = mainWindow.build()
         val scene = Scene(root)
         scene.stylesheets.add(javaClass.getResource("/styles/dark-theme.css")?.toExternalForm())
