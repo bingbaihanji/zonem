@@ -136,10 +136,11 @@ class GeometryPass(
             for (index in 0 until item.subMeshCount) {
                 val sub = item.getSubMesh(index)
                 val mesh = sub.getActiveMesh() as? GPUBuffer ?: continue
+                val textureOwner = sub.baseMesh ?: mesh
                 val material = sub.material
 
                 // Diffuse (unit 0)
-                val texture = MaterialTextures.acquire(material.diffuseTexturePath, sRGB = true)
+                val texture = MaterialTextures.acquire(textureOwner, material.diffuseTexturePath, sRGB = true)
                 if (pipeline.showTexture && texture != null) {
                     shader.setInt("useTexture", 1)
                     texture.bind(0)
@@ -149,21 +150,21 @@ class GeometryPass(
                 }
 
                 // Normal map (unit 6)
-                val nTex = MaterialTextures.acquire(material.normalTexturePath, sRGB = false)
+                val nTex = MaterialTextures.acquire(textureOwner, material.normalTexturePath, sRGB = false)
                 shader.setInt("hasNormalMap", if (nTex != null) 1 else 0)
                 if (nTex != null) {
                     glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, nTex.id)
                 }
 
                 // Specular (unit 10)
-                val specTex = MaterialTextures.acquire(material.specularTexturePath, sRGB = true)
+                val specTex = MaterialTextures.acquire(textureOwner, material.specularTexturePath, sRGB = true)
                 shader.setInt("hasSpecularMap", if (specTex != null) 1 else 0)
                 if (specTex != null) {
                     glActiveTexture(GL_TEXTURE10); glBindTexture(GL_TEXTURE_2D, specTex.id)
                 }
 
                 // Opacity (unit 11)
-                val opTex = MaterialTextures.acquire(material.opacityTexturePath, sRGB = false)
+                val opTex = MaterialTextures.acquire(textureOwner, material.opacityTexturePath, sRGB = false)
                 shader.setInt("hasOpacityMap", if (opTex != null) 1 else 0)
                 if (opTex != null) {
                     glActiveTexture(GL_TEXTURE11); glBindTexture(GL_TEXTURE_2D, opTex.id)

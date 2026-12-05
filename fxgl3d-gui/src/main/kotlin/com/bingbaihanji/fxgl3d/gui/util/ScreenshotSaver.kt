@@ -8,7 +8,7 @@ import java.io.File
 import javax.imageio.ImageIO
 
 /**
- * 截图编码保存器（boot 侧桥接，M8 迁入 gui）。
+ * 截图编码保存器（gui 侧组件）。
  * core 只返回 [ImageData] 原始像素，PNG 编码依赖 java.awt/javax.imageio，留在界面侧。
  */
 object ScreenshotSaver {

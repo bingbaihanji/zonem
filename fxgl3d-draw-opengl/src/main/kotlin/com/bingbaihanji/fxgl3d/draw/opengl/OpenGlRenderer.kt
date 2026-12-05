@@ -328,6 +328,7 @@ class OpenGlRenderer : ApiRenderer {
     }
 
     override fun destroyMesh(handle: MeshHandle) {
+        MaterialTextures.releaseHandle(handle)
         (handle as? GPUBuffer)?.dispose()
     }
 

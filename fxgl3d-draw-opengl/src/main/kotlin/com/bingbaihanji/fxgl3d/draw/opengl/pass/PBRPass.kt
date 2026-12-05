@@ -197,10 +197,11 @@ class PBRPass(
             for (index in 0 until item.subMeshCount) {
                 val sub = item.getSubMesh(index)
                 val mesh = sub.getActiveMesh() as? GPUBuffer ?: continue
+                val textureOwner = sub.baseMesh ?: mesh
                 val material = sub.material
 
                 // Diffuse (unit 0)
-                val diffTex = MaterialTextures.acquire(material.diffuseTexturePath, sRGB = true)
+                val diffTex = MaterialTextures.acquire(textureOwner, material.diffuseTexturePath, sRGB = true)
                 if (pipeline.showTexture && diffTex != null) {
                     shader.setInt("useTexture", 1)
                     diffTex.bind(0)
@@ -212,28 +213,28 @@ class PBRPass(
                 }
 
                 // Normal map (unit 6) — sampler already set, only override if present
-                val nTex = MaterialTextures.acquire(material.normalTexturePath, sRGB = false)
+                val nTex = MaterialTextures.acquire(textureOwner, material.normalTexturePath, sRGB = false)
                 shader.setInt("hasNormalMap", if (nTex != null) 1 else 0)
                 if (nTex != null) {
                     glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, nTex.id)
                 }
 
                 // MetallicRoughness (unit 7)
-                val mrTex = MaterialTextures.acquire(material.metallicRoughnessTexturePath, sRGB = false)
+                val mrTex = MaterialTextures.acquire(textureOwner, material.metallicRoughnessTexturePath, sRGB = false)
                 shader.setInt("hasMetallicRoughnessMap", if (mrTex != null) 1 else 0)
                 if (mrTex != null) {
                     glActiveTexture(GL_TEXTURE7); glBindTexture(GL_TEXTURE_2D, mrTex.id)
                 }
 
                 // AO (unit 8)
-                val aoTex = MaterialTextures.acquire(material.aoTexturePath, sRGB = false)
+                val aoTex = MaterialTextures.acquire(textureOwner, material.aoTexturePath, sRGB = false)
                 shader.setInt("hasAoMap", if (aoTex != null) 1 else 0)
                 if (aoTex != null) {
                     glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, aoTex.id)
                 }
 
                 // Emissive (unit 9)
-                val emTex = MaterialTextures.acquire(material.emissiveTexturePath, sRGB = true)
+                val emTex = MaterialTextures.acquire(textureOwner, material.emissiveTexturePath, sRGB = true)
                 shader.setInt("hasEmissiveMap", if (emTex != null) 1 else 0)
                 if (emTex != null) {
                     glActiveTexture(GL_TEXTURE9); glBindTexture(GL_TEXTURE_2D, emTex.id)
@@ -244,28 +245,28 @@ class PBRPass(
                 shader.setVec3("emissiveFactor", ef.r, ef.g, ef.b)
 
                 // Specular (unit 10)
-                val specTex = MaterialTextures.acquire(material.specularTexturePath, sRGB = true)
+                val specTex = MaterialTextures.acquire(textureOwner, material.specularTexturePath, sRGB = true)
                 shader.setInt("hasSpecularMap", if (specTex != null) 1 else 0)
                 if (specTex != null) {
                     glActiveTexture(GL_TEXTURE10); glBindTexture(GL_TEXTURE_2D, specTex.id)
                 }
 
                 // Opacity (unit 11)
-                val opTex = MaterialTextures.acquire(material.opacityTexturePath, sRGB = false)
+                val opTex = MaterialTextures.acquire(textureOwner, material.opacityTexturePath, sRGB = false)
                 shader.setInt("hasOpacityMap", if (opTex != null) 1 else 0)
                 if (opTex != null) {
                     glActiveTexture(GL_TEXTURE11); glBindTexture(GL_TEXTURE_2D, opTex.id)
                 }
 
                 // Roughness (unit 12)
-                val roughTex = MaterialTextures.acquire(material.roughnessTexturePath, sRGB = false)
+                val roughTex = MaterialTextures.acquire(textureOwner, material.roughnessTexturePath, sRGB = false)
                 shader.setInt("hasRoughnessMap", if (roughTex != null) 1 else 0)
                 if (roughTex != null) {
                     glActiveTexture(GL_TEXTURE12); glBindTexture(GL_TEXTURE_2D, roughTex.id)
                 }
 
                 // Metallic (unit 13)
-                val metTex = MaterialTextures.acquire(material.metallicTexturePath, sRGB = false)
+                val metTex = MaterialTextures.acquire(textureOwner, material.metallicTexturePath, sRGB = false)
                 shader.setInt("hasMetallicMap", if (metTex != null) 1 else 0)
                 if (metTex != null) {
                     glActiveTexture(GL_TEXTURE13); glBindTexture(GL_TEXTURE_2D, metTex.id)
