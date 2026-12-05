@@ -157,5 +157,6 @@ GLSL 文件在 `fxgl3d-draw-opengl/src/main/resources/shaders/`。命名规则�
 - 讨论用中文、代码标识符用英文、注释用中文、commit message 用中文简短说明（不加 `feat:`/`fix:` 等前缀）。
 - 分层依赖严格单向（见「架构」）：`core` 不得引入 JavaFX/LWJGL/`Config`/AWT；`draw-opengl` 不得依赖 core/gui/analysis；`analysis` 不得依赖 core/gui/algorithm；`gui` 不得依赖 draw 实现/analysis。
 - 新增跨模块依赖前先跑 `bash scripts/check-architecture.sh`。
+- 直接 NIO 缓冲上传 GPU 时必须 `.order(ByteOrder.nativeOrder())`；`ByteBuffer.allocateDirect` 默认 BIG_ENDIAN（曾导致模型顶点/索引错位、模型不显示）。
 - 着色器编译错误抛 `ShaderCompileException`，调用方捕获并回退。
 - 设计文档与计划存于 `docs/superpowers/specs/` 与 `docs/superpowers/plans/`（按日期命名），bug 报告存于 `docs/bugs/`。
