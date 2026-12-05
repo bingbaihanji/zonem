@@ -8,6 +8,7 @@
     <artifactId>fxgl3d-parent</artifactId>
     <version>1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
+    <description>FXGL3D 3D 模型查看器与点云处理桌面应用的多模块父工程</description>
 
     <modules>
         <module>fxgl3d-foundation</module>

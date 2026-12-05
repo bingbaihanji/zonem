@@ -11,6 +11,7 @@
     </parent>
 
     <artifactId>fxgl3d-analysis</artifactId>
+    <description>模型解析与导出适配器（OBJ/STL/PLY/PCD/glTF）</description>
 
     <dependencies>
         <dependency>

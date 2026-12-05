@@ -11,6 +11,7 @@
     </parent>
 
     <artifactId>fxgl3d-api</artifactId>
+    <description>纯 Java 跨层契约：渲染器、加载器 SPI 与平台端口</description>
 
     <dependencies>
         <dependency>

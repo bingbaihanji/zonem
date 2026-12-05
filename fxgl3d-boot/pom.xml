@@ -12,6 +12,7 @@
 
     <groupId>com.bingbaihanji</groupId>
     <artifactId>fxgl3d-boot</artifactId>
+    <description>应用入口、组合根与打包</description>
     <version>1.0-SNAPSHOT</version>
 
 

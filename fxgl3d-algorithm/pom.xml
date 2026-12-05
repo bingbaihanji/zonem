@@ -11,6 +11,7 @@
     </parent>
 
     <artifactId>fxgl3d-algorithm</artifactId>
+    <description>几何处理、点云配准、特征提取等纯算法</description>
 
     <dependencies>
         <dependency>

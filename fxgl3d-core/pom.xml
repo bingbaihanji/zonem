@@ -11,6 +11,7 @@
     </parent>
 
     <artifactId>fxgl3d-core</artifactId>
+    <description>场景、相机、交互、动画、设置与渲染帧编排</description>
 
     <dependencies>
         <dependency>

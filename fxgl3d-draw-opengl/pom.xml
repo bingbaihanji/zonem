@@ -11,6 +11,7 @@
     </parent>
 
     <artifactId>fxgl3d-draw-opengl</artifactId>
+    <description>OpenGL 渲染后端：渲染通道、后处理、GPU 资源与着色器</description>
 
     <dependencies>
         <dependency>
