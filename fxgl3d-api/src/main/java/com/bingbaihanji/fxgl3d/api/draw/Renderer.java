@@ -6,7 +6,8 @@ public interface Renderer {
 
     void resize(int width, int height);
 
-    // TODO: RenderFrame 由 Task 5 创建后补充 void render(RenderFrame frame);
+    /** 按帧快照执行渲染；GL 线程调用。 */
+    void render(RenderFrame frame);
 
     void dispose();
 
