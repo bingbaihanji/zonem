@@ -4,6 +4,7 @@ import com.bingbaihanji.fxgl3d.controller.SceneManager
 import com.bingbaihanji.fxgl3d.controller.SceneObject
 import com.bingbaihanji.fxgl3d.controller.SelectionChangedEvent
 import com.bingbaihanji.fxgl3d.util.Disposable
+import com.bingbaihanji.fxgl3d.bridge.EventBusUiAdapter
 import com.bingbaihanji.fxgl3d.util.EventBus
 import com.bingbaihanji.fxgl3d.view.ui.panels.texture.TextureViewer
 import javafx.geometry.Pos
@@ -87,7 +88,7 @@ class MaterialPanel(private val sceneManager: SceneManager) : VBox(6.0), Disposa
         children.addAll(title, grid, viewTextureBtn)
         isVisible = false; isManaged = false
 
-        subscriptions += EventBus.subscribeUI<SelectionChangedEvent> { event ->
+        subscriptions += EventBusUiAdapter.subscribeUI<SelectionChangedEvent> { event ->
             currentObj = event.sceneObject
             val hasMat = currentObj?.model?.materials?.firstOrNull() != null
             isVisible = hasMat; isManaged = hasMat

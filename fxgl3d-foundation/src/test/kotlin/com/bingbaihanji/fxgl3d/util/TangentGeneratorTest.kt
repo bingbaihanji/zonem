@@ -1,6 +1,4 @@
-package com.bingbaihanji.fxgl3d.method.common
-
-import com.bingbaihanji.fxgl3d.method.common.TangentGenerator
+package com.bingbaihanji.fxgl3d.util
 import com.bingbaihanji.fxgl3d.model.Mesh
 import com.bingbaihanji.fxgl3d.model.RenderMode
 import com.bingbaihanji.fxgl3d.model.Vertex

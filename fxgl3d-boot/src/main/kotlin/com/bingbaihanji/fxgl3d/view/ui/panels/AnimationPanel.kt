@@ -4,6 +4,7 @@ import com.bingbaihanji.fxgl3d.controller.SceneManager
 import com.bingbaihanji.fxgl3d.controller.SelectionChangedEvent
 import com.bingbaihanji.fxgl3d.model.AnimationClip
 import com.bingbaihanji.fxgl3d.util.Disposable
+import com.bingbaihanji.fxgl3d.bridge.EventBusUiAdapter
 import com.bingbaihanji.fxgl3d.util.EventBus
 import javafx.animation.AnimationTimer
 import javafx.geometry.Pos
@@ -77,7 +78,7 @@ class AnimationPanel(private val sceneManager: SceneManager) : VBox(4.0), Dispos
         children.addAll(title, clipCombo, timeLabel, progress, controls, speedBox, loopCheck)
         isVisible = false; isManaged = false
 
-        subscriptions += EventBus.subscribeUI<SelectionChangedEvent> { event ->
+        subscriptions += EventBusUiAdapter.subscribeUI<SelectionChangedEvent> { event ->
             val obj = event.sceneObject
             val clips = obj?.animations ?: emptyList()
             val hasAnim = clips.isNotEmpty()

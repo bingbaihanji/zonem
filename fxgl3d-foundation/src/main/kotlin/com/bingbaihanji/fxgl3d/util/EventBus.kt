@@ -2,7 +2,6 @@ package com.bingbaihanji.fxgl3d.util
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.reflect.KClass
 
 /** 类型安全的事件总线，基于发布/订阅模式 */
@@ -20,22 +19,6 @@ object EventBus {
         val wrapped = handler as (Any) -> Unit
         subscribers.getOrPut(T::class) { CopyOnWriteArrayList() }.add(wrapped)
         return Subscription { subscribers[T::class]?.remove(wrapped) }
-    }
-
-    /** 订阅指定类型的事件（回调保证在 JavaFX Application Thread 执行）。 */
-    @Suppress("UNCHECKED_CAST")
-    inline fun <reified T : Any> subscribeUI(noinline handler: (T) -> Unit): Subscription {
-        val active = AtomicBoolean(true)
-        val uiHandler: (Any) -> Unit = { event ->
-            javafx.application.Platform.runLater {
-                if (active.get()) handler(event as T)
-            }
-        }
-        subscribers.getOrPut(T::class) { CopyOnWriteArrayList() }.add(uiHandler)
-        return Subscription {
-            active.set(false)
-            subscribers[T::class]?.remove(uiHandler)
-        }
     }
 
     /** 取消订阅指定类型的事件 */

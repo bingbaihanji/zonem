@@ -3,6 +3,7 @@ package com.bingbaihanji.fxgl3d.view.ui.panels
 import com.bingbaihanji.fxgl3d.controller.ModelLoadedEvent
 import com.bingbaihanji.fxgl3d.controller.SelectionChangedEvent
 import com.bingbaihanji.fxgl3d.util.Disposable
+import com.bingbaihanji.fxgl3d.bridge.EventBusUiAdapter
 import com.bingbaihanji.fxgl3d.util.EventBus
 import javafx.scene.control.Label
 import javafx.scene.layout.VBox
@@ -37,7 +38,7 @@ class PropertyPanel : VBox(8.0), Disposable {
         style = "-fx-padding: 8; -fx-background-color: #1e1e2e;"
         children.addAll(labels)
 
-        subscriptions += EventBus.subscribeUI<SelectionChangedEvent> { event ->
+        subscriptions += EventBusUiAdapter.subscribeUI<SelectionChangedEvent> { event ->
             val obj = event.sceneObject
             if (obj != null) {
                 val m = obj.model
@@ -57,7 +58,7 @@ class PropertyPanel : VBox(8.0), Disposable {
             }
         }
 
-        subscriptions += EventBus.subscribeUI<ModelLoadedEvent> { event ->
+        subscriptions += EventBusUiAdapter.subscribeUI<ModelLoadedEvent> { event ->
             val m = event.sceneObject.model
             nameLabel.text = "名称: ${m.name}"
             vertsLabel.text = "顶点: ${m.totalVertices}"

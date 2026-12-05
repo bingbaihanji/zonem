@@ -2,6 +2,7 @@ package com.bingbaihanji.fxgl3d.view.ui.panels
 
 import com.bingbaihanji.fxgl3d.controller.*
 import com.bingbaihanji.fxgl3d.util.Disposable
+import com.bingbaihanji.fxgl3d.bridge.EventBusUiAdapter
 import com.bingbaihanji.fxgl3d.util.EventBus
 import javafx.geometry.Pos
 import javafx.scene.control.*
@@ -72,7 +73,7 @@ class TransformPanel(private val sceneManager: SceneManager) : VBox(6.0), Dispos
         isVisible = false
         isManaged = false
 
-        subscriptions += EventBus.subscribeUI<SelectionChangedEvent> { event ->
+        subscriptions += EventBusUiAdapter.subscribeUI<SelectionChangedEvent> { event ->
             currentObj = event.sceneObject
             val visible = currentObj != null
             isVisible = visible

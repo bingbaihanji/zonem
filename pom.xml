@@ -10,6 +10,7 @@
     <packaging>pom</packaging>
 
     <modules>
+        <module>fxgl3d-foundation</module>
         <module>fxgl3d-boot</module>
     </modules>
 

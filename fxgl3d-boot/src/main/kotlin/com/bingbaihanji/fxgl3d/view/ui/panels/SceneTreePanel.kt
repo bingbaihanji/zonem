@@ -2,6 +2,7 @@ package com.bingbaihanji.fxgl3d.view.ui.panels
 
 import com.bingbaihanji.fxgl3d.controller.*
 import com.bingbaihanji.fxgl3d.util.Disposable
+import com.bingbaihanji.fxgl3d.bridge.EventBusUiAdapter
 import com.bingbaihanji.fxgl3d.util.EventBus
 import javafx.scene.control.CheckBoxTreeItem
 import javafx.scene.control.TreeView
@@ -66,7 +67,7 @@ class SceneTreePanel(private val sceneManager: SceneManager) : VBox(), Disposabl
             if (obj != null) sceneManager.selectObject(obj)
         }
 
-        subscriptions += EventBus.subscribeUI<ModelLoadedEvent> { event ->
+        subscriptions += EventBusUiAdapter.subscribeUI<ModelLoadedEvent> { event ->
             val item = CheckBoxTreeItem<String>(displayName(event.sceneObject.name, event.sceneObject.gpuReady))
             itemObjects[item] = event.sceneObject
             item.isIndependent = true
@@ -88,15 +89,15 @@ class SceneTreePanel(private val sceneManager: SceneManager) : VBox(), Disposabl
             }
         }
 
-        subscriptions += EventBus.subscribeUI<ModelRemovedEvent> { event ->
+        subscriptions += EventBusUiAdapter.subscribeUI<ModelRemovedEvent> { event ->
             removeTreeItem(event.sceneObject)
         }
 
-        subscriptions += EventBus.subscribeUI<ModelGpuReadyEvent> { event ->
+        subscriptions += EventBusUiAdapter.subscribeUI<ModelGpuReadyEvent> { event ->
             findTreeItem(event.sceneObject)?.value = displayName(event.sceneObject.name, true)
         }
 
-        subscriptions += EventBus.subscribeUI<SelectionChangedEvent> { event ->
+        subscriptions += EventBusUiAdapter.subscribeUI<SelectionChangedEvent> { event ->
             updatingSelection = true
             try {
                 val obj = event.sceneObject

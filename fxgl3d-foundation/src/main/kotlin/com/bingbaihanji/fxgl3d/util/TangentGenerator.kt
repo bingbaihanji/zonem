@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.method.common
+package com.bingbaihanji.fxgl3d.util
 
 import com.bingbaihanji.fxgl3d.model.Mesh
 import com.bingbaihanji.fxgl3d.model.RenderMode

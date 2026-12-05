@@ -7,6 +7,7 @@ import com.bingbaihanji.fxgl3d.controller.SceneManager
 import com.bingbaihanji.fxgl3d.controller.StatusMessageEvent
 import com.bingbaihanji.fxgl3d.controller.TaskRunner
 import com.bingbaihanji.fxgl3d.util.Disposable
+import com.bingbaihanji.fxgl3d.bridge.EventBusUiAdapter
 import com.bingbaihanji.fxgl3d.util.EventBus
 import javafx.scene.control.Button
 import javafx.scene.control.Label
@@ -53,10 +54,10 @@ class StatusBar(private val sceneManager: SceneManager) : HBox(16.0), Disposable
         children.addAll(fpsLabel, objectsLabel, trisLabel, progressBar, msgLabel, cancelButton, bgIndicator, bgCancelButton)
         HBox.setHgrow(msgLabel, Priority.ALWAYS)
 
-        subscriptions.add(EventBus.subscribeUI<StatusMessageEvent> { event ->
+        subscriptions.add(EventBusUiAdapter.subscribeUI<StatusMessageEvent> { event ->
             msgLabel.text = event.text
         })
-        subscriptions.add(EventBus.subscribeUI<ProcessingStartedEvent> { event ->
+        subscriptions.add(EventBusUiAdapter.subscribeUI<ProcessingStartedEvent> { event ->
             if (event.background) {
                 bgLabelText = event.label
                 bgIndicator.text = event.label
@@ -68,7 +69,7 @@ class StatusBar(private val sceneManager: SceneManager) : HBox(16.0), Disposable
                 cancelButton.isVisible = true; cancelButton.isManaged = true
             }
         })
-        subscriptions.add(EventBus.subscribeUI<ProcessingProgressEvent> { event ->
+        subscriptions.add(EventBusUiAdapter.subscribeUI<ProcessingProgressEvent> { event ->
             if (event.background) {
                 if (bgIndicator.isVisible) {
                     bgIndicator.text = "%s %d%%".format(bgLabelText, (event.fraction * 100).toInt())
@@ -78,7 +79,7 @@ class StatusBar(private val sceneManager: SceneManager) : HBox(16.0), Disposable
                 if (event.message.isNotBlank()) msgLabel.text = event.message
             }
         })
-        subscriptions.add(EventBus.subscribeUI<ProcessingFinishedEvent> { event ->
+        subscriptions.add(EventBusUiAdapter.subscribeUI<ProcessingFinishedEvent> { event ->
             if (event.background) {
                 bgIndicator.isVisible = false; bgIndicator.isManaged = false
                 bgCancelButton.isVisible = false; bgCancelButton.isManaged = false

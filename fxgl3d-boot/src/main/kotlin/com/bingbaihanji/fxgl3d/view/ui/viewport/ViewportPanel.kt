@@ -4,6 +4,7 @@ import com.bingbaihanji.fxgl3d.controller.ArcballCamera
 import com.bingbaihanji.fxgl3d.controller.SceneManager
 import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.Disposable
+import com.bingbaihanji.fxgl3d.bridge.EventBusUiAdapter
 import com.bingbaihanji.fxgl3d.util.EventBus
 import com.bingbaihanji.fxgl3d.util.ScreenshotRequestEvent
 import com.bingbaihanji.fxgl3d.view.ui.panels.StatusBar
@@ -165,11 +166,11 @@ class ViewportPanel(
         inputHandler.attachTo(canvas, this)
 
         // Return keyboard focus to canvas after loading a model
-        subscriptions += EventBus.subscribeUI<com.bingbaihanji.fxgl3d.controller.ModelLoadedEvent> {
+        subscriptions += EventBusUiAdapter.subscribeUI<com.bingbaihanji.fxgl3d.controller.ModelLoadedEvent> {
             canvas.requestFocus()
         }
 
-        subscriptions += EventBus.subscribeUI<ScreenshotRequestEvent> { event ->
+        subscriptions += EventBusUiAdapter.subscribeUI<ScreenshotRequestEvent> { event ->
             inputHandler.setPendingScreenshot(event.path)
         }
     }

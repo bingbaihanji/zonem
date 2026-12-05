@@ -5,6 +5,7 @@ import com.bingbaihanji.fxgl3d.controller.LoadErrorEvent
 import com.bingbaihanji.fxgl3d.controller.SceneManager
 import com.bingbaihanji.fxgl3d.loader.LoaderRegistry
 import com.bingbaihanji.fxgl3d.util.Disposable
+import com.bingbaihanji.fxgl3d.bridge.EventBusUiAdapter
 import com.bingbaihanji.fxgl3d.util.EventBus
 import com.bingbaihanji.fxgl3d.view.ui.menu.MainMenuBar
 import com.bingbaihanji.fxgl3d.view.ui.panels.*
@@ -78,7 +79,7 @@ class MainWindow(
         leftPanel.styleClass.add("scene-tree")
         rightPanel.styleClass.addAll("right-panel", "property-panel")
 
-        subscriptions += EventBus.subscribeUI<LoadErrorEvent> { event ->
+        subscriptions += EventBusUiAdapter.subscribeUI<LoadErrorEvent> { event ->
             logger.error("Failed to load: {} - {}", event.path, event.message)
             Alert(Alert.AlertType.ERROR, "Failed to load: ${event.path}\n${event.message}").apply {
                 dialogPane.stylesheets.add(DarkTheme.CSS)
