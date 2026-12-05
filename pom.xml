@@ -11,6 +11,7 @@
 
     <modules>
         <module>fxgl3d-foundation</module>
+        <module>fxgl3d-api</module>
         <module>fxgl3d-algorithm</module>
         <module>fxgl3d-boot</module>
     </modules>
