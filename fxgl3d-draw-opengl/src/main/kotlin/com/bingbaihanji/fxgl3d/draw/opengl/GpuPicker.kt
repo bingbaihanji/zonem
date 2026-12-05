@@ -1,6 +1,6 @@
 package com.bingbaihanji.fxgl3d.draw.opengl
 
-import com.bingbaihanji.fxgl3d.api.draw.RenderFrame
+import com.bingbaihanji.fxgl3d.api.structure.RenderFrame
 import com.bingbaihanji.fxgl3d.draw.opengl.graphics.GPUBuffer
 import org.lwjgl.BufferUtils
 import org.lwjgl.opengl.GL30.*

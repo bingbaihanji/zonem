@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.api.draw;
+package com.bingbaihanji.fxgl3d.api.structure;
 
 /** 光照强度快照。 */
 public record LightingSettings(

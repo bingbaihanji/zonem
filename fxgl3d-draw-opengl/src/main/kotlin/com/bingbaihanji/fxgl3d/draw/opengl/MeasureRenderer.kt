@@ -1,6 +1,6 @@
 package com.bingbaihanji.fxgl3d.draw.opengl
 
-import com.bingbaihanji.fxgl3d.api.draw.OverlayData
+import com.bingbaihanji.fxgl3d.api.structure.OverlayData
 import org.joml.Matrix4f
 import org.joml.Vector3f
 import org.lwjgl.BufferUtils

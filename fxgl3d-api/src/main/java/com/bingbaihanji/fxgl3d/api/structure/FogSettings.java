@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.api.draw;
+package com.bingbaihanji.fxgl3d.api.structure;
 
 /** 雾效快照；fogMode：0=关闭, 1=指数雾, 2=高度雾。 */
 public record FogSettings(

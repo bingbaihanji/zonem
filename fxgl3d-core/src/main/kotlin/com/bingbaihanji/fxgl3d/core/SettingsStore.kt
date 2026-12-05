@@ -1,6 +1,6 @@
 package com.bingbaihanji.fxgl3d.core
 
-import com.bingbaihanji.fxgl3d.api.draw.RenderSettings
+import com.bingbaihanji.fxgl3d.api.structure.RenderSettings
 import java.util.concurrent.atomic.AtomicReference
 
 /**

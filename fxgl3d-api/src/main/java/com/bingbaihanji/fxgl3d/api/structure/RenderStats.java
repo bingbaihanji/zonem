@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.api.draw;
+package com.bingbaihanji.fxgl3d.api.structure;
 
 /** 渲染统计快照。字段可按现有 GPUProfiler 输出增补，但必须是纯数据。 */
 public record RenderStats(

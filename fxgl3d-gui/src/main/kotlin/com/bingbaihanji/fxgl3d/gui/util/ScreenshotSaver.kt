@@ -1,6 +1,6 @@
 package com.bingbaihanji.fxgl3d.gui.util
 
-import com.bingbaihanji.fxgl3d.api.draw.ImageData
+import com.bingbaihanji.fxgl3d.api.structure.ImageData
 import com.bingbaihanji.fxgl3d.core.StatusMessageEvent
 import com.bingbaihanji.fxgl3d.util.EventBus
 import java.awt.image.BufferedImage

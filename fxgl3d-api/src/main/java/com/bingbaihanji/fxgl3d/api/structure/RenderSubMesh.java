@@ -1,5 +1,6 @@
-package com.bingbaihanji.fxgl3d.api.draw;
+package com.bingbaihanji.fxgl3d.api.structure;
 
+import com.bingbaihanji.fxgl3d.api.draw.MeshHandle;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;

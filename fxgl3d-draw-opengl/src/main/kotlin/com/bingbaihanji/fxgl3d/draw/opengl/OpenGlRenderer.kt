@@ -1,15 +1,15 @@
 package com.bingbaihanji.fxgl3d.draw.opengl
 
-import com.bingbaihanji.fxgl3d.api.draw.EnvironmentStatus
+import com.bingbaihanji.fxgl3d.api.structure.EnvironmentStatus
 import com.bingbaihanji.fxgl3d.api.draw.GpuTaskQueue
-import com.bingbaihanji.fxgl3d.api.draw.ImageData
+import com.bingbaihanji.fxgl3d.api.structure.ImageData
 import com.bingbaihanji.fxgl3d.api.draw.MeshHandle
-import com.bingbaihanji.fxgl3d.api.draw.PrimitiveTopology
-import com.bingbaihanji.fxgl3d.api.draw.RenderFrame
-import com.bingbaihanji.fxgl3d.api.draw.RenderItem
-import com.bingbaihanji.fxgl3d.api.draw.RenderMeshData
-import com.bingbaihanji.fxgl3d.api.draw.RenderSettings
-import com.bingbaihanji.fxgl3d.api.draw.RenderStats
+import com.bingbaihanji.fxgl3d.api.structure.PrimitiveTopology
+import com.bingbaihanji.fxgl3d.api.structure.RenderFrame
+import com.bingbaihanji.fxgl3d.api.structure.RenderItem
+import com.bingbaihanji.fxgl3d.api.structure.RenderMeshData
+import com.bingbaihanji.fxgl3d.api.structure.RenderSettings
+import com.bingbaihanji.fxgl3d.api.structure.RenderStats
 import com.bingbaihanji.fxgl3d.api.draw.Renderer as ApiRenderer
 import com.bingbaihanji.fxgl3d.draw.opengl.graphics.EnvironmentMap
 import com.bingbaihanji.fxgl3d.draw.opengl.graphics.GPUBuffer

@@ -1,8 +1,8 @@
 package com.bingbaihanji.fxgl3d.core
 
-import com.bingbaihanji.fxgl3d.api.draw.ImageData
-import com.bingbaihanji.fxgl3d.api.draw.RenderFrame
-import com.bingbaihanji.fxgl3d.api.draw.RenderStats
+import com.bingbaihanji.fxgl3d.api.structure.ImageData
+import com.bingbaihanji.fxgl3d.api.structure.RenderFrame
+import com.bingbaihanji.fxgl3d.api.structure.RenderStats
 import com.bingbaihanji.fxgl3d.api.draw.Renderer
 import com.bingbaihanji.fxgl3d.api.loader.LoaderRegistry
 import com.bingbaihanji.fxgl3d.api.loader.ModelWriterRegistry

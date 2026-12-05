@@ -1,7 +1,7 @@
 package com.bingbaihanji.fxgl3d.draw.opengl.post
 
 import com.bingbaihanji.fxgl3d.draw.opengl.ShaderManager
-import com.bingbaihanji.fxgl3d.api.draw.RenderSettings
+import com.bingbaihanji.fxgl3d.api.structure.RenderSettings
 import com.bingbaihanji.fxgl3d.draw.opengl.graphics.ScreenQuad
 import org.joml.Vector3f
 import org.lwjgl.BufferUtils

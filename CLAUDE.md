@@ -64,7 +64,8 @@ api → foundation
 
 ### api / draw-opengl
 
-- `api.draw`：`Renderer`、`RenderFrame`、`RenderItem`、`RenderSubMesh`、`MeshHandle`、`MaterialData`、`RenderSettings`（分组 record）、`OverlayData`、`GpuTaskQueue`。
+- `api.draw`：只放绘制端口接口 `Renderer`、`MeshHandle`、`GpuTaskQueue`；更换绘制引擎只需实现 `Renderer`（以及必要的 `MeshHandle` 实现）。
+- `api.structure`：跨层数据契约 `RenderFrame`、`RenderItem`、`RenderSubMesh`、`MaterialData`、`RenderSettings`（分组 record）、`OverlayData`、`RenderStats`、`ImageData` 等；不包含任何绘制实现。
 - `api.loader`：`ModelLoader`、`ModelWriter`、`LoadedModel`（收口 glTF 动画/蒙皮 side-channel）、`LoaderRegistry`、`ModelWriterRegistry`。
 - `api.platform`：`UiDispatcher`。
 - `draw-opengl`：`OpenGlRenderer` 实现 `api.draw.Renderer`；`pass/`（Geometry/PBR/Outline/Wireframe/Normal/Overlay）、`post/`（SSAO/SSR/Bloom/FXAA/ACES）、`ShadowMap`、`EnvironmentMap`、`LightManager`、`GridHelper`、`GpuPicker`、`GlTaskQueue`、`graphics/`（GPUBuffer/Texture/TextureCache/MaterialTextures/ScreenQuad）、`resources/shaders`。

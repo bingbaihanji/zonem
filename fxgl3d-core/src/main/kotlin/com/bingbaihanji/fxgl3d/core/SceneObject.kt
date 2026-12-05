@@ -1,13 +1,13 @@
 package com.bingbaihanji.fxgl3d.core
 
-import com.bingbaihanji.fxgl3d.api.draw.MaterialData
+import com.bingbaihanji.fxgl3d.api.structure.MaterialData
 import com.bingbaihanji.fxgl3d.api.draw.MeshHandle
-import com.bingbaihanji.fxgl3d.api.draw.PrimitiveTopology
-import com.bingbaihanji.fxgl3d.api.draw.RenderItem
-import com.bingbaihanji.fxgl3d.api.draw.RenderMeshData
+import com.bingbaihanji.fxgl3d.api.structure.PrimitiveTopology
+import com.bingbaihanji.fxgl3d.api.structure.RenderItem
+import com.bingbaihanji.fxgl3d.api.structure.RenderMeshData
 import com.bingbaihanji.fxgl3d.api.draw.Renderer
-import com.bingbaihanji.fxgl3d.api.draw.Rgba
-import com.bingbaihanji.fxgl3d.api.draw.VertexFormat
+import com.bingbaihanji.fxgl3d.api.structure.Rgba
+import com.bingbaihanji.fxgl3d.api.structure.VertexFormat
 import com.bingbaihanji.fxgl3d.model.AnimationClip
 import com.bingbaihanji.fxgl3d.model.Model
 import com.bingbaihanji.fxgl3d.model.RenderMode

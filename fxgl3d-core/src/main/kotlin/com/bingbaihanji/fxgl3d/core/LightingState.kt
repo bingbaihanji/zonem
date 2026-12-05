@@ -1,8 +1,8 @@
 package com.bingbaihanji.fxgl3d.core
 
-import com.bingbaihanji.fxgl3d.api.draw.DirectionalLightData
-import com.bingbaihanji.fxgl3d.api.draw.PointLightData
-import com.bingbaihanji.fxgl3d.api.draw.Rgba
+import com.bingbaihanji.fxgl3d.api.structure.DirectionalLightData
+import com.bingbaihanji.fxgl3d.api.structure.PointLightData
+import com.bingbaihanji.fxgl3d.api.structure.Rgba
 import org.joml.Vector3f
 import java.util.concurrent.CopyOnWriteArrayList
 

@@ -1,6 +1,6 @@
 package com.bingbaihanji.fxgl3d.draw.opengl
 
-import com.bingbaihanji.fxgl3d.api.draw.RenderItem
+import com.bingbaihanji.fxgl3d.api.structure.RenderItem
 import com.bingbaihanji.fxgl3d.draw.opengl.graphics.GPUBuffer
 import com.bingbaihanji.fxgl3d.util.Disposable
 import com.bingbaihanji.fxgl3d.util.toFloatArray

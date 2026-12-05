@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.api.draw;
+package com.bingbaihanji.fxgl3d.api.structure;
 
 public record Rgba(float r, float g, float b, float a) {
     public static final Rgba WHITE = new Rgba(1f, 1f, 1f, 1f);

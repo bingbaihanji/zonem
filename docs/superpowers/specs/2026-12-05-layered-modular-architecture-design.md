@@ -157,7 +157,12 @@ foundation → 仅 Kotlin stdlib / JOML
 
 > 说明：api 模块会引用 foundation 中的 Kotlin `Model`/`Material` 类型（Java 编译依赖 foundation 产物，Maven reactor 顺序保证）。这是有意允许的边界；**不把 model 数据类改写成 Java**——Java 直接引用 Kotlin 编译产物是可行且已被用户确认的方案，搬迁 model 只会增加调用点改动量。
 
-### 4.2 `api.draw`
+### 4.2 `api.draw`（接口）/ `api.structure`（数据）
+
+`api.draw` 只保留绘制端口接口：`Renderer`、`MeshHandle`、`GpuTaskQueue`。
+所有帧/材质/光源/设置/统计等数据契约放在 `api.structure`（`RenderFrame`、`RenderItem`、`RenderSubMesh`、`MaterialData`、`RenderSettings`、`OverlayData`、`RenderStats`、`ImageData` 等）。
+
+更换绘制引擎时只需实现 `api.draw.Renderer` 及必要的 `MeshHandle` 实现，并消费 `api.structure` 的数据；例如 CPU 软件光栅化或 JavaFX Canvas 后端都可以在保留 core 的前提下实现。
 
 核心类型：
 

@@ -1,14 +1,14 @@
 package com.bingbaihanji.fxgl3d.gui.settings
 
-import com.bingbaihanji.fxgl3d.api.draw.ColorSettings
-import com.bingbaihanji.fxgl3d.api.draw.DebugSettings
-import com.bingbaihanji.fxgl3d.api.draw.EnvironmentSettings
-import com.bingbaihanji.fxgl3d.api.draw.FogSettings
-import com.bingbaihanji.fxgl3d.api.draw.LightingSettings
-import com.bingbaihanji.fxgl3d.api.draw.PipelineSettings
-import com.bingbaihanji.fxgl3d.api.draw.PostProcessSettings
-import com.bingbaihanji.fxgl3d.api.draw.RenderSettings
-import com.bingbaihanji.fxgl3d.api.draw.Rgba
+import com.bingbaihanji.fxgl3d.api.structure.ColorSettings
+import com.bingbaihanji.fxgl3d.api.structure.DebugSettings
+import com.bingbaihanji.fxgl3d.api.structure.EnvironmentSettings
+import com.bingbaihanji.fxgl3d.api.structure.FogSettings
+import com.bingbaihanji.fxgl3d.api.structure.LightingSettings
+import com.bingbaihanji.fxgl3d.api.structure.PipelineSettings
+import com.bingbaihanji.fxgl3d.api.structure.PostProcessSettings
+import com.bingbaihanji.fxgl3d.api.structure.RenderSettings
+import com.bingbaihanji.fxgl3d.api.structure.Rgba
 import javafx.scene.paint.Color
 
 /**

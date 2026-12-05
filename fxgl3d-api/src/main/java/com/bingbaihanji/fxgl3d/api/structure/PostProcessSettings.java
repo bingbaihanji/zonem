@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.api.draw;
+package com.bingbaihanji.fxgl3d.api.structure;
 
 /** 后处理（SSAO / SSR / Bloom / FXAA / Tonemap）快照。 */
 public record PostProcessSettings(

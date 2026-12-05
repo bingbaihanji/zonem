@@ -1,6 +1,6 @@
 package com.bingbaihanji.fxgl3d.api.loader;
 
-import com.bingbaihanji.fxgl3d.api.draw.Bounds3;
+import com.bingbaihanji.fxgl3d.api.structure.Bounds3;
 
 public record ModelInfo(
         int vertexCount,

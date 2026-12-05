@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.api.draw;
+package com.bingbaihanji.fxgl3d.api.structure;
 
 /** 渲染管线开关与参数快照。 */
 public record PipelineSettings(

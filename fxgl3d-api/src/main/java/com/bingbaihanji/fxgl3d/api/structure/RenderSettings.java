@@ -1,4 +1,4 @@
-package com.bingbaihanji.fxgl3d.api.draw;
+package com.bingbaihanji.fxgl3d.api.structure;
 
 /** 一帧渲染设置的根快照，按组拆分且不可变。 */
 public record RenderSettings(

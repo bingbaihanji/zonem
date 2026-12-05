@@ -1,7 +1,7 @@
 package com.bingbaihanji.fxgl3d.draw.opengl.pass
 
 import com.bingbaihanji.fxgl3d.draw.opengl.ShaderManager
-import com.bingbaihanji.fxgl3d.api.draw.RenderItem
+import com.bingbaihanji.fxgl3d.api.structure.RenderItem
 import com.bingbaihanji.fxgl3d.draw.opengl.graphics.GPUBuffer
 import com.bingbaihanji.fxgl3d.util.toFloatArray
 import org.joml.Matrix4f

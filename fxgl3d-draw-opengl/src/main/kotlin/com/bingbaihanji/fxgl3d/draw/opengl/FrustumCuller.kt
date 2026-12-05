@@ -1,6 +1,6 @@
 package com.bingbaihanji.fxgl3d.draw.opengl
 
-import com.bingbaihanji.fxgl3d.api.draw.RenderItem
+import com.bingbaihanji.fxgl3d.api.structure.RenderItem
 import org.joml.FrustumIntersection
 import org.joml.Matrix4f
 import org.joml.Vector3f

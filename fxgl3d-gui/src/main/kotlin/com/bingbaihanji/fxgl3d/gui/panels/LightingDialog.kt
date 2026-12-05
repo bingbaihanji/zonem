@@ -1,8 +1,8 @@
 package com.bingbaihanji.fxgl3d.gui.panels
 
-import com.bingbaihanji.fxgl3d.api.draw.DirectionalLightData
-import com.bingbaihanji.fxgl3d.api.draw.PointLightData
-import com.bingbaihanji.fxgl3d.api.draw.Rgba
+import com.bingbaihanji.fxgl3d.api.structure.DirectionalLightData
+import com.bingbaihanji.fxgl3d.api.structure.PointLightData
+import com.bingbaihanji.fxgl3d.api.structure.Rgba
 import com.bingbaihanji.fxgl3d.core.SceneManager
 import com.bingbaihanji.fxgl3d.gui.settings.Config
 import com.bingbaihanji.fxgl3d.gui.DarkTheme

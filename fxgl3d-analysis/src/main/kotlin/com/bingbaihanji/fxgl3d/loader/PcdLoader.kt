@@ -1,6 +1,6 @@
 package com.bingbaihanji.fxgl3d.loader
 
-import com.bingbaihanji.fxgl3d.api.draw.Bounds3
+import com.bingbaihanji.fxgl3d.api.structure.Bounds3
 import com.bingbaihanji.fxgl3d.api.loader.LoadedModel
 import com.bingbaihanji.fxgl3d.api.loader.ModelInfo
 import com.bingbaihanji.fxgl3d.api.loader.ModelLoadException

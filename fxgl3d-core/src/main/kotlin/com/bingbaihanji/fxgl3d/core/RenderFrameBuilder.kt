@@ -1,15 +1,15 @@
 package com.bingbaihanji.fxgl3d.core
 
-import com.bingbaihanji.fxgl3d.api.draw.Bounds3
-import com.bingbaihanji.fxgl3d.api.draw.DirectionalLightData
-import com.bingbaihanji.fxgl3d.api.draw.MaterialData
-import com.bingbaihanji.fxgl3d.api.draw.MeasurementData
-import com.bingbaihanji.fxgl3d.api.draw.PointLightData
-import com.bingbaihanji.fxgl3d.api.draw.RenderFrame
-import com.bingbaihanji.fxgl3d.api.draw.RenderItem
-import com.bingbaihanji.fxgl3d.api.draw.RenderSettings
-import com.bingbaihanji.fxgl3d.api.draw.Rgba
-import com.bingbaihanji.fxgl3d.api.draw.SnapPointData
+import com.bingbaihanji.fxgl3d.api.structure.Bounds3
+import com.bingbaihanji.fxgl3d.api.structure.DirectionalLightData
+import com.bingbaihanji.fxgl3d.api.structure.MaterialData
+import com.bingbaihanji.fxgl3d.api.structure.MeasurementData
+import com.bingbaihanji.fxgl3d.api.structure.PointLightData
+import com.bingbaihanji.fxgl3d.api.structure.RenderFrame
+import com.bingbaihanji.fxgl3d.api.structure.RenderItem
+import com.bingbaihanji.fxgl3d.api.structure.RenderSettings
+import com.bingbaihanji.fxgl3d.api.structure.Rgba
+import com.bingbaihanji.fxgl3d.api.structure.SnapPointData
 import org.joml.Vector3f
 
 /** 网格叠加层状态；版本号变化时渲染器重建网格 VAO。 */
