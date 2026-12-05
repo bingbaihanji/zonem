@@ -63,6 +63,18 @@
         </dependency>
 
         <dependency>
+            <groupId>com.bingbaihanji</groupId>
+            <artifactId>fxgl3d-draw-opengl</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.bingbaihanji</groupId>
+            <artifactId>fxgl3d-analysis</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
             <groupId>org.jetbrains.kotlin</groupId>
             <artifactId>kotlin-stdlib</artifactId>
             <version>${kotlin.version}</version>

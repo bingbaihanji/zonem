@@ -8,7 +8,7 @@ import com.bingbaihanji.fxgl3d.controller.StatusMessageEvent
 import com.bingbaihanji.fxgl3d.util.Config
 import com.bingbaihanji.fxgl3d.util.EventBus
 import com.bingbaihanji.fxgl3d.util.FileDialog
-import com.bingbaihanji.fxgl3d.util.ScreenshotRequestEvent
+import com.bingbaihanji.fxgl3d.view.ui.ScreenshotRequestEvent
 import com.bingbaihanji.fxgl3d.view.ui.DarkTheme
 import com.bingbaihanji.fxgl3d.view.ui.panels.LightingDialog
 import javafx.scene.control.*
