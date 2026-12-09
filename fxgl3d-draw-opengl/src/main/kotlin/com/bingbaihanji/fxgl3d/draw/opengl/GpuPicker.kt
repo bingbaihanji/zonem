@@ -66,9 +66,10 @@ class GpuPicker {
         for (item in frame.items) {
             if (!item.isVisible) continue
             shader.setMat4("model", item.modelMatrix.get(FloatArray(16)))
-            shader.setInt("pickId", item.pickId)
             for (i in 0 until item.subMeshCount) {
-                val mesh = item.getSubMesh(i).baseMesh as? GPUBuffer ?: continue
+                val sub = item.getSubMesh(i)
+                val mesh = sub.baseMesh as? GPUBuffer ?: continue
+                shader.setInt("pickId", if (sub.pickId > 0) sub.pickId else item.pickId)
                 mesh.draw()
             }
         }

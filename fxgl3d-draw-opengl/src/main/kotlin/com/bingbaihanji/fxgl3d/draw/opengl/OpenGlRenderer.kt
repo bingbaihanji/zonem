@@ -197,9 +197,15 @@ class OpenGlRenderer : ApiRenderer {
         // 统计主通道绘制调用/图元数
         stats = collectStats(workingSet, (System.nanoTime() - startNs) / 1_000_000f)
 
-        if (frame.selectedPickId >= 0 && !frame.isSuppressOutline) {
+        if ((frame.selectedPickId >= 0 || frame.selectedPartPickId >= 0) && !frame.isSuppressOutline) {
             try {
-                outlinePass.render(frame.items, frame.selectedPickId, frame.viewMatrix, frame.projectionMatrix)
+                outlinePass.render(
+                    frame.items,
+                    frame.selectedPickId,
+                    frame.selectedPartPickId,
+                    frame.viewMatrix,
+                    frame.projectionMatrix,
+                )
             } catch (e: Exception) {
                 logger.error("Outline pass error: {}", e.message)
             }
