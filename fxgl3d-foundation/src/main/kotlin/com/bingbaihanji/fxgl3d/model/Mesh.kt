@@ -6,6 +6,8 @@ data class Mesh(
     val indices: List<Int>,
     val renderMode: RenderMode = RenderMode.TRIANGLES,
     val materialIndex: Int = 0,
+    /** OBJ 的 o/g 分组名；空表示该网格独立成部件。 */
+    val partName: String = "",
 ) {
     val triangleCount: Int get() = indices.size / 3
     val vertexCount: Int get() = vertices.size
