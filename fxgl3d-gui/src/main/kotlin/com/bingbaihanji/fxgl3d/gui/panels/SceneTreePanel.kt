@@ -88,9 +88,8 @@ class SceneTreePanel(private val sceneManager: SceneManager) : VBox(), Disposabl
         maxWidth = 200.0
 
         treeView.selectionModel.selectedItemProperty().addListener { _, _, newVal ->
-            if (updatingSelection) return@addListener
-            val item = newVal?.value ?: return@addListener
-            if (item == "场景") {
+            if (updatingSelection || newVal == null) return@addListener
+            if (newVal === rootItem) {
                 sceneManager.selectObject(null)
                 return@addListener
             }
@@ -111,6 +110,7 @@ class SceneTreePanel(private val sceneManager: SceneManager) : VBox(), Disposabl
                 event.sceneObject.visible = selected
             }
             addPartItems(item, event.sceneObject)
+            item.isExpanded = true
 
             val parentObj = event.sceneObject.parent
             val parentItem = if (parentObj != null) findTreeItem(parentObj, null) else null
@@ -138,6 +138,7 @@ class SceneTreePanel(private val sceneManager: SceneManager) : VBox(), Disposabl
                 } else {
                     val item = findTreeItem(obj, event.partIndex)
                     if (item != null) {
+                        if (event.partIndex != null) item.parent?.isExpanded = true
                         treeView.selectionModel.select(item)
                     }
                 }
