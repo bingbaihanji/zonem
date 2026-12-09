@@ -24,10 +24,14 @@ class ObjParserCore {
     private val normals = FloatList(4096 * 3)
     private val texCoords = FloatList(4096 * 2)
 
-    // 材质 -> 该材质下的面顶点引用（按出现顺序）
-    private val materialGroups = linkedMapOf<String, FaceGroup>()
-
+    // 部件 -> 材质 -> 面顶点引用（均按出现顺序）
+    private val partGroups = linkedMapOf<String, PartGroup>()
+    private var currentPartName = ""
     private var currentMaterial = "default"
+
+    private class PartGroup {
+        val materialFaces = linkedMapOf<String, FaceGroup>()
+    }
 
     private class FaceGroup {
         val posIdx = ArrayList<Int>()
@@ -52,7 +56,7 @@ class ObjParserCore {
             if (line.isEmpty() || line[0] == '#') continue
             handleLine(line)
         }
-        ensureGroupExists(currentMaterial)
+        ensurePartExists(currentPartName)
     }
 
     private fun handleLine(line: String) {
@@ -64,7 +68,7 @@ class ObjParserCore {
             line.startsWith("usemtl ") -> {
                 currentMaterial = line.substring(7).trim().ifBlank { "default" }
                 _referencedMaterials.add(currentMaterial)
-                ensureGroupExists(currentMaterial)
+                ensurePartExists(currentPartName)
             }
 
             line.length >= 7 && line.regionMatches(0, "mtllib ", 0, 7, true) -> {
@@ -73,8 +77,10 @@ class ObjParserCore {
                 }
             }
 
-            line.startsWith("g ") || line.startsWith("o ") -> {
-                /* 分组名记录可选；本期不消费 */
+            line.startsWith("o ") || line.startsWith("g ") -> {
+                val name = line.substring(2).trim()
+                if (name.isNotEmpty()) currentPartName = name
+                ensurePartExists(currentPartName)
             }
             // s 平滑组、l 线、p 点 等暂不处理
         }
@@ -117,7 +123,7 @@ class ObjParserCore {
 
     /** "f 1/2/3 4/5/6 7/8/9 ..." 扇形三角化 */
     private fun parseFace(line: String) {
-        val group = materialGroups.getOrPut(currentMaterial) { FaceGroup() }
+        val group = currentFaceGroup()
 
         // 一次性收集本面的所有顶点（数组按需倍增，支持任意边数的多边形）
         var pIdxs = IntArray(32)
@@ -180,44 +186,58 @@ class ObjParserCore {
     private fun resolveNorm(idx: Int): Int =
         if (idx > 0) idx - 1 else normals.size / 3 + idx
 
-    private fun ensureGroupExists(name: String) {
-        materialGroups.getOrPut(name) { FaceGroup() }
+    private fun currentFaceGroup(): FaceGroup {
+        val part = partGroups.getOrPut(currentPartName) { PartGroup() }
+        return part.materialFaces.getOrPut(currentMaterial) { FaceGroup() }
+    }
+
+    private fun ensurePartExists(name: String) {
+        partGroups.getOrPut(name) { PartGroup() }
     }
 
     /**
      * 用给定材质列表组装 Mesh。
-     * 每个 materialGroups 项 → 一个 Mesh，去重共享顶点。
+     * 每个 (部件, 材质) 项 → 一个 Mesh，去重共享顶点。
      */
     fun assemble(materials: List<Material>): List<Mesh> {
         val matNameToIndex = materials.withIndex().associate { it.value.name to it.index }
         val result = mutableListOf<Mesh>()
 
-        for ((matName, group) in materialGroups) {
-            if (group.posIdx.isEmpty()) continue
-            val materialIndex = matNameToIndex[matName] ?: 0
+        for ((partName, part) in partGroups) {
+            for ((matName, group) in part.materialFaces) {
+                if (group.posIdx.isEmpty()) continue
+                val materialIndex = matNameToIndex[matName] ?: 0
 
-            // 用 (pos, tex, norm) 三元组去重（data class 做 key，无位数上限与碰撞问题）
-            val keyToVertexIndex = HashMap<VKey, Int>(group.posIdx.size / 2 + 1)
-            val outVerts = ArrayList<Vertex>(group.posIdx.size / 2)
-            val outIdx = ArrayList<Int>(group.posIdx.size)
+                // 用 (pos, tex, norm) 三元组去重（data class 做 key，无位数上限与碰撞问题）
+                val keyToVertexIndex = HashMap<VKey, Int>(group.posIdx.size / 2 + 1)
+                val outVerts = ArrayList<Vertex>(group.posIdx.size / 2)
+                val outIdx = ArrayList<Int>(group.posIdx.size)
 
-            for (i in group.posIdx.indices) {
-                val pi = group.posIdx[i]
-                val ti = group.texIdx[i]
-                val ni = group.normIdx[i]
-                val key = VKey(pi, ti, ni)
-                val existing = keyToVertexIndex[key]
-                if (existing != null) {
-                    outIdx.add(existing)
-                } else {
-                    val newIndex = outVerts.size
-                    outVerts.add(makeVertex(pi, ti, ni))
-                    keyToVertexIndex[key] = newIndex
-                    outIdx.add(newIndex)
+                for (i in group.posIdx.indices) {
+                    val pi = group.posIdx[i]
+                    val ti = group.texIdx[i]
+                    val ni = group.normIdx[i]
+                    val key = VKey(pi, ti, ni)
+                    val existing = keyToVertexIndex[key]
+                    if (existing != null) {
+                        outIdx.add(existing)
+                    } else {
+                        val newIndex = outVerts.size
+                        outVerts.add(makeVertex(pi, ti, ni))
+                        keyToVertexIndex[key] = newIndex
+                        outIdx.add(newIndex)
+                    }
                 }
-            }
 
-            result.add(Mesh(vertices = outVerts, indices = outIdx, materialIndex = materialIndex))
+                result.add(
+                    Mesh(
+                        vertices = outVerts,
+                        indices = outIdx,
+                        materialIndex = materialIndex,
+                        partName = partName,
+                    )
+                )
+            }
         }
         return result
     }

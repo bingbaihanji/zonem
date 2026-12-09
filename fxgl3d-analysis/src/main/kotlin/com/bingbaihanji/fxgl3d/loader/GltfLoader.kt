@@ -400,10 +400,12 @@ class GltfLoader : ModelLoader {
             }
         }
 
+        val partName = aiMesh.mName().dataString().trim()
         return Mesh(
             vertices = vertices,
             indices = indices,
             materialIndex = materialIndex,
+            partName = partName,
         )
     }
 
