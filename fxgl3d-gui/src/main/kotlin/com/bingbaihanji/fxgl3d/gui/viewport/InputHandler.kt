@@ -57,13 +57,13 @@ class InputHandler(
             return
         }
 
-        // Ctrl+Left click: pick model (GPU-based)
+        // Ctrl+左键：拾取最小部件；Ctrl+Shift+左键：拾取整个实体
         if (e.isControlDown && e.button == MouseButton.PRIMARY) {
             val vw = camera.getViewportW()
             val vh = camera.getViewportH()
             val sx = (e.x * vw / canvas.width).toFloat()
             val sy = (e.y * vh / canvas.height).toFloat()
-            sceneManager.requestPick(sx, sy, vw, vh)
+            sceneManager.requestPick(sx, sy, vw, vh, selectPart = !e.isShiftDown)
             return
         }
 
