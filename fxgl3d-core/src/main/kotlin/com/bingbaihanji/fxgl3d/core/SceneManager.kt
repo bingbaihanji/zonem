@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicReference
 data class ModelLoadedEvent(val sceneObject: SceneObject)
 data class ModelGpuReadyEvent(val sceneObject: SceneObject)
 data class ModelRemovedEvent(val sceneObject: SceneObject)
-data class SelectionChangedEvent(val sceneObject: SceneObject?)
+data class SelectionChangedEvent(val sceneObject: SceneObject?, val partIndex: Int? = null)
 data class LoadErrorEvent(val message: String, val path: String)
 data class StatusMessageEvent(val text: String)
 
@@ -83,6 +83,13 @@ object SceneManager : Disposable {
     private val selectedObjectRef = AtomicReference<SceneObject?>(null)
     val selectedObject: SceneObject?
         get() = selectedObjectRef.get()
+
+    private val selectedPartRef = AtomicReference<Int?>(null)
+    val selectedPartIndex: Int?
+        get() = selectedPartRef.get()
+
+    @Volatile
+    private var pendingPickSelectPart = true
 
     @Volatile
     var suppressOutline: Boolean = false
@@ -181,7 +188,7 @@ object SceneManager : Disposable {
     fun renderFrame(width: Int, height: Int) {
         val selected = selectedObject
         val frame: RenderFrame = renderFrameBuilder.build(
-            width, height, camera, sceneGraph, selected,
+            width, height, camera, sceneGraph, selected, selectedPartIndex,
             settings.current(), lighting, measureManager, grid, suppressOutline,
         )
         // 无选中对象时沿用最近模型的 trackball 中心/半径（保持旧行为）
@@ -307,11 +314,24 @@ object SceneManager : Disposable {
         if (selectedObject == obj) selectObject(null)
     }
 
-    /** 选中或取消选中场景对象，触发选中变更事件 */
+    /** 选中或取消选中场景对象（整个实体），触发选中变更事件 */
     fun selectObject(obj: SceneObject?) {
         val previous = selectedObjectRef.getAndSet(obj)
-        if (previous === obj) return
-        EventBus.publish(SelectionChangedEvent(obj))
+        val previousPart = selectedPartRef.getAndSet(null)
+        if (previous === obj && previousPart == null) return
+        EventBus.publish(SelectionChangedEvent(obj, null))
+    }
+
+    /** 选中场景对象中的某个部件；部件下标非法时退化为选中实体 */
+    fun selectPart(obj: SceneObject, partIndex: Int) {
+        if (partIndex !in obj.model.parts.indices) {
+            selectObject(obj)
+            return
+        }
+        val previous = selectedObjectRef.getAndSet(obj)
+        val previousPart = selectedPartRef.getAndSet(partIndex)
+        if (previous === obj && previousPart == partIndex) return
+        EventBus.publish(SelectionChangedEvent(obj, partIndex))
     }
 
     @Synchronized
@@ -349,8 +369,15 @@ object SceneManager : Disposable {
         camera.setDistance(radius * scale * 1.5f)
     }
 
-    /** 请求 GPU 拾取（可从 UI 线程调用，结果在下一帧处理） */
-    fun requestPick(screenX: Float, screenY: Float, viewportW: Int, viewportH: Int) {
+    /** 请求 GPU 拾取（可从 UI 线程调用，结果在下一帧处理）；selectPart=false 时拾取整个实体。 */
+    fun requestPick(
+        screenX: Float,
+        screenY: Float,
+        viewportW: Int,
+        viewportH: Int,
+        selectPart: Boolean = true,
+    ) {
+        pendingPickSelectPart = selectPart
         renderer.requestPick(screenX.toInt(), screenY.toInt())
     }
 
@@ -358,16 +385,26 @@ object SceneManager : Disposable {
     fun processPendingPick() {
         val id = renderer.pollPickId()
         if (id < 0) return
-        val picked = sceneGraph.allObjects.find { it.pickId == id } ?: return
+        val selectPart = pendingPickSelectPart
+        val target = sceneGraph.resolvePick(id) ?: return
         if (uiDispatcher.isUiThread()) {
-            applyPick(picked)
+            applyPick(target, selectPart)
         } else {
-            uiDispatcher.post { applyPick(picked) }
+            uiDispatcher.post { applyPick(target, selectPart) }
         }
     }
 
-    private fun applyPick(picked: SceneObject) {
-        if (picked == selectedObject) selectObject(null) else selectObject(picked)
+    private fun applyPick(target: PickTarget, selectPart: Boolean) {
+        val obj = target.sceneObject
+        val partIndex = if (selectPart) target.partIndex else null
+        val same = obj === selectedObject && partIndex == selectedPartIndex
+        if (same) {
+            selectObject(null)
+        } else if (partIndex != null) {
+            selectPart(obj, partIndex)
+        } else {
+            selectObject(obj)
+        }
     }
 
     /** 通过屏幕坐标进行射线拾取（CPU 备选），返回被选中的场景对象 */

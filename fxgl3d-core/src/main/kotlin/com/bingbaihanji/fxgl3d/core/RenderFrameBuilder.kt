@@ -47,6 +47,7 @@ class RenderFrameBuilder {
         camera: ArcballCamera,
         sceneGraph: SceneGraph,
         selected: SceneObject?,
+        selectedPartIndex: Int?,
         settings: RenderSettings,
         lighting: LightingState,
         measure: MeasureManager,
@@ -128,6 +129,8 @@ class RenderFrameBuilder {
                 sub.vertexCount = entry.vertexCount
                 sub.indexCount = entry.indexCount
                 sub.meshIndex = entry.meshIndex
+                val partIndex = obj.model.partIndexForMesh(entry.meshIndex)
+                sub.pickId = if (partIndex >= 0) obj.partPickIds.getOrElse(partIndex) { 0 } else 0
                 copyMaterial(entry.material, sub.material)
                 // 材质标量以模型内实时 Material 为准（MaterialPanel 可在线调整）
                 val modelMesh = obj.model.meshes.getOrNull(entry.meshIndex)
@@ -183,10 +186,15 @@ class RenderFrameBuilder {
             overlay.trackballCenter.set(worldCenter)
             overlay.trackballRadius = selected.boundingRadius
             frame.setSelectedPickId(selected.pickId)
+            val partPickId = selectedPartIndex
+                ?.let { selected.partPickIds.getOrElse(it) { -1 } }
+                ?: -1
+            frame.setSelectedPartPickId(partPickId)
         } else {
             overlay.trackballCenter.set(0f, 0f, 0f)
             overlay.trackballRadius = 1f
             frame.setSelectedPickId(-1)
+            frame.setSelectedPartPickId(-1)
         }
         frame.isSuppressOutline = suppressOutline
         frame.settings = settings

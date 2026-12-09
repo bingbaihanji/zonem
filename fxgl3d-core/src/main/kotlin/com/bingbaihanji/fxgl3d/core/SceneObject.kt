@@ -65,6 +65,9 @@ class SceneObject(
     var persistentId: String = UUID.randomUUID().toString()
     var pickId: Int = 0
 
+    /** 每个部件的 GPU 拾取 ID，由 SceneGraph 入场景时分配。 */
+    var partPickIds: IntArray = IntArray(model.parts.size)
+
     @Volatile
     var gpuReady: Boolean = false
         private set
