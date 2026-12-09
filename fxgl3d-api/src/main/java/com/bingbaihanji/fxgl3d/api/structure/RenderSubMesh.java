@@ -14,6 +14,7 @@ public final class RenderSubMesh {
     private int vertexCount;
     private int indexCount;
     private int meshIndex;
+    private int pickId;
     private final MaterialData material = new MaterialData();
 
     public @Nullable MeshHandle getBaseMesh() { return baseMesh; }
@@ -34,6 +35,8 @@ public final class RenderSubMesh {
     public void setIndexCount(int indexCount) { this.indexCount = indexCount; }
     public int getMeshIndex() { return meshIndex; }
     public void setMeshIndex(int meshIndex) { this.meshIndex = meshIndex; }
+    public int getPickId() { return pickId; }
+    public void setPickId(int pickId) { this.pickId = pickId; }
     public MaterialData getMaterial() { return material; }
 
     /** Geometry/PBR 用：按 selectedLodIndex 选句柄；base-only pass 直接用 getBaseMesh()。 */

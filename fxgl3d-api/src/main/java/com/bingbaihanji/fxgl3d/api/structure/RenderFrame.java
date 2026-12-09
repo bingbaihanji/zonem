@@ -30,6 +30,7 @@ public final class RenderFrame {
 
     private final List<RenderItem> items = new ArrayList<>();
     private int selectedPickId = -1;
+    private int selectedPartPickId = -1;
     private boolean suppressOutline;
     private final OverlayData overlay = new OverlayData();
     private RenderSettings settings = RenderSettings.defaults();
@@ -66,6 +67,8 @@ public final class RenderFrame {
     public List<RenderItem> getItems() { return items; }
     public int getSelectedPickId() { return selectedPickId; }
     public void setSelectedPickId(int id) { this.selectedPickId = id; }
+    public int getSelectedPartPickId() { return selectedPartPickId; }
+    public void setSelectedPartPickId(int id) { this.selectedPartPickId = id; }
     public boolean isSuppressOutline() { return suppressOutline; }
     public void setSuppressOutline(boolean v) { this.suppressOutline = v; }
 
@@ -81,6 +84,7 @@ public final class RenderFrame {
         directionalLights.clear();
         pointLights.clear();
         selectedPickId = -1;
+        selectedPartPickId = -1;
         suppressOutline = false;
         overlay.reset();
     }
