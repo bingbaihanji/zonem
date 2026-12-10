@@ -17,9 +17,20 @@ object ViewportContextMenu {
                     setOnAction { sceneManager.resetCamera() }
                 },
                 SeparatorMenuItem(),
-                CheckMenuItem("线框").apply {
+                // 模型展示变换:网格化(仅线框) / 点云化(顶点散点),二者互斥
+                CheckMenuItem("网格化(线框)").apply {
                     isSelected = Config.showWireframeProperty.get()
-                    setOnAction { Config.showWireframeProperty.set(isSelected) }
+                    setOnAction {
+                        Config.showWireframeProperty.set(isSelected)
+                        if (isSelected) Config.showPointCloudProperty.set(false)
+                    }
+                },
+                CheckMenuItem("点云化").apply {
+                    isSelected = Config.showPointCloudProperty.get()
+                    setOnAction {
+                        Config.showPointCloudProperty.set(isSelected)
+                        if (isSelected) Config.showWireframeProperty.set(false)
+                    }
                 },
                 CheckMenuItem("法线").apply {
                     isSelected = Config.showNormalsProperty.get()

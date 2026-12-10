@@ -30,15 +30,15 @@ object ArcballCamera {
 
     var rotationSensitivity: Float = 1.0f
 
-    // ---- 惯性可调参数(移动端手感调参用;默认值保持桌面原有行为) ----
+    // ---- 惯性可调参数(默认值与 Android 端 CameraProfile 对齐) ----
     /** 松手角速度 = 本帧角增量 × 该增益。 */
-    var inertiaGain: Float = 0.5f
+    var inertiaGain: Float = 1.0f
 
     /** 每帧惯性速度衰减系数(越接近 1,滑行越久)。 */
-    var inertiaDamping: Float = 0.88f
+    var inertiaDamping: Float = 0.9975f
 
     /** 惯性停止阈值(弧度/帧)。 */
-    var inertiaStopThreshold: Float = 0.00005f
+    var inertiaStopThreshold: Float = 0.0000025f
 
     // ---- Arcball state (MeshLab-style) ----
     private var isRotating = false

@@ -51,11 +51,12 @@ object ModelImporter {
             .coerceAtLeast(0.01f)
 
         camera.setTarget(cx, cy, cz)
-        camera.minDistance = size * 0.05f
-        camera.maxDistance = size * 20f
+        // 与 Android 端 CameraProfile 对齐:允许贴近观察,近裁面不再在模型内部切掉画面
+        camera.minDistance = (size * 0.02f).coerceAtLeast(0.0001f)
+        camera.maxDistance = (size * 20f).coerceAtLeast(size * 1.5f)
         if (!camera.clipPlanesLocked) {
-            camera.nearPlane = (size * 0.5f).coerceAtLeast(0.01f)
-            camera.farPlane = (size * 100f).coerceAtMost(10000f)
+            camera.nearPlane = (size * 0.01f).coerceIn(0.00001f, 0.1f)
+            camera.farPlane = (size * 100f).coerceIn(1f, 10000f)
         }
         camera.orthographic = false
         camera.updateProjection()

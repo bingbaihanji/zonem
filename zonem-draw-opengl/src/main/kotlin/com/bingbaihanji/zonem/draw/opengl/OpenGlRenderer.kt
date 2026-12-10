@@ -169,6 +169,14 @@ class OpenGlRenderer : ApiRenderer {
             dx * dx + dy * dy + dz * dz
         }
 
+        // 网格化(线框):与 Android SceneMode WIREFRAME 对齐——只用线框绘制实体,
+        // 线色来自正常材质着色(贴图/顶点色),不再叠加黑色 WireframePass。
+        // 点云化优先于点云模式(两者在菜单中互斥)。
+        val lineMode = settings.debug.showWireframe && !settings.debug.showPointCloud
+        if (lineMode) {
+            glPolygonMode(GL_FRONT_AND_BACK, GL_LINE)
+            glLineWidth(1.0f)
+        }
         try {
             if (pipeline.usePBR) {
                 glDepthMask(true)
@@ -192,6 +200,8 @@ class OpenGlRenderer : ApiRenderer {
         } catch (e: Exception) {
             logger.error("Geometry pass error: {}", e.message)
             glDepthMask(true)
+        } finally {
+            if (lineMode) glPolygonMode(GL_FRONT_AND_BACK, GL_FILL)
         }
 
         // 统计主通道绘制调用/图元数
@@ -211,13 +221,7 @@ class OpenGlRenderer : ApiRenderer {
             }
         }
 
-        if (settings.debug.showWireframe) {
-            try {
-                wireframePass.render(frame.items, frame.viewMatrix, frame.projectionMatrix)
-            } catch (e: Exception) {
-                logger.error("Wireframe pass error: {}", e.message)
-            }
-        }
+        // 线框已由实体 pass 的 GL_LINE 多边形模式呈现(彩色材质线),不再叠加黑色线框。
 
         if (settings.debug.showNormals) {
             try {

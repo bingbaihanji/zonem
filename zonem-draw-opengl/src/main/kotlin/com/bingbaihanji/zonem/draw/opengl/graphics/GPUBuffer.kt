@@ -52,11 +52,15 @@ class GPUBuffer(
     /** 解绑当前 VAO */
     fun unbind() = glBindVertexArray(0)
 
-    /** 执行绘制调用（索引绘制或数组绘制） */
-    fun draw() {
+    /**
+     * 执行绘制调用（索引绘制或数组绘制）。
+     * [modeOverride] 用于场景模式切换(如把三角形网格强制按 GL_POINTS 绘制)。
+     */
+    fun draw(modeOverride: Int? = null) {
+        val mode = modeOverride ?: renderMode
         bind()
-        if (indexCount > 0) glDrawElements(renderMode, indexCount, GL_UNSIGNED_INT, 0)
-        else glDrawArrays(renderMode, 0, vertexCount)
+        if (indexCount > 0) glDrawElements(mode, indexCount, GL_UNSIGNED_INT, 0)
+        else glDrawArrays(mode, 0, vertexCount)
         unbind()
     }
 

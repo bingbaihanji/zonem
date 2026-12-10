@@ -27,6 +27,7 @@ object RenderSettingsMapper {
             cfg.showTrackball,
             cfg.pointSize,
             cfg.normalLength,
+            cfg.showPointCloud,
         ),
         PipelineSettings(
             cfg.usePBR,

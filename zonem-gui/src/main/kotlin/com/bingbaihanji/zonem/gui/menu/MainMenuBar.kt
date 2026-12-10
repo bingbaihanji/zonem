@@ -232,8 +232,11 @@ class MainMenuBar(
 
     private fun createRenderMenu(): Menu {
         val render = Menu("渲染")
-        val wireframeItem = CheckMenuItem("线框").apply {
+        val wireframeItem = CheckMenuItem("网格化(线框)").apply {
             selectedProperty().bindBidirectional(Config.showWireframeProperty)
+        }
+        val pointCloudItem = CheckMenuItem("点云化").apply {
+            selectedProperty().bindBidirectional(Config.showPointCloudProperty)
         }
         val normalsItem = CheckMenuItem("法线").apply {
             selectedProperty().bindBidirectional(Config.showNormalsProperty)
@@ -259,7 +262,7 @@ class MainMenuBar(
                 dialog.showAndWait()
             }
         }
-        render.items.addAll(wireframeItem, normalsItem, bboxItem, gridItem, cullItem, pointSizeItem)
+        render.items.addAll(wireframeItem, pointCloudItem, normalsItem, bboxItem, gridItem, cullItem, pointSizeItem)
         return render
     }
 

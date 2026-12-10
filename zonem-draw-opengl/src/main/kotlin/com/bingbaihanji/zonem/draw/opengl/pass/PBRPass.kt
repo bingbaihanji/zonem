@@ -73,7 +73,11 @@ class PBRPass(
         val fog = settings.fog
         val colors = settings.colors
 
-        shader.setFloat("uPointSize", debug.pointSize)
+        // 点云化:三角形网格强制按顶点绘制(对齐 Android SceneMode POINTCLOUD)
+        val forcePointCloud = debug.showPointCloud
+        // 点径对齐 Android(3px@1080p)的视觉比例;桌面窗口更小,默认约 1.6px,可由“点云大小”调节
+        val effectivePointSize = if (forcePointCloud) maxOf(1.0f, debug.pointSize * 2.0f) else debug.pointSize
+        shader.setFloat("uPointSize", effectivePointSize)
         shader.setInt("outputLinear", if (pipeline.postProcessing) 1 else 0)
 
         // Camera
@@ -291,10 +295,10 @@ class PBRPass(
                     glDepthMask(false)
                 }
 
-                if (mesh.renderMode == GL_POINTS) {
-                    glPointSize(debug.pointSize)
+                if (forcePointCloud || mesh.renderMode == GL_POINTS) {
+                    glPointSize(effectivePointSize)
                 }
-                mesh.draw()
+                mesh.draw(if (forcePointCloud) GL_POINTS else null)
 
                 if (needsBlend) {
                     glDepthMask(true)

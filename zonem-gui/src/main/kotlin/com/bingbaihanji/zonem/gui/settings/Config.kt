@@ -10,8 +10,10 @@ import java.util.concurrent.atomic.AtomicReference
 /** 渲染配置数据结构（不可变），控制各渲染开关和参数 */
 data class RenderConfig(
     // ---- 调试可视化 ----
-    /** 线框模式 */
+    /** 线框模式(网格化) */
     val showWireframe: Boolean = false,
+    /** 点云化:所有三角形网格以顶点散点绘制(对齐 Android SceneMode POINTCLOUD) */
+    val showPointCloud: Boolean = false,
     /** 法线可视化 */
     val showNormals: Boolean = false,
     /** 坐标轴指示器（视口右上角） */
@@ -183,6 +185,9 @@ object Config {
     val showWireframeProperty = SimpleBooleanProperty(false)
 
     @JvmField
+    val showPointCloudProperty = SimpleBooleanProperty(false)
+
+    @JvmField
     val showNormalsProperty = SimpleBooleanProperty(false)
 
     @JvmField
@@ -263,6 +268,7 @@ object Config {
     init {
         // 属性变更时同步到 RenderConfig
         showWireframeProperty.addListener { _, _, v -> update { it.copy(showWireframe = v) } }
+        showPointCloudProperty.addListener { _, _, v -> update { it.copy(showPointCloud = v) } }
         showNormalsProperty.addListener { _, _, v -> update { it.copy(showNormals = v) } }
         showBoundingBoxProperty.addListener { _, _, v -> update { it.copy(showBoundingBox = v) } }
         showGridProperty.addListener { _, _, v -> update { it.copy(showGrid = v) } }
@@ -294,6 +300,7 @@ object Config {
 
     private fun syncPropertiesFrom(config: RenderConfig) {
         showWireframeProperty.set(config.showWireframe)
+        showPointCloudProperty.set(config.showPointCloud)
         showNormalsProperty.set(config.showNormals)
         showBoundingBoxProperty.set(config.showBoundingBox)
         showGridProperty.set(config.showGrid)
