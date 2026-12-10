@@ -1,0 +1,132 @@
+package com.bingbaihanji.zonem.gui
+
+import com.bingbaihanji.zonem.core.LoadErrorEvent
+import com.bingbaihanji.zonem.core.SceneManager
+import com.bingbaihanji.zonem.core.ShowNormalsRequestedEvent
+import com.bingbaihanji.zonem.gui.menu.MainMenuBar
+import com.bingbaihanji.zonem.gui.panels.*
+import com.bingbaihanji.zonem.gui.platform.EventBusUiAdapter
+import com.bingbaihanji.zonem.gui.settings.Config
+import com.bingbaihanji.zonem.gui.toolbar.MainToolBar
+import com.bingbaihanji.zonem.gui.viewport.ViewportPanel
+import com.bingbaihanji.zonem.util.Disposable
+import com.bingbaihanji.zonem.util.EventBus
+import javafx.scene.control.Alert
+import javafx.scene.control.SplitPane
+import javafx.scene.input.TransferMode
+import javafx.scene.layout.BorderPane
+import javafx.scene.layout.VBox
+import javafx.scene.shape.Rectangle
+import javafx.stage.Stage
+import org.slf4j.LoggerFactory
+
+/** 主窗口，组装完整的 BorderPane 布局并管理 UI 组件。 */
+class MainWindow(
+    private val stage: Stage,
+) {
+    private val logger = LoggerFactory.getLogger(MainWindow::class.java)
+    private val sceneManager = SceneManager
+    private val subscriptions = mutableListOf<EventBus.Subscription>()
+    private val disposables = mutableListOf<Disposable>()
+
+    fun build(): BorderPane {
+        val root = BorderPane()
+
+        root.top = VBox(
+            MainMenuBar(stage, sceneManager),
+            MainToolBar(stage, sceneManager),
+        )
+
+        val statusBar = StatusBar(sceneManager)
+        disposables += statusBar
+        val viewportPanel = ViewportPanel(sceneManager, SceneManager.camera, statusBar)
+        disposables += viewportPanel
+
+        val leftPanel = SceneTreePanel(sceneManager)
+        disposables += leftPanel
+
+        val propertyPanel = PropertyPanel()
+        val materialPanel = MaterialPanel(sceneManager)
+        val animationPanel = AnimationPanel(sceneManager)
+        val transformPanel = TransformPanel(sceneManager)
+        disposables += listOf(propertyPanel, materialPanel, animationPanel, transformPanel)
+
+        val rightPanel = VBox(
+            propertyPanel,
+            materialPanel,
+            animationPanel,
+            transformPanel,
+        ).apply {
+            maxWidth = 240.0
+            val clipRect = Rectangle()
+            clipRect.widthProperty().bind(widthProperty())
+            clipRect.heightProperty().bind(heightProperty())
+            clip = clipRect
+        }
+
+        // SplitPane 像素级同步分割，消除 BorderPane 的布局滞后
+        val splitPane = SplitPane(leftPanel, viewportPanel, rightPanel).apply {
+            setDividerPositions(0.3, 0.5)  // 左右面板 maxWidth 封顶，剩余全给视口
+        }
+        root.center = splitPane
+
+        statusBar.styleClass.add("status-bar")
+        root.bottom = statusBar
+
+        // Set style classes for CSS targeting
+        leftPanel.styleClass.add("scene-tree")
+        rightPanel.styleClass.addAll("right-panel", "property-panel")
+
+        subscriptions += EventBusUiAdapter.subscribeUI<LoadErrorEvent> { event ->
+            logger.error("Failed to load: {} - {}", event.path, event.message)
+            Alert(Alert.AlertType.ERROR, "Failed to load: ${event.path}\n${event.message}").apply {
+                dialogPane.stylesheets.add(DarkTheme.CSS)
+            }.showAndWait()
+        }
+        subscriptions += EventBusUiAdapter.subscribeUI<ShowNormalsRequestedEvent> {
+            Config.showNormalsProperty.set(true)
+        }
+
+        Thread.setDefaultUncaughtExceptionHandler { _, e ->
+            logger.error("Unhandled exception: {}", e.message, e)
+            Alert(Alert.AlertType.ERROR, "Unexpected error: ${e.message}").apply {
+                dialogPane.stylesheets.add(DarkTheme.CSS)
+            }.showAndWait()
+        }
+
+        stage.setOnCloseRequest {
+            subscriptions.forEach { it.close() }
+            subscriptions.clear()
+            disposables.forEach { it.dispose() }
+            disposables.clear()
+        }
+
+        // Drag-and-drop file loading
+        root.setOnDragOver { event ->
+            if (event.dragboard.hasFiles()) {
+                val hasSupported = event.dragboard.files.any { file ->
+                    val ext = file.name.substringAfterLast('.', "").lowercase()
+                    sceneManager.supportedExtensions().any { it == ".$ext" }
+                }
+                if (hasSupported) event.acceptTransferModes(TransferMode.COPY)
+            }
+            event.consume()
+        }
+
+        root.setOnDragDropped { event ->
+            val files = event.dragboard.files
+            var success = false
+            for (file in files) {
+                val ext = file.name.substringAfterLast('.', "").lowercase()
+                if (sceneManager.supportedExtensions().any { it == ".$ext" }) {
+                    sceneManager.loadModel(file.absolutePath)
+                    success = true
+                }
+            }
+            event.isDropCompleted = success
+            event.consume()
+        }
+
+        return root
+    }
+}

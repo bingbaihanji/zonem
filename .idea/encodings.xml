@@ -3,5 +3,21 @@
   <component name="Encoding">
     <file url="file://$PROJECT_DIR$/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/zonem-algorithm/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/zonem-algorithm/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/zonem-analysis/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/zonem-analysis/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/zonem-api/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/zonem-api/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/zonem-boot/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/zonem-boot/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/zonem-core/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/zonem-core/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/zonem-draw-opengl/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/zonem-draw-opengl/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/zonem-foundation/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/zonem-foundation/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/zonem-gui/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/zonem-gui/src/main/resources" charset="UTF-8" />
   </component>
 </project>

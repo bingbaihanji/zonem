@@ -1,10 +1,10 @@
 autoDeleteData: false
 autoDetectedPackages:
-- com.bingbaihanji.fxgl3d.code
-- com.bingbaihanji.fxgl3d.controller
-- com.bingbaihanji.fxgl3d.method
-- com.bingbaihanji.fxgl3d.transformed
-- com.bingbaihanji.fxgl3d.view
+- com.bingbaihanji.zonem.code
+- com.bingbaihanji.zonem.controller
+- com.bingbaihanji.zonem.method
+- com.bingbaihanji.zonem.transformed
+- com.bingbaihanji.zonem.view
 - com.bingbaihanji.windows.jfx
 - com.bingbaihanji.windows.platform
 - com.bingbaihanji.windows.swing

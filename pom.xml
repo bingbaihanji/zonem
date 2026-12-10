@@ -5,20 +5,20 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.bingbaihanji</groupId>
-    <artifactId>fxgl3d-parent</artifactId>
+    <artifactId>zonem-parent</artifactId>
     <version>1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
-    <description>FXGL3D 3D 模型查看器与点云处理桌面应用的多模块父工程</description>
+    <description>ZONEM 3D 模型查看器与点云处理桌面应用的多模块父工程</description>
 
     <modules>
-        <module>fxgl3d-foundation</module>
-        <module>fxgl3d-api</module>
-        <module>fxgl3d-algorithm</module>
-        <module>fxgl3d-draw-opengl</module>
-        <module>fxgl3d-analysis</module>
-        <module>fxgl3d-core</module>
-        <module>fxgl3d-gui</module>
-        <module>fxgl3d-boot</module>
+        <module>zonem-foundation</module>
+        <module>zonem-api</module>
+        <module>zonem-algorithm</module>
+        <module>zonem-draw-opengl</module>
+        <module>zonem-analysis</module>
+        <module>zonem-core</module>
+        <module>zonem-gui</module>
+        <module>zonem-boot</module>
     </modules>
 
     <properties>
